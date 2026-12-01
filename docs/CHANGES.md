@@ -178,3 +178,16 @@ Original upload preserved untouched: `files.zip` (contains `bcc-website.zip`).
 ## Update 2026-11-26 (b): palette and text clean-up
 - Exact palette applied to the welcome page and all portal pages: primary yellow #FFE600 (active items, key buttons), soft yellow #FFF9A6 (page background), deep navy #1B1464 (sidebar, headings), black / grey #555555 / #6B7280 text, green #16A34A, red #DC2626. (The deploy guide PDF still says "cream background": the background is now soft yellow.)
 - Extra text removed: page subtitles on every portal page, sidebar tagline and motivational card, explanatory paragraphs and notes (fees, holidays, teachers, settings, marks, events, attendance switch), long form intros, and the longer welcome-page descriptions. Confirmation warnings that protect against mistakes (record payment, reset password, archive exam, import format) were kept.
+
+
+## Update 2026-11-30: restored design, Learning/Connecting centers, mobile first
+- **Design restored** to the original portal look (the one in your static project); stylesheet values aligned with `dashboard.css` (cards, tables, stat tiles, banner, header). Header is flush and full width. Phone layout reviewed on every page.
+- **Navigation**: one flat sidebar without section labels. Floating **Learn** button (hover on desktop, first tap on phone) lifts **Connect** from behind it. Learn opens the **Learning Center** (own sidebar: Lectures, Notes, Homework, Quizzes, Leaderboard, Quiz Leaderboard, AI Study Hub), Connect opens the **Connecting Center** (PTM, AI Tutor, Motivational Sessions, Super 15, Group Discussion). "Academic Performance" is now **Marks**. Admin and teacher get the same buttons.
+- **Faculty & Mentors page removed** from all portals (admin still manages teacher accounts).
+- **Lectures hub** (Live, Recorded, Saved), subject cards for Notes and Homework, quiz-type cards, times shown as `28 November 2026, 2:20 PM` (no IST).
+- **Quiz Leaderboard**: new podium and a "Quiz performance" line chart (js/shared/podium.js, js/shared/perf-chart.js).
+- **Class**: rank shown as `1 / 42`; Class Top Performers (6) with photos; **Class Students** page (`student/class-students.html`) backed by the new callable `classStudents`.
+- **Welcome page**: original layout restored; Faculty removed; Events section; "The BCC Difference" replaces leadership; floating translucent phone menu (3 + 3 links); plain navy footer; blue highlight icons; Login button icon; email bccbirpur@gmail.com.
+- **Dark mode**: neutral black / grey; light is the default; the choice is remembered.
+- **Reset command**: `cd functions && npm run reset-data` (preview) / `npm run reset-data -- --yes`.
+- Code: unused imports and backup files removed, everything formatted (4-space indent, VS Code style).

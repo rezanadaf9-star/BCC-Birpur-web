@@ -1,4 +1,26 @@
 import { esc, initials } from './ui.js';
-const num = v => Math.round(Number(v) * 100) / 100;
-/** Rank 1 centre/tallest/gold, rank 2 left/silver, rank 3 right/bronze. items: [{name,pct,score,me,avatar(html)}] sorted by rank */
-export const podium = L => `<div style="display:flex;align-items:flex-end;justify-content:center;gap:14px;margin:10px 0 22px">${[[L[1], 2, 'var(--silver)', 110], [L[0], 1, 'var(--gold)', 150], [L[2], 3, 'var(--bronze)', 85]].map(([x, r, col, h]) => x ? `<div style="text-align:center;width:30%;max-width:190px"><div style="display:flex;justify-content:center">${x.avatar || `<span class="avatar" style="width:${r === 1 ? 80 : 60}px;height:${r === 1 ? 80 : 60}px">${esc(initials(x.name))}</span>`}</div><b style="display:block;margin-top:6px;font-size:13.5px">${esc(x.name)}${x.me ? ' <span class="tag y">YOU</span>' : ''}</b><small>${esc(x.score || '')} · ${num(x.pct)}%</small><div style="height:${h}px;background:${col};border-radius:12px 12px 0 0;margin-top:8px;display:grid;place-items:center;font-size:28px;font-weight:700;color:#fff">${r}</div></div>` : '<div style="width:30%"></div>').join('')}</div>`;
+
+const num = value => Math.round(Number(value) * 100) / 100;
+
+// Left to right: 2nd, 1st, 3rd. Each entry is [index in the sorted list, rank].
+const SLOTS = [[1, 2], [0, 1], [2, 3]];
+
+/**
+ * Top-three podium. items: [{ name, pct, score, me, avatar (html, optional) }] sorted by rank.
+ * The look (flat steps, ring around the photo, crown for first place) lives in css/components.css (.podium).
+ */
+export const podium = items => `<div class="podium">${SLOTS.map(([index, rank]) => {
+    const student = items[index];
+    if (!student) return '<div></div>';
+    const avatar = student.avatar || `<span class="avatar">${esc(initials(student.name))}</span>`;
+    const crown = rank === 1 ? '<i class="fa-solid fa-crown pod-crown" aria-hidden="true"></i>' : '';
+    const youTag = student.me ? ' <span class="tag y">YOU</span>' : '';
+    return `<div class="pod pod-r${rank}">
+        <div class="pod-who">
+            <span class="pod-avatar">${crown}${avatar}</span>
+            <b class="pod-name">${esc(student.name)}${youTag}</b>
+            <span class="pod-score">${esc(student.score || '')} · ${num(student.pct)}%</span>
+        </div>
+        <div class="pod-step">${rank}</div>
+    </div>`;
+}).join('')}</div>`;

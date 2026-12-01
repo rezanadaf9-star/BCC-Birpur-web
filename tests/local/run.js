@@ -34,7 +34,7 @@ const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)
 
   // ---------- sessions ----------
   await db.doc('users/su').set({ role: 'student', full_name: 'S', is_active: true, student: { class_no: 10 } });
-  const reg = async (plat) => S.registerSession({ auth: { uid: 'su', token: { role: 'student' } }, data: { platform: plat, deviceLabel: 'x' } });
+  const reg = async (plat) => S.registerSession({ auth: { uid: 'su', token: { role: 'student' } }, data: { platform: plat, deviceLabel: 'x', portal: 'student' } });
   const r1 = await reg('web'), r2 = await reg('web'), r3 = await reg('web');
   await t('Device sessions', 'Three web logins by one student', 'first two allowed, third replaces the oldest', async () => { assert.deepEqual([r1.replaced_sessions, r2.replaced_sessions, r3.replaced_sessions], [0, 0, 1]);
     const act = (await db.collection('users/su/sessions').where('revoked_at', '==', null).get()).docs; assert.equal(act.length, 2); assert.ok((await db.doc(`users/su/sessions/${r1.sessionId}`).get()).get('revoked_at')); return 'oldest revoked, 2 active'; });

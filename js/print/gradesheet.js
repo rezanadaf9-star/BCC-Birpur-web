@@ -1,24 +1,39 @@
 import { attendanceEnabled } from '../core/flags.js';
-import { start, esc, roman, label, ROOT, getSheets, rows, col, one, P, scope } from './common.js';
-const COND = [['conduct','Conduct'],['public_speaking','Public Speaking'],['homework_completion','Homework Completion'],['effort','Effort for Improvement'],['art','Art Study']];
+import { start, esc, roman, ROOT, getSheets, rows, col, one, P, scope } from './common.js';
+const COND = [
+    ['conduct', 'Conduct'],
+    ['public_speaking', 'Public Speaking'],
+    ['homework_completion', 'Homework Completion'],
+    ['effort', 'Effort for Improvement'],
+    ['art', 'Art Study']
+];
 const num = v => v == null ? '' : (Math.round(v * 100) / 100).toString();
 await start('Report card · grade sheets', async me => {
-  const ATT = await attendanceEnabled();      // attendance rows on the report card are hidden while attendance is switched off
-  const { classNo, student } = scope(me);
-  const [sheets, rules, ps] = await Promise.all([getSheets(classNo, P.get('session'), student), rows(col('grade_rules')).then(r => r.sort((a, b) => b.min_pct - a.min_pct)), one('print_settings', 'main')]);
-  const rule = pct => (rules || []).find(r => pct >= r.min_pct && pct < r.max_pct);
-  const useSig = !!ps?.use_digital_signatures;     // only when admin switched digital signatures on
-  const sig = (img, t) => `<div>${useSig ? `<img src="${ROOT}bcc-assets/${img}" alt="">` : ''}${t}</div>`;
-  return (sheets || []).map(s => {
-    const ex = s.exams;
-    const row = (cb) => ex.map(cb).join('');
-    const subjectRows = s.subjects.map(sub => `<tr><td class="lb sbj">${esc(sub.name)}</td>${row(e => {
+    const ATT = await attendanceEnabled(); // attendance rows on the report card are hidden while attendance is switched off
+    const { classNo, student } = scope(me);
+    const [sheets, rules, ps] = await Promise.all([
+        getSheets(classNo, P.get('session'), student),
+        rows(col('grade_rules')).then(r => r.sort((a, b) => b.min_pct - a.min_pct)),
+        one('print_settings', 'main')
+    ]);
+    const rule = pct => (rules || []).find(r => pct >= r.min_pct && pct < r.max_pct);
+    const useSig = !!ps?.use_digital_signatures; // only when admin switched digital signatures on
+    const sig = (img, t) => `<div>${useSig ? `<img src="${ROOT}bcc-assets/${img}" alt="">` : ''}${t}</div>`;
+    return (sheets || []).map(s => {
+        const ex = s.exams;
+        const row = (cb) => ex.map(cb).join('');
+        const subjectRows = s.subjects.map(sub => `<tr><td class="lb sbj">${esc(sub.name)}</td>${row(e => {
       const c = sub.cells.find(c => c.n === e.n); return `<td class="v">${c ? num(c.fm) : ''}</td><td class="v">${c ? num(c.om) : ''}</td>`; })}</tr>`).join('');
-    const d = e => e.declared;
-    const gradeCell = e => { if (!d(e)) return '<td colspan="2" class="v"></td>'; const r = rule(Number(e.pct)); return `<td colspan="2" class="v"><b>${esc(r?.grade || '')}</b> – <span class="rm">${esc(r?.remark || '')}</span></td>`; };
-    const cond = s.conduct || {}, fin = s.final;
-    const rh = Math.max(5, Math.min(8, 122 / (s.subjects.length + 13))).toFixed(2);   // rows shrink for classes with more subjects
-    return `<section class="page gs" style="--rh:${rh}mm">
+        const d = e => e.declared;
+        const gradeCell = e => {
+            if (!d(e)) return '<td colspan="2" class="v"></td>';
+            const r = rule(Number(e.pct));
+            return `<td colspan="2" class="v"><b>${esc(r?.grade || '')}</b> – <span class="rm">${esc(r?.remark || '')}</span></td>`;
+        };
+        const cond = s.conduct || {},
+              fin = s.final;
+        const rh = Math.max(5, Math.min(8, 122 / (s.subjects.length + 13))).toFixed(2); // rows shrink for classes with more subjects
+        return `<section class="page gs" style="--rh:${rh}mm">
       <img class="wm" src="${ROOT}bcc-assets/printable-logo.png" alt="">
       <div class="frame"></div>
       <div class="inner"><div class="title">BRILLIANT COACHING CENTRE</div>
@@ -50,5 +65,6 @@ await start('Report card · grade sheets', async me => {
           <tr><th class="gr">Final Rank</th></tr><tr><td class="val big">${fin ? fin.rank : ''}</td></tr></table>
       </div></div></div>
       <div class="foot">${esc(s.student.name)} · Roll ${esc(s.student.roll || '–')} · ${esc(roman(s.student.class_no))} · ${esc(s.session)}</div>
-    </section>`; }).join('');
+    </section>`;
+    }).join('');
 });

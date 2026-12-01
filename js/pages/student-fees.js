@@ -1,13 +1,23 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as qrows, one, col, query, where, orderBy } from '../core/db.js';
 import { signed } from '../core/storage.js';
-import { $, esc, inr, empty, skeleton } from '../shared/ui.js';
+import { esc, inr, empty, skeleton } from '../shared/ui.js';
 const monthName = ym => new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-const { me, content } = await mountShell({ role: 'student', active: 'fees.html', title: 'Fees & Payments' });
+const { me, content } = await mountShell({
+    role: 'student',
+    active: 'fees.html',
+    title: 'Fees & Payments',
+    subtitle: 'Dues, payment history and QR'
+});
 content.innerHTML = skeleton(4);
-const [inv, pay, st] = await Promise.all([qrows(query(col('fee_invoices'), where('student_id', '==', me.id), orderBy('period', 'desc'))), qrows(query(col('fee_payments'), where('student_id', '==', me.id), orderBy('paid_on', 'desc'))), one('fee_settings', 'main')]);
+const [inv, pay, st] = await Promise.all([
+    qrows(query(col('fee_invoices'), where('student_id', '==', me.id), orderBy('period', 'desc'))),
+    qrows(query(col('fee_payments'), where('student_id', '==', me.id), orderBy('paid_on', 'desc'))),
+    one('fee_settings', 'main')
+]);
 const qr = st?.qr_path ? await signed(st.qr_path, 3600, 'bcc-content') : null;
-const billed = (inv || []).reduce((t, i) => t + Number(i.amount) + Number(i.adjustment), 0), paid = (inv || []).reduce((t, i) => t + Number(i.paid || 0), 0);
+const billed = (inv || []).reduce((t, i) => t + Number(i.amount) + Number(i.adjustment), 0),
+      paid = (inv || []).reduce((t, i) => t + Number(i.paid || 0), 0);
 const months = [...new Set((inv || []).map(i => i.period))];
 content.innerHTML = `<section class="grid g3"><div class="card stat"><div class="ico"><i class="fa-solid fa-receipt"></i></div><div><b>${inr(billed)}</b><span>Total fees</span></div></div><div class="card stat"><div class="ico g"><i class="fa-solid fa-circle-check"></i></div><div><b>${inr(paid)}</b><span>Paid</span></div></div><div class="card stat"><div class="ico r"><i class="fa-solid fa-hourglass-half"></i></div><div><b>${inr(billed - paid)}</b><span>Remaining balance</span></div></div></section>
   ${st?.payment_note ? `<div class="card" style="background:var(--yellow);color:var(--navy)"><b>${esc(st.payment_note)}</b></div>` : ''}

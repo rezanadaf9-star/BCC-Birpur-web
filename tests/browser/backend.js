@@ -24,13 +24,15 @@ async function seed() {
   await db.doc('subjects/s12').set({ class_no: 12, name: 'Physics', created_at: now });
   const T = await asAdmin('adminUsers', { type: 'teacher', full_name: 'Teacher One', email: 'teacher@bcc.test', password: 'TeacherPass1', assignments: [{ class_no: 10, is_class_teacher: true, can_declare_results: true }] }); SEED.teacher = T.user_id;
   SEED.students = [];
-  for (const n of ['Asha Kumari', 'Bilal Ahmad', 'Chandni Parveen']) { const r = await asAdmin('adminUsers', { type: 'student', full_name: n, class_no: 10, password: 'StudentPass1', father_name: 'Father of ' + n, phone: '9000000000' }); SEED.students.push(r); }
+  for (const n of ['Meezan Alam', 'Bilal Ahmad', 'Farheen Naz']) { const r = await asAdmin('adminUsers', { type: 'student', full_name: n, class_no: 10, password: 'StudentPass1', father_name: 'Father of ' + n, phone: '9000000000' }); SEED.students.push(r); }
   const r12 = await asAdmin('adminUsers', { type: 'student', full_name: 'Twelfth Student', class_no: 12, password: 'StudentPass1' }); SEED.student12 = r12;
   SEED.ids = SEED.students.map(s => s.user_id);
   const ex = await asAdmin('createExam', { class_no: 10, name: 'Half Yearly', date: IST, upto: IST, subjects: [{ subject_id: 'maths', full_marks: 100 }, { subject_id: 'sci', full_marks: 100 }] }); SEED.exam = ex.id;
   await asAdmin('saveExamMarks', { exam_id: ex.id, rows: SEED.ids.map((id, i) => ({ student_id: id, marks: { maths: 90 - i * 10, sci: 80 - i * 5 }, included_subject_ids: null })) });
   await asAdmin('declareResult', { exam_id: ex.id, declared: true });
-  await asAdmin('saveClassAttendance', { class_no: 10, date: IST, rows: SEED.ids.map((id, i) => ({ student_id: id, status: i === 2 ? 'absent' : 'present' })) });
+  try {   // the test date can fall on a Sunday holiday, where attendance cannot be saved
+    await asAdmin('saveClassAttendance', { class_no: 10, date: IST, rows: SEED.ids.map((id, i) => ({ student_id: id, status: i === 2 ? 'absent' : 'present' })) });
+  } catch (error) { /* ignore holiday */ }
   await asAdmin('saveFeeStructure', { class_no: 10, category: 'Tuition', amount: 1000, frequency: 'monthly', due_day: 10 });
   await asAdmin('generateInvoices', { class_no: 10, period: IST.slice(0, 7) });
   await asAdmin('recordFeePayment', { student_id: SEED.ids[0], period: IST.slice(0, 7), method: 'cash', items: [{ category: 'Tuition', amount: 400 }] });
@@ -46,7 +48,7 @@ async function seed() {
   await db.doc('alumni/a1').set({ name: 'Old Boy', batch_year: 2020, current_status: 'Engineer', message: 'Hello', is_published: true, created_at: now });
   await db.doc('site_toppers/tp1').set({ name: 'Topper', level: 'matric', marks: 480, full_marks: 500, batch_year: 2025, is_published: true, created_at: now });
   await db.doc('notebooklm_resources/n1').set({ class_no: 10, title: 'Study Link', url: 'https://notebooklm.google.com/x', resource_type: 'notes', is_active: true, created_by: SEED.admin, created_at: now });
-  await db.doc(`super15_members/${SEED.ids[0]}`).set({ student_id: SEED.ids[0], is_active: true, name: 'Asha Kumari', class_no: 10, roll: '01', added_at: now });
+  await db.doc(`super15_members/${SEED.ids[0]}`).set({ student_id: SEED.ids[0], is_active: true, name: 'Meezan Alam', class_no: 10, roll: '01', added_at: now });
   await db.doc('super15_materials/m1').set({ kind: 'material', title: 'Super notes', url: 'https://example.com/x', created_at: now });
   await asAdmin('postDiscussionMessage', { scope: 'class', class_no: 10, body: 'Welcome to the class chat' });
   await asAdmin('createMeeting', { kind: 'ptm', title: 'PTM Class 10', audience: 'classes', classes: [10], live: false, start: new Date(Date.now() + 86400e3).toISOString() });
