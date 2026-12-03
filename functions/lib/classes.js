@@ -25,6 +25,93 @@ exports.createAcademicSession = onCall(callOpts, async request => {
     return { ok: true, id: ref.id };
 });
 
+/**
+ * Default classes. Mirrors functions/scripts/bootstrap.js (same ids, labels, sort_order and feature defaults).
+ * Class ids: Nursery=-3, LKG=-2, UKG=-1, then 1..12. Document id = String(class_no).
+ */
+const DEFAULT_FEATURES = [
+    'lectures',
+    'notes',
+    'homework',
+    'marks',
+    'attendance',
+    'quizzes',
+    'quiz_leaderboard',
+    'results',
+    'fees',
+    'timetable',
+    'answer_sheets',
+    'announcements',
+    'ptm',
+    'ai_tutor',
+    'ai_study_hub',
+    'motivational',
+    'alumni',
+    'group_discussion'
+];
+const JUNIOR_OFF = ['lectures', 'notes', 'quizzes', 'quiz_leaderboard', 'ai_tutor', 'group_discussion']; // same defaults as bootstrap.js
+const DEFAULT_CLASSES = [
+    [-3, 'Nursery'],
+    [-2, 'LKG'],
+    [-1, 'UKG'],
+    ...Array.from({ length: 12 }, (_, i) => [i + 1, `Class ${i + 1}`])
+];
+
+/**
+ * Admin only. Creates only the predefined classes that do not exist yet (all inactive). Existing class documents are never
+ * read-modified or overwritten; batch.create() fails instead of overwriting, so a concurrent run cannot clobber anything.
+ */
+exports.ensureDefaultClasses = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['admin']);
+    const missing = async () => {
+        const refs = DEFAULT_CLASSES.map(([no]) => db.doc(`classes/${no}`));
+        const snaps = await db.getAll(...refs);
+        return DEFAULT_CLASSES.filter((_, i) => !snaps[i].exists);
+    };
+    let todo = await missing();
+    const total = DEFAULT_CLASSES.length;
+    if (!todo.length) return { ok: true, created: 0, existing: total, total, created_ids: [], message: 'All 15 classes already exist. Nothing was changed.' };
+    const write = async list => {
+        const batch = db.batch();
+        const at = nowIso();
+        for (const [no, label] of list) {
+            const features = {};
+            DEFAULT_FEATURES.forEach(k => {
+                features[k] = !(no < 9 && JUNIOR_OFF.includes(k));
+            });
+            batch.create(db.doc(`classes/${no}`), {
+                class_no: no,
+                label,
+                sort_order: DEFAULT_CLASSES.findIndex(c => c[0] === no) + 1,
+                is_active: false,
+                class_teacher_id: null,
+                features,
+                created_at: at
+            });
+        }
+        await batch.commit();
+    };
+    try {
+        await write(todo);
+    } catch (e) {
+        // Someone created some of them between our read and write (ALREADY_EXISTS = 6): recompute once and retry.
+        if (e && (e.code === 6 || /already exists/i.test(e.message || ''))) {
+            todo = await missing();
+            if (todo.length) await write(todo);
+        } else throw e;
+    }
+    const created_ids = todo.map(([no]) => no);
+    await audit(me.uid, 'classes_initialized', null, { created: created_ids });
+    return {
+        ok: true,
+        created: created_ids.length,
+        existing: total - created_ids.length,
+        total,
+        created_ids,
+        message: `Created ${created_ids.length} class${created_ids.length === 1 ? '' : 'es'}; ${total - created_ids.length} already existed.`
+    };
+});
+
 /** Current academic session (id + label) for pages that need it. */
 exports.currentSessionId = onCall(callOpts, async request => {
     await requireSession(request);

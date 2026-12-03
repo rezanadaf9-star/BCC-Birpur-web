@@ -37,6 +37,7 @@ for (const k of [
     'changeMyPassword'
 ]) exports[k] = notifications[k];
 exports.createAcademicSession = classes.createAcademicSession;
+exports.ensureDefaultClasses = classes.ensureDefaultClasses;
 exports.deleteSubject = classes.deleteSubject;
 exports.facultySave = classes.facultySave;
 exports.facultyDelete = classes.facultyDelete;

@@ -11,7 +11,7 @@ const { content } = await mountShell({
     title: 'Classes & Features',
     subtitle: 'Create classes, subjects, feature access and promotion'
 });
-content.innerHTML = `<section class="card"><div class="card-head"><h3>Classes</h3></div><div id="cls">${skeleton(3)}</div></section><section class="card"><div class="card-head"><h3>Academic session & promotion</h3></div><div id="sess"></div></section>`;
+content.innerHTML = `<section class="card"><div class="card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Classes</h3><button class="btn y" id="init-cls">Create / Initialize Classes</button></div><div id="cls">${skeleton(3)}</div></section><section class="card"><div class="card-head"><h3>Academic session & promotion</h3></div><div id="sess"></div></section>`;
 async function load() {
     const [cls, teachers] = await Promise.all([rows(query(col('classes'), orderBy('sort_order'))), listTeachers()]);
     const n = {};
@@ -141,5 +141,22 @@ async function sessions() {
         });
     };
 }
+$('#init-cls').onclick = async e => {
+    const b = e.currentTarget;
+    if (b.disabled) return;
+    const label = b.textContent;
+    b.disabled = true;
+    b.textContent = 'Creating…';
+    try {
+        const r = await fn('ensureDefaultClasses', {});
+        toast(r.message || (r.created ? `Created ${r.created} classes.` : 'All classes already exist.'), 'ok');
+        await load();
+    } catch (error) {
+        toast(error.message || 'Could not create classes.', 'err');
+    } finally {
+        b.disabled = false;
+        b.textContent = label;
+    }
+};
 load();
 sessions();
