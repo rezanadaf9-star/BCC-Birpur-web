@@ -5,5 +5,8 @@ import { getDocs, getDoc, doc, collection } from 'https://www.gstatic.com/fireba
 import { db } from './firebase-client.js';
 /** Rows of a query as plain objects with their document id as "id". */
 export const rows = async q => (await getDocs(q)).docs.map(d => ({ id: d.id, ...d.data() }));
-export const one = async (...path) => { const s = await getDoc(doc(db, ...path)); return s.exists() ? { id: s.id, ...s.data() } : null; };
+export const one = async (...path) => {
+    const s = await getDoc(doc(db, ...path));
+    return s.exists() ? { id: s.id, ...s.data() } : null;
+};
 export const col = (...path) => collection(db, ...path);

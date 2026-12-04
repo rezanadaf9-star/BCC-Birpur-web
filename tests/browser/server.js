@@ -32,14 +32,22 @@ http.createServer(async (req, res) => {
     if (sub === '/storage/del') { files.delete(u.searchParams.get('path')); F.files.delete(u.searchParams.get('path')); return json(res, {}); }
     if (sub === '/stats') return json(res, { reads: F.store.reads, writes: F.store.writes, ...stats });
     const body = JSON.parse((await readBody(req)).toString() || '{}');
-    if (sub === '/auth/signin') { const us = [...users.values()].find(x => x.email === body.email && x.password === body.password); if (!us || us.disabled) return json(res, { error: 'invalid' }); return json(res, { uid: us.uid, token: mint(us.uid) }); }
+    if (sub === '/auth/signin') { const us = [...users.values()].find(x => x.email === body.email); if (!us) return json(res, { error: 'invalid', code: 'auth/invalid-credential' }); if (us.password !== body.password) return json(res, { error: 'invalid', code: 'auth/invalid-credential' }); if (us.disabled) return json(res, { error: 'disabled', code: 'auth/user-disabled' }); return json(res, { uid: us.uid, token: mint(us.uid) }); }
     if (sub === '/auth/custom') { try { const c = JSON.parse(body.token.slice(6)); return json(res, { uid: c.uid, token: mint(c.uid, c.claims) }); } catch { return json(res, { error: 'bad token' }); } }
     if (sub === '/auth/claims') { const t = tokens.get(token); return json(res, { claims: t ? t.claims : null }); }
     if (sub === '/call') {
       const h = fns[body.name]; if (typeof h !== 'function') return json(res, { error: { status: 'NOT_FOUND', message: 'No such function ' + body.name } }, 404);
       const t0 = process.hrtime.bigint(), r0 = F.store.reads, w0 = F.store.writes;
       try { const out = await h(reqOf(token, body.data)); stats.calls++; const s = stats.byFn[body.name] || (stats.byFn[body.name] = { n: 0, reads: 0, writes: 0, ms: 0 }); s.n++; s.reads += F.store.reads - r0; s.writes += F.store.writes - w0; s.ms += Number(process.hrtime.bigint() - t0) / 1e6; return json(res, { result: out }); }
-      catch (e) { const status = ({ 'permission-denied': 'PERMISSION_DENIED', unauthenticated: 'UNAUTHENTICATED', 'invalid-argument': 'INVALID_ARGUMENT', 'failed-precondition': 'FAILED_PRECONDITION', 'not-found': 'NOT_FOUND', 'already-exists': 'ALREADY_EXISTS', 'resource-exhausted': 'RESOURCE_EXHAUSTED' })[e.code] || 'INTERNAL'; if (status === 'INTERNAL') console.error('FUNCTION ERROR', body.name, e.stack); return json(res, { error: { status, message: e.message } }, status === 'UNAUTHENTICATED' ? 401 : 400); }
+      catch (e) { const status = ({ 'permission-denied': 'PERMISSION_DENIED', unauthenticated: 'UNAUTHENTICATED', 'invalid-argument': 'INVALID_ARGUMENT', 'failed-precondition': 'FAILED_PRECONDITION', 'not-found': 'NOT_FOUND', 'already-exists': 'ALREADY_EXISTS', 'resource-exhausted': 'RESOURCE_EXHAUSTED', unavailable: 'UNAVAILABLE' })[e.code] || 'INTERNAL'; if (status === 'INTERNAL') console.error('FUNCTION ERROR', body.name, e.stack); return json(res, { error: { status, message: e.message, details: e.details } }, status === 'UNAUTHENTICATED' ? 401 : 400); }
+    }
+    if (sub === '/testctl') {   // test-only switches: simulate the service account being unable to sign tokens (IAM problem)
+      if ('tokenFail' in body) { if (!global.__origCct) global.__origCct = authApi.createCustomToken; authApi.createCustomToken = body.tokenFail ? async () => { const e = new Error('Permission iam.serviceAccounts.signBlob denied on resource (or it may not exist).'); e.code = 'auth/insufficient-permission'; throw e; } : global.__origCct; }
+      if (body.pause) { const u = [...users.values()].find(x => x.email === body.pause.email); if (u) { u.disabled = !!body.pause.disabled; } }
+      if (body.profileActive) { await db.doc('users/' + body.profileActive.uid).update({ is_active: body.profileActive.active }); }
+      if (body.authOnly) { await authApi.createUser(body.authOnly); }   // an Auth user WITHOUT a BCC profile document
+      if (body.listSessions) { const sn = await db.collection('users/' + body.listSessions + '/sessions').get(); return json(res, { sessions: sn.docs.map(d => ({ id: d.id, revoked_at: d.get('revoked_at') || null })) }); }
+      return json(res, { ok: true });
     }
     if (sub === '/run') { await fns[body.name](); return json(res, { ok: true }); }
     if (sub.startsWith('/fs/')) return fs_(sub, body, res, token);

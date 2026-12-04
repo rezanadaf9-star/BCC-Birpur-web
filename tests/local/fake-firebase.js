@@ -96,9 +96,10 @@ function install() {
   const files = new Map(); const bucket = () => ({ file: p => ({ exists: async () => [files.has(p)], getMetadata: async () => [files.get(p) || {}], delete: async () => files.delete(p) }) });
   const adminMod = { apps: [1], initializeApp() {}, firestore: Object.assign(() => db, { FieldValue, Timestamp: {} }), auth: () => authApi, messaging, storage: () => ({ bucket }) };
   const Module = require('module'); const orig = Module._load;
-  class HttpsError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+  class HttpsError extends Error { constructor(code, msg, details) { super(msg); this.code = code; this.details = details; } }
   Module._load = function (req, ...a) {
     if (req === 'firebase-admin') return adminMod;
+    if (req === 'firebase-admin/firestore') return { FieldValue, Timestamp: {} };   // common.js imports FieldValue from here
     if (req === 'firebase-functions/v2/https') return { onCall: (o, h) => (h ? h : o), HttpsError };
     if (req === 'firebase-functions/v2/scheduler') return { onSchedule: (o, h) => h };
     return orig.call(this, req, ...a);

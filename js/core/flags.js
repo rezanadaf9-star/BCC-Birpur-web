@@ -14,18 +14,33 @@ import { doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase
 import * as FB from './firebase-client.js';
 import { CONFIG } from '../config.js';
 
-const KEY = 'bcc:flag-attendance', TTL = 60_000;
+const KEY = 'bcc:flag-attendance',
+      TTL = 60_000;
 /** Pages that exist only because of attendance. */
 export const ATTENDANCE_PAGES = ['attendance.html', 'holidays.html'];
 
 export async function attendanceEnabled() {
-  const mode = String(CONFIG.ATTENDANCE || 'panel').toLowerCase();
-  if (mode === 'on') return true;
-  if (mode === 'off') return false;
-  try { const h = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (h && Date.now() - h.t < TTL) return h.v; } catch {}
-  let v = false;                                   // no setting saved yet = disabled (the centre does not use attendance)
-  try { const s = await getDoc(doc(FB.db, 'app_settings', 'features')); v = s.exists() && s.data().attendance_enabled === true; } catch { v = false; }
-  try { sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), v })); } catch {}
-  return v;
+    const mode = String(CONFIG.ATTENDANCE || 'panel').toLowerCase();
+    if (mode === 'on') return true;
+    if (mode === 'off') return false;
+    try {
+        const h = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+        if (h && Date.now() - h.t < TTL) return h.v;
+    } catch {}
+    let v = false; // no setting saved yet = disabled (the centre does not use attendance)
+    try {
+        const s = await getDoc(doc(FB.db, 'app_settings', 'features'));
+        v = s.exists() && s.data().attendance_enabled === true;
+    } catch {
+        v = false;
+    }
+    try {
+        sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), v }));
+    } catch {}
+    return v;
 }
-export const forgetFlags = () => { try { sessionStorage.removeItem(KEY); } catch {} };
+export const forgetFlags = () => {
+    try {
+        sessionStorage.removeItem(KEY);
+    } catch {}
+};

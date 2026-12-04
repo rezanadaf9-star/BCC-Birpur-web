@@ -6,63 +6,152 @@ import { photo } from '../core/storage.js';
 import { attendanceEnabled, ATTENDANCE_PAGES } from '../core/flags.js';
 import { $, esc, initials, greet, fmtDate, toast } from './ui.js';
 
-/* One registry per role. group = sidebar heading. feature = class feature key (students). super15 = only for Super 15 members. */
-const N = (href, icon, label, group, extra = {}) => ({ href, icon, label, group, ...extra });
+/*
+ * Navigation registry, one list per role.
+ * center: 'main' = the normal sidebar (flat list, no section labels)
+ *         'learn' = pages inside the Learning Center (opened from the floating Learn button)
+ *         'connect' = pages inside the Connecting Center (opened from the floating Connect button)
+ * feature = class feature key (students). super15 = only for Super 15 members.
+ */
+const N = (href, icon, label, center, extra = {}) => ({ href, icon, label, center, ...extra });
+
 const STUDENT_NAV = [
-  N('dashboard.html', 'fa-house', 'Dashboard', 'Main'), N('profile.html', 'fa-user', 'Profile', 'Main'),
-  N('lectures.html', 'fa-circle-play', 'Lectures', 'Learn', { feature: 'lectures' }), N('notes.html', 'fa-book-open', 'Notes', 'Learn', { feature: 'notes' }), N('homework.html', 'fa-pen-to-square', 'Homework', 'Learn', { feature: 'homework' }),
-  N('quizzes.html', 'fa-list-check', 'Quizzes', 'Learn', { feature: 'quizzes' }), N('leaderboard.html', 'fa-trophy', 'Quiz Leaderboard', 'Learn', { feature: 'quiz_leaderboard' }), N('ai-tutor.html', 'fa-robot', 'AI Tutor', 'Learn', { feature: 'ai_tutor' }), N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'Learn', { feature: 'ai_study_hub' }),
-  N('marks.html', 'fa-chart-column', 'Academic Performance', 'Academics', { feature: 'marks' }), N('attendance.html', 'fa-calendar-check', 'Attendance', 'Academics', { feature: 'attendance' }), N('timetable.html', 'fa-clock', 'Class Schedule', 'Academics', { feature: 'timetable' }),
-  N('answer-sheets.html', 'fa-file-pen', 'Answer Sheets', 'Academics', { feature: 'answer_sheets' }), N('fees.html', 'fa-indian-rupee-sign', 'Fees & Payments', 'Academics', { feature: 'fees' }),
-  N('announcements.html', 'fa-bullhorn', 'Announcements', 'Community', { feature: 'announcements' }), N('ptm.html', 'fa-people-roof', 'PTM', 'Community', { feature: 'ptm' }), N('motivational.html', 'fa-lightbulb', 'Motivational Sessions', 'Community', { feature: 'motivational' }),
-  N('discussion.html', 'fa-comments', 'Group Discussion', 'Community', { feature: 'group_discussion' }), N('super15.html', 'fa-bolt', 'Super 15', 'Community', { super15: true }),
-  N('faculty.html', 'fa-people-group', 'Faculty & Mentors', 'Community'), N('alumni.html', 'fa-user-graduate', 'Alumni Network', 'Community', { feature: 'alumni' }), N('board-results.html', 'fa-award', 'Board Results', 'Community', { feature: 'results' }), N('settings.html', 'fa-gear', 'Settings', 'More'),
+    N('dashboard.html', 'fa-house', 'Dashboard', 'main'),
+    N('profile.html', 'fa-user', 'Profile', 'main'),
+    N('marks.html', 'fa-chart-column', 'Marks', 'main', { feature: 'marks' }),
+    N('attendance.html', 'fa-calendar-check', 'Attendance', 'main', { feature: 'attendance' }),
+    N('fees.html', 'fa-indian-rupee-sign', 'Fees & Payments', 'main', { feature: 'fees' }),
+    N('announcements.html', 'fa-bell', 'Announcements', 'main', { feature: 'announcements' }),
+    N('timetable.html', 'fa-clock', 'Class Schedule', 'main', { feature: 'timetable' }),
+    N('answer-sheets.html', 'fa-file-pen', 'Answer Sheets', 'main', { feature: 'answer_sheets' }),
+    N('alumni.html', 'fa-user-graduate', 'Alumni Network', 'main', { feature: 'alumni' }),
+    N('board-results.html', 'fa-square-poll-vertical', 'Board Results', 'main', { feature: 'results' }),
+    N('settings.html', 'fa-gear', 'Settings', 'main'),
+    N('lectures.html', 'fa-chalkboard-user', 'Lectures', 'learn', { feature: 'lectures' }),
+    N('notes.html', 'fa-book-open', 'Notes', 'learn', { feature: 'notes' }),
+    N('homework.html', 'fa-file-pen', 'Homework', 'learn', { feature: 'homework' }),
+    N('quizzes.html', 'fa-clipboard-question', 'Quizzes', 'learn', { feature: 'quizzes' }),
+    N('marks.html?tab=exam', 'fa-trophy', 'Leaderboard', 'learn', { feature: 'marks' }),
+    N('leaderboard.html', 'fa-ranking-star', 'Quiz Leaderboard', 'learn', { feature: 'quiz_leaderboard' }),
+    N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn', { feature: 'ai_study_hub' }),
+    N('ptm.html', 'fa-people-roof', 'PTM', 'connect', { feature: 'ptm' }),
+    N('ai-tutor.html', 'fa-robot', 'AI Tutor', 'connect', { feature: 'ai_tutor' }),
+    N('motivational.html', 'fa-lightbulb', 'Motivational Sessions', 'connect', { feature: 'motivational' }),
+    N('super15.html', 'fa-bolt', 'Super 15', 'connect', { super15: true }),
+    N('discussion.html', 'fa-comments', 'Group Discussion', 'connect', { feature: 'group_discussion' })
 ];
+
 const ADMIN_NAV = [
-  N('dashboard.html', 'fa-gauge', 'Dashboard', 'Overview'),
-  N('admission.html', 'fa-user-plus', 'Admission', 'People'), N('students.html', 'fa-user-graduate', 'Students', 'People'), N('teachers.html', 'fa-chalkboard-user', 'Teachers', 'People'), N('classes.html', 'fa-school', 'Classes & Features', 'People'),
-  N('attendance.html', 'fa-calendar-check', 'Attendance', 'Academics'), N('holidays.html', 'fa-umbrella-beach', 'Holidays', 'Academics'), N('examinations.html', 'fa-file-signature', 'Examinations', 'Academics'), N('marks.html', 'fa-chart-column', 'Marks', 'Academics'), N('leaderboards.html', 'fa-trophy', 'Leaderboards', 'Academics'), N('timetable.html', 'fa-clock', 'Timetable', 'Academics'), N('answer-sheets.html', 'fa-file-pen', 'Answer Sheets', 'Academics'), N('toppers.html', 'fa-award', 'Board Results', 'Academics'),
-  N('lectures.html', 'fa-circle-play', 'Lectures', 'Content'), N('notes.html', 'fa-book-open', 'Notes', 'Content'), N('homework.html', 'fa-pen-to-square', 'Homework', 'Content'), N('quizzes.html', 'fa-list-check', 'Quizzes', 'Content'), N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'Content'), N('discussions.html', 'fa-comments', 'Discussions', 'Content'),
-  N('fees.html', 'fa-indian-rupee-sign', 'Fees', 'Operations'), N('announcements.html', 'fa-bullhorn', 'Announcements', 'Operations'), N('meetings.html', 'fa-video', 'PTM & Meetings', 'Operations'), N('super15.html', 'fa-bolt', 'Super 15', 'Operations'), N('alumni.html', 'fa-user-graduate', 'Alumni', 'Operations'), N('print.html', 'fa-print', 'Print Centre', 'Operations'),
-  N('events.html', 'fa-images', 'Website Events', 'Website'), N('settings.html', 'fa-sliders', 'Portal Settings', 'Website'),
+    N('dashboard.html', 'fa-gauge', 'Dashboard', 'main'),
+    N('admission.html', 'fa-user-plus', 'Admission', 'main'),
+    N('students.html', 'fa-user-graduate', 'Students', 'main'),
+    N('teachers.html', 'fa-chalkboard-user', 'Teachers', 'main'),
+    N('classes.html', 'fa-school', 'Classes & Features', 'main'),
+    N('attendance.html', 'fa-calendar-check', 'Attendance', 'main'),
+    N('holidays.html', 'fa-umbrella-beach', 'Holidays', 'main'),
+    N('examinations.html', 'fa-file-signature', 'Examinations', 'main'),
+    N('marks.html', 'fa-chart-column', 'Marks', 'main'),
+    N('leaderboards.html', 'fa-trophy', 'Leaderboards', 'main'),
+    N('timetable.html', 'fa-clock', 'Timetable', 'main'),
+    N('answer-sheets.html', 'fa-file-pen', 'Answer Sheets', 'main'),
+    N('toppers.html', 'fa-award', 'Board Results', 'main'),
+    N('fees.html', 'fa-indian-rupee-sign', 'Fees', 'main'),
+    N('announcements.html', 'fa-bullhorn', 'Announcements', 'main'),
+    N('alumni.html', 'fa-user-graduate', 'Alumni', 'main'),
+    N('print.html', 'fa-print', 'Print Centre', 'main'),
+    N('events.html', 'fa-images', 'Website Events', 'main'),
+    N('settings.html', 'fa-sliders', 'Portal Settings', 'main'),
+    N('lectures.html', 'fa-chalkboard-user', 'Lectures', 'learn'),
+    N('notes.html', 'fa-book-open', 'Notes', 'learn'),
+    N('homework.html', 'fa-file-pen', 'Homework', 'learn'),
+    N('quizzes.html', 'fa-clipboard-question', 'Quizzes', 'learn'),
+    N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn'),
+    N('meetings.html', 'fa-video', 'PTM & Meetings', 'connect'),
+    N('discussions.html', 'fa-comments', 'Group Discussion', 'connect'),
+    N('super15.html', 'fa-bolt', 'Super 15', 'connect')
 ];
-const TEACHER_ALLOWED = ['dashboard.html', 'students.html', 'attendance.html', 'examinations.html', 'marks.html', 'leaderboards.html', 'timetable.html', 'answer-sheets.html', 'lectures.html', 'notes.html', 'homework.html', 'quizzes.html', 'ai-hub.html', 'discussions.html', 'meetings.html', 'super15.html', 'print.html'];
-const TEACHER_NAV = ADMIN_NAV.filter(n => TEACHER_ALLOWED.includes(n.href));
+
+const TEACHER_ALLOWED = [
+    'dashboard.html',
+    'students.html',
+    'attendance.html',
+    'examinations.html',
+    'marks.html',
+    'leaderboards.html',
+    'timetable.html',
+    'answer-sheets.html',
+    'lectures.html',
+    'notes.html',
+    'homework.html',
+    'quizzes.html',
+    'ai-hub.html',
+    'discussions.html',
+    'meetings.html',
+    'super15.html',
+    'print.html'
+];
+const TEACHER_NAV = ADMIN_NAV.filter(item => TEACHER_ALLOWED.includes(item.href));
 const NAVS = { student: STUDENT_NAV, admin: ADMIN_NAV, teacher: TEACHER_NAV };
-const LEARN = [['lectures.html','Lectures'],['notes.html','Notes'],['homework.html','Homework'],['quizzes.html','Quizzes']];
+
+const CENTER_TITLE = { learn: 'LEARNING CENTER', connect: 'CONNECTING CENTER' };
+
+/** Small inline icons for the header, so the menu / theme / bell buttons always show even if the icon font is slow or blocked. */
+const SVG = (paths, extra = '') => `<svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${paths}</svg>`;
+const ICON = {
+    menu: SVG('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+    close: SVG('<path d="M6 6l12 12M18 6L6 18"/>'),
+    moon: SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+    sun: SVG(
+        '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    ),
+    bell: SVG('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/>')
+};
 
 export async function mountShell({ role, active, title, subtitle = '' }) {
-  const [me, attOn] = await Promise.all([requireRole([role]), attendanceEnabled()]);
-  if (!attOn && ATTENDANCE_PAGES.includes(active)) { location.replace('dashboard.html'); await new Promise(() => {}); }   // attendance is switched off
-  const [feats, isS15, unread, avatarUrl] = await Promise.all([
-    role === 'student' ? myFeatures() : null,
-    role === 'student' ? isSuper15Member() : false,
-    role === 'student' ? unreadCount() : 0,
-    photo(me.student?.photo_path || me.photo_path)
-  ]);
-  const items = NAVS[role].filter(n => (!n.feature || !feats || feats.has(n.feature)) && (!n.super15 || isS15) && (attOn || !ATTENDANCE_PAGES.includes(n.href)));
-  const learn = role === 'student' ? LEARN.filter(([h]) => items.some(i => i.href === h)) : [];
-  const first = (me.full_name || '').split(' ')[0];
+    const [me, attOn] = await Promise.all([requireRole([role]), attendanceEnabled()]);
+    if (!attOn && ATTENDANCE_PAGES.includes(active)) {
+        location.replace('dashboard.html');
+        await new Promise(() => {});
+    } // attendance is switched off
+    const [feats, isS15, unread, avatarUrl] = await Promise.all([
+        role === 'student' ? myFeatures() : null,
+        role === 'student' ? isSuper15Member() : false,
+        role === 'student' ? unreadCount() : 0,
+        photo(me.student?.photo_path || me.photo_path)
+    ]);
+    const allowed = NAVS[role].filter(item => (!item.feature || !feats || feats.has(item.feature))
+        && (!item.super15 || isS15)
+        && (attOn || !ATTENDANCE_PAGES.includes(item.href)));
+    const current = allowed.find(item => item.href === active);
+    const center = current ? current.center : 'main'; // which sidebar this page uses
+    const inCenter = name => allowed.filter(item => item.center === name);
+    const sidebarItems = inCenter(center);
+    const learnItems = inCenter('learn'),
+          connectItems = inCenter('connect');
+    const first = (me.full_name || '').split(' ')[0];
 
-  const theme = localStorage.getItem('bcc-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  document.documentElement.dataset.theme = theme;
-  document.body.innerHTML = `
+    const theme = localStorage.getItem('bcc-theme') === 'dark' ? 'dark' : 'light'; // light unless the user switched to dark
+    document.documentElement.dataset.theme = theme;
+    document.body.innerHTML = `
   <div class="app">
     <div class="nav-scrim" id="navScrim"></div>
-    <aside class="sidebar" id="sidebar"><button class="nav-close" id="navClose" aria-label="Close menu"><i class="fa-solid fa-xmark"></i></button>
-      <a class="brand" href="dashboard.html"><img src="${ROOT}bcc-assets/logo.png" alt="BCC logo"><div><b>BRILLIANT<br>COACHING CENTRE</b></div></a>
-      <ul class="nav">${items.map((n, i) => `${i === 0 || n.group !== items[i - 1].group ? `<li class="nav-group">${n.group}</li>` : ''}<li><a href="${n.href}" class="${n.href === active ? 'active' : ''}"><i class="fa-solid ${n.icon}"></i>${esc(n.label)}</a></li>`).join('')}
-        <li><a href="#" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i>Logout</a></li></ul>
+    <aside class="sidebar" id="sidebar"><button class="nav-close" id="navClose" aria-label="Close menu">${ICON.close}</button>
+      <a class="brand" href="dashboard.html"><img src="${ROOT}bcc-assets/logo.png" alt="BCC logo"><div><b>BRILLIANT<br>COACHING CENTRE</b><small>Established in 2009</small><small>Kairi Birpur, Dist- Kishanganj</small><small class="state">BIHAR</small></div></a>
+      <ul class="nav">${center === 'main' ? '' : `<li class="nav-group">${CENTER_TITLE[center]}</li>`}${sidebarItems.map(item => `<li><a href="${item.href}" class="${item.href === active ? 'active' : ''}"><i class="fa-solid ${item.icon}"></i>${esc(item.label)}</a></li>`).join('')}
+        ${center === 'learn' && connectItems.length ? `<li class="nav-sep"></li><li><a href="${connectItems[0].href}"><i class="fa-solid fa-user-group"></i>Connect</a></li>` : ''}
+        ${center === 'connect' && learnItems.length ? `<li class="nav-sep"></li><li><a href="${learnItems[0].href}"><i class="fa-solid fa-graduation-cap"></i>Learn (Classroom)</a></li>` : ''}
+        ${center === 'main' ? '<li><a href="#" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i>Logout</a></li>' : '<li class="nav-sep"></li><li><a href="dashboard.html" class="nav-back"><i class="fa-solid fa-arrow-left"></i>Back to Dashboard</a></li>'}</ul>
+      ${center === 'main' ? `<div class="trophy-card"><div><img src="${ROOT}bcc-assets/trophy.png" alt=""><h4>Keep Learning,<br>Keep Growing!</h4><p>You are capable of amazing things.</p></div></div>` : ''}
     </aside>
     <div class="main">
       <header class="topbar">
         <div class="top-left">
-          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu"><i class="fa-solid fa-bars"></i></button>
-          <h1>${role === 'student' && active === 'dashboard.html' ? `${greet()}, ${esc(first)}` : esc(title)}${role === 'student' && active === 'dashboard.html' ? `<small>${fmtDate()}</small>` : ''}</h1>
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">${ICON.menu}</button>
+          <h1>${role === 'student' && active === 'dashboard.html' ? `${greet()}, ${esc(first)}` : esc(title)}<small>${role === 'student' && active === 'dashboard.html' ? fmtDate() : esc(subtitle)}</small></h1>
         </div>
         <div class="top-actions">
-          <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark mode"><i class="fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}"></i></button>
-          ${role === 'student' ? `<a class="icon-btn" href="announcements.html?tab=notifications" aria-label="Notifications"><i class="fa-regular fa-bell"></i>${unread ? `<span class="badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>` : ''}
+          <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark mode">${theme === 'dark' ? ICON.sun : ICON.moon}</button>
+          ${role === 'student' ? `<a class="icon-btn" href="announcements.html?tab=notifications" aria-label="Notifications">${ICON.bell}${unread ? `<span class="badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>` : ''}
           <button class="chip" id="chipBtn" aria-haspopup="menu" aria-label="Accounts and profile">
             ${avatarUrl ? `<img class="avatar" src="${avatarUrl}" alt="">` : `<span class="avatar">${esc(initials(me.full_name))}</span>`}
             <div><b>${esc(me.full_name)}</b><small>${role === 'student' ? esc(me.student?.class_no > 0 ? 'Class ' + me.student.class_no : '') + (me.student?.roll_number ? ' · Roll ' + esc(me.student.roll_number) : '') : role[0].toUpperCase() + role.slice(1)}</small></div></button>
@@ -71,35 +160,106 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
       <main class="content" id="content"></main>
     </div>
   </div>
-  ${learn.length ? `<div class="scrim hidden" id="scrim"></div><div class="fab"><nav class="fab-menu closed" id="fabMenu">${learn.map(([h, l]) => `<a href="${h}">${l}</a>`).join('')}</nav><button class="fab-main" id="fabBtn" aria-expanded="false"><i class="fa-solid fa-graduation-cap"></i>Learn</button></div>` : ''}`;
+  ${center === 'main' && (learnItems.length || connectItems.length) ? `<div class="fab" id="fab">
+    ${connectItems.length ? `<a class="fab-circle fab-connect" href="${connectItems[0].href}" aria-label="Connect"><i class="fa-solid fa-user-group"></i><span>Connect</span></a>` : ''}
+    ${learnItems.length ? `<a class="fab-circle fab-learn" id="fabLearn" href="${learnItems[0].href}" aria-label="Learn"><i class="fa-solid fa-graduation-cap"></i><span>Learn</span></a>` : ''}
+  </div>` : ''}`;
 
-  $('#themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('bcc-theme', t);
-    $('#themeBtn i').className = 'fa-solid ' + (t === 'dark' ? 'fa-sun' : 'fa-moon'); };
-  const menu = document.createElement('div'); menu.className = 'acct-menu hidden'; document.body.append(menu);
-  const drawMenu = () => { const list = accounts(), cur = currentId() || me.id;
-    menu.innerHTML = `<div class="acct-title">Accounts on this device</div>${list.map(a => `<button class="acct-row" data-id="${a.id}"><span class="avatar">${esc(initials(a.name))}</span><span class="acct-meta"><b>${esc(a.name)}</b><small>${esc(a.role)}${a.classNo != null && a.role === 'student' ? ' · ' + (a.classNo > 0 ? 'Class ' + a.classNo : ({ '-3': 'Nursery', '-2': 'LKG', '-1': 'UKG' })[a.classNo]) : ''}</small></span>${a.id === cur ? '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i>' : ''}</button>`).join('')}
+    $('#themeBtn').onclick = () => {
+        const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        localStorage.setItem('bcc-theme', t);
+        $('#themeBtn').innerHTML = t === 'dark' ? ICON.sun : ICON.moon;
+    };
+    const menu = document.createElement('div');
+    menu.className = 'acct-menu hidden';
+    document.body.append(menu);
+    const drawMenu = () => {
+        const list = accounts(),
+              cur = currentId() || me.id;
+        menu.innerHTML = `<div class="acct-title">Accounts on this device</div>${list.map(a => `<button class="acct-row" data-id="${a.id}"><span class="avatar">${esc(initials(a.name))}</span><span class="acct-meta"><b>${esc(a.name)}</b><small>${esc(a.role)}${a.classNo != null && a.role === 'student' ? ' · ' + (a.classNo > 0 ? 'Class ' + a.classNo : ({ '-3': 'Nursery', '-2': 'LKG', '-1': 'UKG' })[a.classNo]) : ''}</small></span>${a.id === cur ? '<i class="fa-solid fa-circle-check" style="color:var(--green)"></i>' : ''}</button>`).join('')}
       <hr><a class="acct-link" href="${ROOT}index.html?add=1"><i class="fa-solid fa-plus"></i>Add account</a>${role === 'student' ? '<a class="acct-link" href="profile.html"><i class="fa-regular fa-user"></i>My profile</a><a class="acct-link" href="settings.html#devices"><i class="fa-solid fa-mobile-screen"></i>Active devices</a>' : ''}<button class="acct-link" id="acctOut"><i class="fa-solid fa-right-from-bracket"></i>Log out this account</button>`;
-    menu.querySelectorAll('.acct-row').forEach(b => b.onclick = async () => { if (b.dataset.id === cur) return menu.classList.add('hidden'); try { const e = await switchTo(b.dataset.id); location.replace(HOME[e.role]); } catch (err) { alert(err.message); location.reload(); } });
-    menu.querySelector('#acctOut').onclick = logout;
-    const r = $('#chipBtn').getBoundingClientRect(); menu.style.top = (r.bottom + 8) + 'px'; menu.style.right = Math.max(8, innerWidth - r.right) + 'px'; menu.classList.remove('hidden'); };
-  const chip = $('#chipBtn'); let pressTimer, long = false;
-  chip.onclick = () => { if (long) { long = false; return; } menu.classList.contains('hidden') ? drawMenu() : menu.classList.add('hidden'); };
-  chip.addEventListener('pointerdown', () => { long = false; pressTimer = setTimeout(() => { long = true; drawMenu(); navigator.vibrate?.(15); }, 450); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => chip.addEventListener(ev, () => clearTimeout(pressTimer)));
-  chip.addEventListener('contextmenu', e => e.preventDefault());
-  document.addEventListener('click', e => { if (!menu.contains(e.target) && !chip.contains(e.target)) menu.classList.add('hidden'); });
-  const notice = sessionStorage.getItem('bcc-notice'); if (notice) { sessionStorage.removeItem('bcc-notice'); toast(notice); }
-  $('#logoutBtn').onclick = e => { e.preventDefault(); logout(); };
-  const nav = open => { $('#sidebar').classList.toggle('open', open); $('#navScrim').classList.toggle('show', open); };
-  $('#menuBtn').onclick = () => nav(!$('#sidebar').classList.contains('open'));
-  $('#navScrim').onclick = $('#navClose').onclick = () => nav(false);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') nav(false); });
-  $('#sidebar').querySelectorAll('.nav a').forEach(a => a.addEventListener('click', () => nav(false)));
-  if (learn.length) {
-    const set = open => { $('#fabMenu').classList.toggle('closed', !open); $('#scrim').classList.toggle('hidden', !open); $('#fabBtn').setAttribute('aria-expanded', open); };
-    $('#fabBtn').onclick = () => set($('#fabMenu').classList.contains('closed'));
-    $('#scrim').onclick = () => set(false);
-  }
-  if (role === 'student' && feats.has('results')) import('./result-popup.js').then(m => m.maybeShowResultPopup(me)).catch(() => {});
-  return { me, content: $('#content'), features: feats };
+        menu.querySelectorAll('.acct-row').forEach(b => b.onclick = async () => {
+            if (b.dataset.id === cur) return menu.classList.add('hidden');
+            try {
+                const e = await switchTo(b.dataset.id);
+                location.replace(HOME[e.role]);
+            } catch (err) {
+                alert(err.message);
+                location.reload();
+            }
+        });
+        menu.querySelector('#acctOut').onclick = logout;
+        const r = $('#chipBtn').getBoundingClientRect();
+        menu.style.top = (r.bottom + 8) + 'px';
+        menu.style.right = Math.max(8, innerWidth - r.right) + 'px';
+        menu.classList.remove('hidden');
+    };
+    const chip = $('#chipBtn');
+    let pressTimer,
+        long = false;
+    chip.onclick = () => {
+        if (long) {
+            long = false;
+            return;
+        }
+        menu.classList.contains('hidden') ? drawMenu() : menu.classList.add('hidden');
+    };
+    chip.addEventListener('pointerdown', () => {
+        long = false;
+        pressTimer = setTimeout(
+            () => {
+                long = true;
+                drawMenu();
+                navigator.vibrate?.(15);
+            },
+            450
+        );
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => chip.addEventListener(ev, () => clearTimeout(pressTimer)));
+    chip.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('click', e => {
+        if (!menu.contains(e.target) && !chip.contains(e.target)) menu.classList.add('hidden');
+    });
+    const notice = sessionStorage.getItem('bcc-notice');
+    if (notice) {
+        sessionStorage.removeItem('bcc-notice');
+        toast(notice);
+    }
+    const logoutLink = $('#logoutBtn');
+    if (logoutLink)
+        logoutLink.onclick = event => {
+            event.preventDefault();
+            logout();
+        };
+    const nav = open => {
+        $('#sidebar').classList.toggle('open', open);
+        $('#navScrim').classList.toggle('show', open);
+    };
+    $('#menuBtn').onclick = () => nav(!$('#sidebar').classList.contains('open'));
+    $('#navScrim').onclick = $('#navClose').onclick = () => nav(false);
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') nav(false);
+    });
+    $
+        ('#sidebar')
+        .querySelectorAll('.nav a')
+        .forEach(a => a.addEventListener('click', () => nav(false)));
+    const fab = $('#fab');
+    if (fab) {
+        // Desktop: hovering Learn lifts Connect out from behind it. Phones: the first tap on Learn lifts Connect, the second tap opens Learn.
+        const touchOnly = matchMedia('(hover: none)');
+        $('#fabLearn')?.addEventListener('click', event => {
+            if (touchOnly.matches && connectItems.length && !fab.classList.contains('open')) {
+                event.preventDefault();
+                fab.classList.add('open');
+            }
+        });
+        document.addEventListener('click', event => {
+            if (!fab.contains(event.target)) fab.classList.remove('open');
+        });
+    }
+    if (role === 'student' && feats?.has('results'))
+        import('./result-popup.js').then(m => m.maybeShowResultPopup(me)).catch(() => {});
+    return { me, content: $('#content'), features: feats };
 }

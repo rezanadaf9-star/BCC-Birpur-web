@@ -19,14 +19,14 @@ export function getAuth(app) {
   auths.set(app.name, auth); return auth;
 }
 export const onAuthStateChanged = (auth, cb) => { const l = listeners.get(auth.app.name) || []; l.push(cb); listeners.set(auth.app.name, l); Promise.resolve().then(() => cb(auth.currentUser)); return () => {}; };
-export async function signInWithEmailAndPassword(auth, email, pw) { const r = await post('/auth/signin', { email, password: pw }); if (r.error) { const e = new Error(r.error); e.code = 'auth/invalid-credential'; throw e; } auth.__set(r.uid, r.token); return { user: auth.currentUser }; }
+export async function signInWithEmailAndPassword(auth, email, pw) { const r = await post('/auth/signin', { email, password: pw }); if (r.error) { const e = new Error(r.error); e.code = r.code || 'auth/invalid-credential'; throw e; } auth.__set(r.uid, r.token); return { user: auth.currentUser }; }
 export async function signInWithCustomToken(auth, tok) { const r = await post('/auth/custom', { token: tok }); if (r.error) { const e = new Error(r.error); e.code = 'auth/invalid-custom-token'; throw e; } auth.__set(r.uid, r.token); return { user: auth.currentUser }; }
 // ---- functions
 export const getFunctions = (app, region) => ({ app, region });
 export const httpsCallable = (fns, name) => async data => {
   const auth = auths.get(fns.app.name); const token = auth && auth.currentUser ? auth.currentUser.__token : '';
   const r = await post('/call', { name, data }, token);
-  if (r.error) { const e = new Error(r.error.message); e.code = 'functions/' + String(r.error.status || 'internal').toLowerCase().replace(/_/g, '-'); throw e; }
+  if (r.error) { const e = new Error(r.error.message); e.code = 'functions/' + String(r.error.status || 'internal').toLowerCase().replace(/_/g, '-'); e.details = r.error.details; throw e; }
   return { data: r.result };
 };
 // ---- firestore
