@@ -30,6 +30,10 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // eNotes: images that belong to articles are public to read (they are only ever linked from an article); the original .docx is staff-only. Only functions write.
+    match /bcc-enotes/images/{file} { allow read: if true; allow write: if false; }
+    match /bcc-enotes/source/{file} { allow read, write: if false; }
+
     // answer sheets: answer-sheets/{studentId}/{file}. Read = that student, their linked parent, admin, or the teacher of the student's class. Upload = admin / teacher of that class.
     function stuClass(sid) { return firestore.get(/databases/(default)/documents/users/$(sid)).data.student.class_no; }
     match /answer-sheets/{studentId}/{file} {

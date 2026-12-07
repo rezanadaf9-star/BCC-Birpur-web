@@ -5,6 +5,7 @@ import { fileBlobUrl } from '../core/storage.js';
 import { isSuper15Member } from '../core/permissions.js';
 import { openMeeting } from '../shared/meeting.js';
 import { $, $$, esc, empty, skeleton, toast, fmtIST } from '../shared/ui.js';
+import { chatMarkup, drawChat, wireChat } from '../shared/chat-ui.js';
 const { me, content } = await mountShell({ role: 'student', active: 'super15.html', title: 'Super 15', subtitle: 'Connecting Center' });
 const ok = await isSuper15Member();
 if (!ok) {
@@ -27,28 +28,17 @@ if (!ok) {
             $$('[data-j]').forEach(b => b.onclick = () => openMeeting({ id: b.dataset.j, host: $('#stage'), name: me.full_name }));
         },
         async chat() {
-            $('#v').innerHTML = `<div id="msgs" style="max-height:55vh;overflow:auto;margin-bottom:12px"></div><div style="display:flex;gap:8px"><input class="input" id="nm" maxlength="600" placeholder="Write a message…"><button class="btn y" id="sd">Send</button></div>`;
-            const draw = rows => {
-                $('#msgs').innerHTML = rows.map(
-                    m => `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b style="color:${m.user_id === me.id ? 'var(--blue)' : 'var(--navy)'}">${esc(m.author_name)}</b> ${m.author_role !== 'student' ? `<span class="tag y">${esc(m.author_role)}</span>` : ''}<small style="color:var(--muted)"> ${new Date(m.created_at).toLocaleString('en-IN')}</small><div>${esc(m.body)}</div></div>`
-                ).join('')
-                    || empty('fa-comments', 'No messages yet.');
-                $('#msgs').scrollTop = 1e9;
-            };
-            const send = async () => {
-                const b = $('#nm').value.trim();
-                if (!b) return;
-                $('#nm').value = '';
+            $('#v').innerHTML = chatMarkup({ title: 'Super 15', sub: 'Group chat for Super 15 members', icon: 'fa-bolt' });
+            const box = $('#v');
+            wireChat(box, async text => {
                 try {
-                    await fn('postDiscussionMessage', { scope: 'super15', body: b });
+                    await fn('postDiscussionMessage', { scope: 'super15', body: text });
                 } catch (error) {
                     toast(error.message, 'err');
+                    throw error;
                 }
-            };
-            $('#sd').onclick = send;
-            $('#nm').onkeydown = e => {
-                if (e.key === 'Enter') send();
-            };
+            });
+            const draw = rows => drawChat(box, rows, me.id);
             ch = onSnapshot(
                 query(col('discussion_messages'), where('scope', '==', 'super15'), orderBy('created_at', 'desc'), limit(100)),
                 snap => draw(snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse()),

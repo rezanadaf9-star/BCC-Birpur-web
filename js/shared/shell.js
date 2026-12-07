@@ -33,12 +33,14 @@ const STUDENT_NAV = [
     N('quizzes.html', 'fa-clipboard-question', 'Quizzes', 'learn', { feature: 'quizzes' }),
     N('marks.html?tab=exam', 'fa-trophy', 'Leaderboard', 'learn', { feature: 'marks' }),
     N('leaderboard.html', 'fa-ranking-star', 'Quiz Leaderboard', 'learn', { feature: 'quiz_leaderboard' }),
+    N('enotes.html', 'fa-book-open-reader', 'eNotes', 'learn'),
     N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn', { feature: 'ai_study_hub' }),
     N('ptm.html', 'fa-people-roof', 'PTM', 'connect', { feature: 'ptm' }),
     N('ai-tutor.html', 'fa-robot', 'AI Tutor', 'connect', { feature: 'ai_tutor' }),
     N('motivational.html', 'fa-lightbulb', 'Motivational Sessions', 'connect', { feature: 'motivational' }),
-    N('super15.html', 'fa-bolt', 'Super 15', 'connect', { super15: true }),
-    N('discussion.html', 'fa-comments', 'Group Discussion', 'connect', { feature: 'group_discussion' })
+    N('super15.html', 'fa-bolt', 'Super 15', 'connect', { super15: true })
+    // Group Discussion is switched off for now (only Super 15 members will get a group chat later). The page + backend are untouched:
+    // to bring it back, add   N('discussion.html', 'fa-comments', 'Group Discussion', 'connect', { feature: 'group_discussion' })   here.
 ];
 
 const ADMIN_NAV = [
@@ -65,9 +67,10 @@ const ADMIN_NAV = [
     N('notes.html', 'fa-book-open', 'Notes', 'learn'),
     N('homework.html', 'fa-file-pen', 'Homework', 'learn'),
     N('quizzes.html', 'fa-clipboard-question', 'Quizzes', 'learn'),
+    N('enotes.html', 'fa-book-open-reader', 'eNotes', 'learn'),
     N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn'),
     N('meetings.html', 'fa-video', 'PTM & Meetings', 'connect'),
-    N('discussions.html', 'fa-comments', 'Group Discussion', 'connect'),
+    // Group Discussion hidden for now; to restore add:  N('discussions.html', 'fa-comments', 'Group Discussion', 'connect'),
     N('super15.html', 'fa-bolt', 'Super 15', 'connect')
 ];
 
@@ -84,6 +87,7 @@ const TEACHER_ALLOWED = [
     'notes.html',
     'homework.html',
     'quizzes.html',
+    'enotes.html',
     'ai-hub.html',
     'discussions.html',
     'meetings.html',
@@ -141,7 +145,7 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
         ${center === 'learn' && connectItems.length ? `<li class="nav-sep"></li><li><a href="${connectItems[0].href}"><i class="fa-solid fa-user-group"></i>Connect</a></li>` : ''}
         ${center === 'connect' && learnItems.length ? `<li class="nav-sep"></li><li><a href="${learnItems[0].href}"><i class="fa-solid fa-graduation-cap"></i>Learn (Classroom)</a></li>` : ''}
         ${center === 'main' ? '<li><a href="#" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i>Logout</a></li>' : '<li class="nav-sep"></li><li><a href="dashboard.html" class="nav-back"><i class="fa-solid fa-arrow-left"></i>Back to Dashboard</a></li>'}</ul>
-      ${center === 'main' ? `<div class="trophy-card"><div><img src="${ROOT}bcc-assets/trophy.png" alt=""><h4>Keep Learning,<br>Keep Growing!</h4><p>You are capable of amazing things.</p></div></div>` : ''}
+      ${center === 'main' ? `<div class="trophy-card"><div><img src="${ROOT}bcc-assets/trophy.png" alt=""><h4>Keep learning, keep growing.</h4><p>You are capable of amazing things.</p></div></div>` : ''}
     </aside>
     <div class="main">
       <header class="topbar">
@@ -160,9 +164,9 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
       <main class="content" id="content"></main>
     </div>
   </div>
-  ${center === 'main' && (learnItems.length || connectItems.length) ? `<div class="fab" id="fab">
-    ${connectItems.length ? `<a class="fab-circle fab-connect" href="${connectItems[0].href}" aria-label="Connect"><i class="fa-solid fa-user-group"></i><span>Connect</span></a>` : ''}
-    ${learnItems.length ? `<a class="fab-circle fab-learn" id="fabLearn" href="${learnItems[0].href}" aria-label="Learn"><i class="fa-solid fa-graduation-cap"></i><span>Learn</span></a>` : ''}
+  ${center === 'main' && (learnItems.length || connectItems.length) ? `<div class="floating-learning-menu" id="fab">
+    ${connectItems.length ? `<a class="floating-circle floating-ai" id="fabConnect" href="${connectItems[0].href}" aria-label="Connect"><i class="fa-solid fa-user-group"></i><span>Connect</span></a>` : ''}
+    ${learnItems.length ? `<a class="floating-circle floating-learn" id="fabLearn" href="${learnItems[0].href}" aria-label="Learn"><i class="fa-solid fa-graduation-cap"></i><span>Learn</span></a>` : ''}
   </div>` : ''}`;
 
     $('#themeBtn').onclick = () => {
@@ -247,17 +251,21 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
         .forEach(a => a.addEventListener('click', () => nav(false)));
     const fab = $('#fab');
     if (fab) {
-        // Desktop: hovering Learn lifts Connect out from behind it. Phones: the first tap on Learn lifts Connect, the second tap opens Learn.
-        const touchOnly = matchMedia('(hover: none)');
-        $('#fabLearn')?.addEventListener('click', event => {
-            if (touchOnly.matches && connectItems.length && !fab.classList.contains('open')) {
+        // Same behaviour as the original dashboard: desktop = hover lifts Connect out from behind Learn (CSS only).
+        // Phones/tablets (<= 768px): first tap on Learn or Connect opens the menu, a second tap follows the link; tapping elsewhere or Esc closes it.
+        const small = matchMedia('(max-width: 768px)');
+        const firstTapOpens = event => {
+            if (small.matches && !fab.classList.contains('mobile-open')) {
                 event.preventDefault();
-                fab.classList.add('open');
+                fab.classList.add('mobile-open');
             }
-        });
+        };
+        $('#fabLearn')?.addEventListener('click', event => { if (connectItems.length) firstTapOpens(event); });
+        $('#fabConnect')?.addEventListener('click', firstTapOpens);
         document.addEventListener('click', event => {
-            if (!fab.contains(event.target)) fab.classList.remove('open');
+            if (small.matches && fab.classList.contains('mobile-open') && !fab.contains(event.target)) fab.classList.remove('mobile-open');
         });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape') fab.classList.remove('mobile-open'); });
     }
     if (role === 'student' && feats?.has('results'))
         import('./result-popup.js').then(m => m.maybeShowResultPopup(me)).catch(() => {});

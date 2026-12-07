@@ -28,7 +28,7 @@ else {
     const subs = await qrows(query(col('subjects'), where('class_no', '==', Number(classNo)), orderBy('name')));
     const cur = subs?.find(s => s.id === subjectId);
     content.innerHTML = `<section class="card"><div class="card-head"><div><a class="tag" href="${T[1]}">← Classes</a> <h3 style="display:inline;margin-left:8px">${esc(label(classNo))} · ${T[0]}</h3></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${(subs || []).map(s => `<a class="btn sm ${s.id === subjectId ? '' : 'ghost'}" href="?class=${classNo}&subject=${s.id}">${esc(s.name)}</a>`).join('') || '<span style="color:var(--muted)">No subjects. Ask the admin to add subjects to this class.</span>'}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${(subs || []).map(s => `<a class="btn sm ${s.id === subjectId ? '' : 'ghost'}" href="?class=${classNo}&subject=${s.id}">${esc(s.name)}</a>`).join('') || (isAdmin ? '<span style="color:var(--muted)">No subjects yet. <a href="classes.html"><b>Add subjects</b></a> under Classes &amp; Features.</span>' : '<span style="color:var(--muted)">No subjects have been added to this class yet.</span>')}</div>
     <div id="body">${cur ? skeleton(3) : empty('fa-hand-pointer', 'Choose a subject above.')}</div></section>`;
     if (cur) {
         const statusTag = r => r.live_status === 'live'

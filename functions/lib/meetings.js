@@ -4,7 +4,7 @@
 //   meeting_rooms/{id}               { room } server-only: handed out by joinMeeting to invited, signed-in people while the meeting is live
 //   meetings/{id}/invitees/{uid}     individual invitations
 //   meetings/{id}/participants/{id}  who joined / left
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const {
     admin,

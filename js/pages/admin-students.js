@@ -3,6 +3,7 @@ import { attendanceEnabled } from '../core/flags.js';
 const ATT = await attendanceEnabled();
 import { pageStudents, enrollmentHistory } from '../data/people.js';
 import { photo, compressImage, uploadProfilePhoto } from '../core/storage.js';
+import { one } from '../core/db.js';
 import { admin, fn } from '../shared/api.js';
 import { formModal } from '../shared/forms.js';
 import { showCredentials } from '../shared/credentials.js';
@@ -64,13 +65,31 @@ if (!classNo) {
         const hist = await enrollmentHistory(s.user_id).catch(() => []);
         const url = await photo(s.photo_path);
         const act = s.status === 'active';
+        const avatar = url ? `<img src="${url}" alt="">` : `<span class="ph">${esc(initials(s.profiles.full_name))}</span>`;
+        const details = [['Student ID', s.profiles.login_id], ['Admission no.', s.admission_no], ['Father', s.father_name], ['Mother', s.mother_name], ['Date of birth', s.dob], ['Gender', s.gender], ['Guardian phone', s.phone], ['Admitted on', s.admitted_on], ['Left / paused on', s.left_on], ['Address', s.address]];
+        // Same "Student Spotlight" card as the student portal's class list (navy header, yellow tiles); staff get the extra admin details + actions below it.
         const m = modal(
-            `<div style="display:flex;gap:16px;align-items:center;margin-bottom:14px">${url ? `<img src="${url}" alt="" style="width:84px;height:84px;border-radius:50%;object-fit:cover">` : `<span class="avatar" style="width:84px;height:84px;font-size:28px">${esc(initials(s.profiles.full_name))}</span>`}
-      <div><h3>${esc(s.profiles.full_name)}</h3><span class="tag ${act ? 'g' : 'o'}">${esc(s.status)}</span> <span class="tag">${esc(label(classNo))} · Roll ${esc(s.roll_number || '–')}</span></div></div>
-      <div class="grid g2" style="font-size:14px;gap:8px">${[['Student ID', s.profiles.login_id], ['Admission no.', s.admission_no], ['Father', s.father_name], ['Mother', s.mother_name], ['Date of birth', s.dob], ['Gender', s.gender], ['Guardian phone', s.phone], ['Admitted on', s.admitted_on], ['Left / paused on', s.left_on], ['Address', s.address]].map(([l, v]) => `<div><span style="color:var(--muted)">${l}</span><br><b>${esc(v || '—')}</b></div>`).join('')}</div>
-      <h4 style="margin:16px 0 6px">Monitoring</h4><div id="mon" style="font-size:13.5px;color:var(--muted)">Loading…</div><h4 style="margin:14px 0 6px">Quiz history</h4><div id="qh" style="font-size:13.5px">Loading…</div>${ATT ? `<div style="margin-top:10px"><a class="btn ghost sm" target="_blank" href="../print/attendance.html?student=${s.user_id}&class=${classNo}"><i class="fa-solid fa-print"></i>Attendance notice</a></div>` : ''}<h4 style="margin:16px 0 6px">History</h4><div style="font-size:13.5px">${(hist || []).map(h => `<div>${esc(h.academic_sessions?.label || '')}: ${esc(label(h.class_no))}, roll ${esc(h.roll_number || '–')} <span class="tag">${esc(h.status)}</span></div>`).join('') || '—'}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:18px">${isAdmin ? `<button class="btn sm" data-e>Edit</button><button class="btn ghost sm" data-ph>Change photo</button><button class="btn ghost sm" data-r>Reset password</button><button class="btn sm ${act ? 'red' : 'green'}" data-s>${act ? 'Pause / leave' : 'Reactivate'}</button>` : ''}<button class="btn ghost sm" data-x style="margin-left:auto">Close</button></div>`
+            `<div class="cs-page spot-wrap"><section class="modal-card spot-card">
+        <div class="modal-hero"><div class="modal-topline"><span class="modal-tag"><i class="fa-solid fa-user-graduate"></i> STUDENT SPOTLIGHT</span><span class="modal-rank" id="spRank">CLASS RANK —</span></div>
+          <div class="modal-identity">${avatar}<div><h2>${esc(s.profiles.full_name)}</h2><p>${esc(label(classNo))} <span class="me-tag" style="margin-left:6px">${esc(String(s.status).toUpperCase())}</span></p><span class="modal-roll"><i class="fa-solid fa-id-badge"></i> Roll No. ${esc(s.roll_number || '–')}</span></div></div></div>
+        <div class="modal-body">
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-chart-simple"></i></span><div><h3>Academic performance</h3><p>Latest declared result</p></div></div>
+          <div class="modal-stats"><div><span>Class rank</span><strong id="spRankT">—</strong></div><div><span>Percentage</span><strong id="spPct">—</strong></div><div><span>Total marks</span><strong id="spOm">—</strong></div></div>
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-clipboard-check"></i></span><div><h3>Quiz performance</h3><p>Recent quizzes</p></div></div>
+          <div class="quiz-box" style="display:block"><div id="qh" style="font-size:14px">Loading…</div></div>
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-bullseye"></i></span><div><h3>Dedication &amp; goal</h3><p>In their own words</p></div></div>
+          <div class="goal-box"><i class="fa-solid fa-quote-left" aria-hidden="true"></i><span id="spGoal">—</span></div>
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-address-card"></i></span><div><h3>Student details</h3><p>Visible to staff only</p></div></div>
+          <div class="grid g2" style="font-size:14px;gap:8px">${details.map(([l, v]) => `<div><span style="color:var(--muted)">${l}</span><br><b>${esc(v || '—')}</b></div>`).join('')}</div>
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-heart-pulse"></i></span><div><h3>Monitoring</h3><p>Attendance and results</p></div></div>
+          <div id="mon" style="font-size:13.5px;color:var(--muted)">Loading…</div>${ATT ? `<div style="margin-top:10px"><a class="btn ghost sm" target="_blank" href="../print/attendance.html?student=${s.user_id}&class=${classNo}"><i class="fa-solid fa-print"></i>Attendance notice</a></div>` : ''}
+          <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-clock-rotate-left"></i></span><div><h3>History</h3><p>Sessions and classes</p></div></div>
+          <div style="font-size:13.5px">${(hist || []).map(h => `<div>${esc(h.academic_sessions?.label || '')}: ${esc(label(h.class_no))}, roll ${esc(h.roll_number || '–')} <span class="tag">${esc(h.status)}</span></div>`).join('') || '—'}</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px">${isAdmin ? `<button class="btn sm" data-e>Edit</button><button class="btn ghost sm" data-ph>Change photo</button><button class="btn ghost sm" data-r>Reset password</button><button class="btn sm ${act ? 'red' : 'green'}" data-s>${act ? 'Pause / leave' : 'Reactivate'}</button>` : ''}<button class="btn ghost sm" data-x style="margin-left:auto">Close</button></div>
+        </div></section></div>`
         );
+        m.classList.add('spot');
+        one('users', s.user_id).then(u => { const g = u && u.student && u.student.goal_message; const el = m.querySelector('#spGoal'); if (el) el.textContent = g || 'This student has not shared a dedication message yet.'; }).catch(() => { const el = m.querySelector('#spGoal'); if (el) el.textContent = '—'; });
         m.querySelector('[data-x]').onclick = () => m.remove();
         fn
             ('studentMonitoring', { student_id: s.user_id, class_no: Number(classNo) })
@@ -78,6 +97,8 @@ if (!classNo) {
                 const att = r.attendance,
                       last = r.latest_result,
                       qa = r.quizzes || [];
+                const setT = (id, v) => { const e = m.querySelector(id); if (e) e.textContent = v; };
+                if (last) { setT('#spRank', 'CLASS RANK #' + last.cum_rank); setT('#spRankT', '#' + last.cum_rank); setT('#spPct', last.cum_pct + '%'); if (last.cum_om != null) setT('#spOm', last.cum_om + ' / ' + last.cum_fm); }
                 const mon = m.querySelector('#mon');
                 if (mon)
                     mon.innerHTML = `${ATT ? `Attendance: <b>${att ? att.percentage + '%' : '—'}</b> (${att?.present ?? 0} present / ${att?.absent ?? 0} absent) · ` : ''}Latest result: <b>${last ? last.cum_pct + '% · rank ' + last.cum_rank : '—'}</b> · Quizzes attempted: <b>${qa.length}</b>${qa.length ? ' (average ' + Math.round(qa.reduce((t, x) => t + (x.total_marks ? x.score * 100 / x.total_marks : 0), 0) / qa.length) + '%)' : ''}`;

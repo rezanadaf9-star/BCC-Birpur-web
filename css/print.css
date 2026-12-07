@@ -106,9 +106,9 @@ body {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 150mm;
+    width: 185mm;
     transform: translate(-50%, -50%);
-    opacity: .1;
+    opacity: .085;
     pointer-events: none;
 }
 
@@ -263,6 +263,12 @@ body {
     mix-blend-mode: multiply;
 }
 
+.gs .side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
 .gs .side table {
     margin-bottom: 4.5mm;
 }
@@ -292,12 +298,22 @@ body {
     color: var(--navy);
 }
 
-.gs .foot {
-    position: absolute;
-    bottom: 5.5mm;
-    left: 9mm;
-    font: 400 2mm Arial;
-    color: #777;
+.gs .stu {
+    margin-top: auto;
+    border: .25mm solid var(--navy);
+    padding: 2mm 2.4mm;
+    text-align: right;
+    background: #fff;
+    font: 700 3mm/1.45 Arial, sans-serif;
+    color: var(--navy);
+}
+
+.gs .stu small {
+    display: block;
+    font: 600 2.2mm Arial, sans-serif;
+    color: #555;
+    letter-spacing: .2mm;
+    text-transform: uppercase;
 }
 
 /* ---- report card: cover (fields drawn over the supplied artwork) ---- */
@@ -496,9 +512,9 @@ body {
 .gs .sbj,
 .gs td.v,
 .gs td.val,
-.gs .foot,
+.gs .stu,
 .gs .rm {
-    font-family: 'Caveat', 'Segoe Script', 'Bradley Hand', cursive !important;
+    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif !important;
 }
 
 .gs .exn {
@@ -529,7 +545,7 @@ body {
 }
 
 .gs .sub {
-    font-family: 'Caveat', 'Segoe Script', cursive !important;
+    font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif !important;
     font-size: 3.1mm !important;
     font-weight: 600;
     color: #14124f;
@@ -540,7 +556,13 @@ body {
     line-height: 1.05;
 }
 
-.gs .foot {
-    font-size: 3.2mm !important;
-    color: #555;
-}
+
+.gs .sign img.missing { display: none; }
+
+/* few subjects: the marks table grows to use the page (rows share the free height); many subjects: rows keep --rh and the table is simply shorter */
+.gs .tw { flex: 1 1 auto; min-height: 0; display: flex; margin-bottom: 3mm; }
+.gs .tw > table { height: 100%; }
+.gs .big { height: 11mm !important; }
+.gs .side table { margin-bottom: 3.5mm; }
+.gs .legend { margin-bottom: 3.5mm; }
+.gs .sign { margin-top: 5mm; padding-bottom: 3mm; }

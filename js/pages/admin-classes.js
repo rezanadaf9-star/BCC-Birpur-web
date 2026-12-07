@@ -11,9 +11,11 @@ const { content } = await mountShell({
     title: 'Classes & Features',
     subtitle: 'Create classes, subjects, feature access and promotion'
 });
-content.innerHTML = `<section class="card"><div class="card-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>Classes</h3><button class="btn y" id="init-cls">Create / Initialize Classes</button></div><div id="cls">${skeleton(3)}</div></section><section class="card"><div class="card-head"><h3>Academic session & promotion</h3></div><div id="sess"></div></section>`;
+content.innerHTML = `<section class="card"><div class="card-head"><h3>Classes</h3><button class="btn ghost sm" id="seedBtn" title="Creates only the predefined classes that are missing. Existing classes are never changed."><i class="fa-solid fa-plus"></i> Add missing classes</button></div><div id="cls">${skeleton(3)}</div></section><section class="card"><div class="card-head"><h3>Academic session & promotion</h3></div><div id="sess"></div></section>`;
 async function load() {
     const [cls, teachers] = await Promise.all([rows(query(col('classes'), orderBy('sort_order'))), listTeachers()]);
+    $('#seedBtn').hidden = cls.length >= 15;
+    if (!cls.length) $('#cls').innerHTML = '<div class="empty"><i class="fa-solid fa-school"></i>No classes exist yet. Press <b>Add missing classes</b> to create Nursery, LKG, UKG and Class 1 to 12 (all inactive), then activate the ones you need.</div>';
     const n = {};
     await Promise.all(
         cls.filter(c => c.is_active).map(async c => {
@@ -141,21 +143,17 @@ async function sessions() {
         });
     };
 }
-$('#init-cls').onclick = async e => {
-    const b = e.currentTarget;
-    if (b.disabled) return;
-    const label = b.textContent;
+$('#seedBtn').onclick = async () => {
+    const b = $('#seedBtn');
     b.disabled = true;
-    b.textContent = 'Creating…';
     try {
-        const r = await fn('ensureDefaultClasses', {});
-        toast(r.message || (r.created ? `Created ${r.created} classes.` : 'All classes already exist.'), 'ok');
-        await load();
+        const r = await fn('seedClasses', {});
+        toast(r.created.length ? `${r.created.length} classes added (inactive). Activate the ones you need.` : 'All 15 classes already exist.', 'ok');
+        load();
     } catch (error) {
-        toast(error.message || 'Could not create classes.', 'err');
+        toast(error.message, 'err');
     } finally {
         b.disabled = false;
-        b.textContent = label;
     }
 };
 load();

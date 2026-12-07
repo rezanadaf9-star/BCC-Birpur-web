@@ -74,7 +74,19 @@ const blobs = new Map();
 export async function fileBlobUrl(path, bucket = 'bcc-content') {
     const k = bucket + '/' + path;
     if (blobs.has(k)) return blobs.get(k);
-    const url = URL.createObjectURL(await getBlob(ref(FB.storage, k)));
+    const r = ref(FB.storage, k);
+    let url;
+    try {
+        url = URL.createObjectURL(await getBlob(r));
+    } catch (e) {
+        // Real access problems are reported as they are. Anything else is almost always the bucket's CORS setting (see cors.json),
+        // which blocks getBlob() in the browser: then the file is shown straight from Storage (the storage rules are still checked by getDownloadURL).
+        if (e && (e.code === 'storage/unauthorized' || e.code === 'storage/unauthenticated' || e.code === 'storage/object-not-found')) throw e;
+        const direct = await getDownloadURL(r);
+        const out = { direct: true, url: direct };
+        blobs.set(k, out);
+        return out;
+    }
     blobs.set(k, url);
     return url;
 }

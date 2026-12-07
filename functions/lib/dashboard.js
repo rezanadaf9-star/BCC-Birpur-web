@@ -2,7 +2,7 @@
 // Dashboards. Numbers are precomputed where possible and cached for a few minutes so that opening the app never scans collections.
 //   stats_cache/{key}                       { at, data }   server-only cache of the staff dashboard (5 min)
 //   users/{uid}/cache/dashboard             { at, data }   a student's own dashboard (10 min)
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { db, callOpts, nowIso, requireSession, currentSession, hotOpts } = require('./common');
 const { attendanceToday, summaryFor } = require('./attendance');
 const { feeTotals } = require('./fees');
@@ -176,28 +176,38 @@ exports.classStudents = onCall(hotOpts, async request => {
     const me = await requireSession(request, ['student']);
     const classNo = me.token.classNo;
     const sess = await currentSession();
-    const [board, students] = await Promise.all([
+    const [board, students, qboards] = await Promise.all([
         db.doc(`exam_leaderboards/${sess.id}_${classNo}`).get(),
         db
             .collection('users')
             .where('role', '==', 'student')
             .where('student.class_no', '==', classNo)
             .where('student.status', '==', 'active')
-            .get()
+            .get(),
+        db.collection('quiz_boards').where('class_no', '==', classNo).get()
     ]);
     const ranks = {};
     if (board.exists && board.get('exams').length) {
         const latest = board.get('exams')[board.get('exams').length - 1].n;
         ((board.get('boards')[latest] || {}).cum || []).forEach(row => {
-            ranks[row.student_id] = { rank: row.rank, pct: row.pct };
+            ranks[row.student_id] = { rank: row.rank, pct: row.pct, om: row.om, fm: row.fm };
         });
     }
+    // Latest quiz of this class only (not the cumulative quiz total): each classmate's rank and marks in that one quiz.
+    const latestQuiz = qboards.docs.map(d => d.data()).filter(q => q.rows && q.rows.length).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+    const quiz = {};
+    if (latestQuiz) latestQuiz.rows.forEach(r => { quiz[r.student_id] = { rank: r.rank, score: r.score, total: r.total_marks, title: latestQuiz.title }; });
     return students.docs.map(doc => ({
         id: doc.id,
         name: doc.get('full_name'),
         roll: doc.get('student.roll_number'),
         photo_path: doc.get('photo_path') || null,
         rank: ranks[doc.id] ? ranks[doc.id].rank : null,
+        pct: ranks[doc.id] ? ranks[doc.id].pct : null,
+        om: ranks[doc.id] ? ranks[doc.id].om : null,
+        fm: ranks[doc.id] ? ranks[doc.id].fm : null,
+        quiz: quiz[doc.id] || null,
+        goal: doc.get('student.goal_message') || null,   // the student's own public "goal & dedication" message (max 300 chars), meant for classmates
         me: doc.id === me.uid
     })).sort((a, b) => ((a.rank ?? 1e6) - (b.rank ?? 1e6)) || String(a.roll).localeCompare(String(b.roll)));
 });

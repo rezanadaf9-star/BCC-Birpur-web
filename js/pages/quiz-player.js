@@ -2,21 +2,25 @@ import { requireRole, ROOT } from '../core/auth.js';
 import { fn } from '../shared/api.js';
 import { myFeatures } from '../core/permissions.js';
 import { esc } from '../shared/ui.js';
+import { playCelebration, soundOn, setSound } from '../shared/celebrate.js';
 const me = await requireRole(['student']);
 const feats = await myFeatures();
 const P = new URLSearchParams(location.search),
       root = document.body;
-document.documentElement.dataset.theme = 'light';
+try { document.documentElement.dataset.theme = localStorage.getItem('bcc-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const num = v => Math.round(Number(v) * 100) / 100;
 const head = (title, right = '') => `<header class="qz-head"><div class="qz-brand"><img src="${ROOT}bcc-assets/logo.png" alt="BCC"><div><small>BRILLIANT COACHING CENTRE</small><h1>${esc(title)}</h1></div></div><div class="qz-chips">${right}</div></header>`;
 
-async function result(attemptId, local = {}) {
+async function result(attemptId, local = {}, fresh = false) {
     const r = await fn('getAttemptResult', { quiz_id: attemptId });
     const a = r.attempt,
           ans = Object.fromEntries(r.answers.map(x => [x.question_id, x]));
-    root.innerHTML = head('Quiz result') + `<div class="res"><div class="card" style="text-align:center"><div style="font-size:44px">${a.score >= a.total_marks * .6 ? '🎉' : '📘'}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center"><a class="btn y" href="leaderboard.html?quiz=${a.quiz_id}">Leaderboard</a><a class="btn ghost" href="quizzes.html">Back to quizzes</a></div></div>
+    root.innerHTML = head('Quiz result') + `<div class="res"><div class="card" style="text-align:center"><div class="res-emoji" style="font-size:44px">${a.score >= a.total_marks * .6 ? '🎉' : '📘'}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="sndBtn" type="button" aria-label="Toggle result sound"><i class="fa-solid ${soundOn() ? 'fa-volume-high' : 'fa-volume-xmark'}"></i></button><a class="btn y" href="leaderboard.html?quiz=${a.quiz_id}">Leaderboard</a><a class="btn ghost" href="quizzes.html">Back to quizzes</a></div></div>
     <div class="card"><h3 style="margin-bottom:6px">Answers and explanations</h3>${r.questions.map(q => { const x = ans[q.id], l = local[q.id] || {}; return `<div class="rv"><b>${q.position}. ${esc(q.question_text)}</b><div style="margin:6px 0">${x?.selected_option ? `Your answer: <span class="${x.status === 'correct' ? 'ok' : 'bad'}">${x.selected_option}. ${esc(q['option_' + x.selected_option.toLowerCase()] || '')} ${x.status === 'correct' ? '✓' : '✕'}</span>` : '<span style="color:var(--muted)">Not attempted</span>'}</div>${x?.status !== 'correct' ? `<div>Correct answer: <span class="ok">${q.correct_option}. ${esc(q['option_' + q.correct_option.toLowerCase()] || '')}</span></div>` : ''}${q.explanation ? `<div style="color:var(--muted);margin-top:4px">${esc(q.explanation)}</div>` : ''}</div>`; }).join('')}</div></div>`;
+    const sb = document.getElementById('sndBtn');
+    if (sb) sb.onclick = () => { const on = !soundOn(); setSound(on); sb.innerHTML = `<i class="fa-solid ${on ? 'fa-volume-high' : 'fa-volume-xmark'}"></i>`; if (on) playCelebration(true); };
+    if (fresh) playCelebration(a.score >= a.total_marks * .6);   // only right after submitting, never when an old result is reopened
 }
 if (P.get('attempt')) await result(P.get('attempt'));
 else if (!feats.has('quizzes'))
@@ -124,7 +128,7 @@ else {
                 hidden_count: hiddenCount
             });
             sessionStorage.removeItem(KEY);
-            await result(r.attempt.id);
+            await result(r.attempt.id, {}, true);
         } catch (e) {
             done = false;
             alert(e.message);

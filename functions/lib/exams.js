@@ -6,7 +6,7 @@
 //   exams/{examId}/marks_audit/{auto}      every correction after the fact, with reason
 //   gradesheets/{sessionId}_{studentId}    finished report-card data, rebuilt whenever anything that affects it changes
 //   exam_leaderboards/{sessionId}_{classNo} ranked rows for every declared exam (exam only and cumulative)
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const {
     admin,
     db,

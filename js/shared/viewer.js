@@ -44,15 +44,24 @@ export async function classify(it) {
     }
     if (it.file_path) {
         const ext = String(it.file_type || it.file_path.split('.').pop()).toLowerCase();
-        let url;
+        let url, direct = false;
         try {
-            url = await fileBlobUrl(it.file_path);
-        } catch {
-            return { kind: 'none' };
+            const got = await fileBlobUrl(it.file_path);
+            if (got && got.direct) { url = got.url; direct = true; } else url = got;
+        } catch (e) {
+            const code = e && e.code;
+            return {
+                kind: 'error',
+                message: code === 'storage/object-not-found'
+                    ? 'This file is missing from storage. Please ask your teacher to upload it again.'
+                    : code === 'storage/unauthorized' || code === 'storage/unauthenticated'
+                        ? 'You do not have permission to open this file.'
+                        : 'The file could not be loaded. Check your internet connection and try again.'
+            };
         }
         const name = (it.title || 'file').replace(/[^\w\- ]+/g, '').trim() + '.' + ext;
         const kind = ext === 'pdf'
-            ? 'pdf'
+            ? (direct ? 'embed' : 'pdf')   // direct = no CORS for the PDF.js reader, so use the browser's own PDF viewer inside the page
             : ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) ? 'image' : 'file';
         return { kind, url, dl: url, open: url, name };
     }
@@ -74,7 +83,8 @@ const loadPdf = () => pdfjs ||= new Promise((res, rej) => {
 /** Full-screen viewer for lectures, notes and homework. Esc or the Back button closes it. */
 export async function openViewer(item, { allowDownload = true } = {}) {
     const info = await classify(item);
-    if (info.kind === 'none') return toast('Nothing to open here yet.', 'err');
+    if (info.kind === 'error') return toast(info.message, 'err');
+    if (info.kind === 'none') return toast('This item has no file or link attached.', 'err');
     if (info.kind === 'external') {
         window.open(info.open, '_blank', 'noopener');
         return;

@@ -14,6 +14,12 @@ const { me, content } = await mountShell({
 const QUICK = role === 'admin'
     ? [
         ['admission.html', 'fa-user-plus', 'Admit student'],
+        ['lectures.html', 'fa-circle-play', 'Lectures'],
+        ['notes.html', 'fa-book-open', 'Notes'],
+        ['homework.html', 'fa-pen-to-square', 'Homework'],
+        ['quizzes.html', 'fa-list-check', 'Quizzes'],
+        ['classes.html', 'fa-school', 'Classes'],
+        ['alumni.html', 'fa-user-graduate', 'Alumni'],
         ['attendance.html', 'fa-calendar-check', 'Attendance'],
         ['fees.html', 'fa-indian-rupee-sign', 'Fees'],
         ['examinations.html', 'fa-file-signature', 'Examinations'],

@@ -18,7 +18,8 @@ await start('Report card · grade sheets', async me => {
     ]);
     const rule = pct => (rules || []).find(r => pct >= r.min_pct && pct < r.max_pct);
     const useSig = !!ps?.use_digital_signatures; // only when admin switched digital signatures on
-    const sig = (img, t) => `<div>${useSig ? `<img src="${ROOT}bcc-assets/${img}" alt="">` : ''}${t}</div>`;
+    // Signature images are optional: a missing file leaves just the signature line (no broken-image icon).
+    const sig = (img, t) => `<div>${useSig ? `<img src="${ROOT}bcc-assets/${img}" alt="" onerror="this.classList.add('missing')">` : ''}${t}</div>`;
     return (sheets || []).map(s => {
         const ex = s.exams;
         const row = (cb) => ex.map(cb).join('');
@@ -32,13 +33,13 @@ await start('Report card · grade sheets', async me => {
         };
         const cond = s.conduct || {},
               fin = s.final;
-        const rh = Math.max(5, Math.min(8, 122 / (s.subjects.length + 13))).toFixed(2); // rows shrink for classes with more subjects
+        const rh = Math.max(5, Math.min(11, 132 / (s.subjects.length + 12))).toFixed(2); // fewer subjects = taller rows, so the page is used fully; many subjects shrink the rows
         return `<section class="page gs" style="--rh:${rh}mm">
-      <img class="wm" src="${ROOT}bcc-assets/printable-logo.png" alt="">
+      <img class="wm" src="${ROOT}bcc-assets/logo.png" alt="">
       <div class="frame"></div>
       <div class="inner"><div class="title">BRILLIANT COACHING CENTRE</div>
       <div class="cols"><div>
-        <table>
+        <div class="tw"><table>
           <tr><th class="nv">Exams</th>${row(e => `<th class="nv exn" colspan="2">${esc(e.name)}</th>`)}</tr>
           <tr><th class="gr">Subjects</th>${row(() => '<th class="gr">F.M</th><th class="gr">O.M</th>')}</tr>
           ${subjectRows}
@@ -49,11 +50,11 @@ await start('Report card · grade sheets', async me => {
           <tr>${row(e => `<td class="v">${d(e) ? e.present : ''}</td><td class="v">${d(e) ? e.absent : ''}</td>`)}</tr>` : ''}
           <tr><td class="lb">Grade &amp; Remarks</td>${row(gradeCell)}</tr>
           <tr><td class="lb" style="height:calc(var(--rh) * 1.8)">Guardian Signature</td>${row(() => '<td colspan="2"></td>')}</tr>
-        </table>
+        </table></div>
         <div class="pol"><h4>GRADING SCALE &amp; POLICY</h4><p>Grades are awarded on the overall percentage obtained in each examination. &nbsp;F.M = Full Marks, &nbsp;O.M = Obtained Marks.</p>
           <table class="scale"><tr><td class="g" rowspan="2" style="width:17%">Grades</td><td>A+ = 90 - 100%</td><td>B = 70 - Below 80%</td><td>D = 45 - Below 60%</td><td class="g" style="background:#fff59d;color:#1b1464" rowspan="2">F = Below 30%</td></tr>
           <tr><td>A &nbsp;= 80 - Below 90%</td><td>C = 60 - Below 70%</td><td>E = 30 - Below 45%</td></tr></table></div>
-        <div class="sign">${sig('director-signature.png', 'Signature of Director')}${sig('principal-signature.png', 'Signature of Principal')}</div>
+        <div class="sign">${sig('principal-signature.png', 'Signature of Principal')}${sig('teacher-signature.png', 'Signature of Teacher')}</div>
       </div>
       <div class="side">
         <table><tr><th class="nv" colspan="2" style="height:9mm">Yearly Result</th></tr><tr><th class="gr" style="text-align:left">Attitude &amp; Engagement</th><th class="gr" style="width:22%">Grade</th></tr>
@@ -63,8 +64,8 @@ await start('Report card · grade sheets', async me => {
           <tr><th class="gr">Final Total Marks</th></tr><tr><td class="val big">${fin ? `${num(fin.total_om)} / ${num(fin.total_fm)}` : ''}</td></tr>
           <tr><th class="gr">Final Total Percentage</th></tr><tr><td class="val big">${fin ? num(fin.pct) + '%' : ''}</td></tr>
           <tr><th class="gr">Final Rank</th></tr><tr><td class="val big">${fin ? fin.rank : ''}</td></tr></table>
+        <div class="stu"><small>Student</small>${esc(s.student.name)}<small>Roll number</small>${esc(s.student.roll || '–')}<small>Session</small>${esc(s.session)}</div>
       </div></div></div>
-      <div class="foot">${esc(s.student.name)} · Roll ${esc(s.student.roll || '–')} · ${esc(roman(s.student.class_no))} · ${esc(s.session)}</div>
     </section>`;
     }).join('');
 });

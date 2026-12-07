@@ -3,7 +3,7 @@
 //   lectures|notes|homework/{id}   class_no, subject_id, title, ..., created_by, created_at
 //   files live in Storage at  bcc-content/{type}/{classNo}/{uuid}.{pdf|jpg|jpeg|png}  (file_path stores everything after "bcc-content/"; storage rules: only that class and its staff can read them)
 //   lectures/{id}/comments/{id}    discussion under a lecture
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const {
     admin,

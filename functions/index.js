@@ -37,8 +37,8 @@ for (const k of [
     'changeMyPassword'
 ]) exports[k] = notifications[k];
 exports.createAcademicSession = classes.createAcademicSession;
-exports.ensureDefaultClasses = classes.ensureDefaultClasses;
 exports.deleteSubject = classes.deleteSubject;
+exports.seedClasses = classes.seedClasses;
 exports.facultySave = classes.facultySave;
 exports.facultyDelete = classes.facultyDelete;
 for (const k of [
@@ -86,6 +86,8 @@ for (const k of [
     'postLectureComment',
     'processLectureReminders'
 ]) exports[k] = content[k];
+const enotes = require('./lib/bcc-enotes');
+for (const k of ['bccEnotesSave', 'bccEnotesDelete', 'bccEnotesDocx']) exports[k] = enotes[k];
 exports.saveAnswerSheet = answers.saveAnswerSheet;
 exports.deleteAnswerSheet = answers.deleteAnswerSheet;
 for (const k of [

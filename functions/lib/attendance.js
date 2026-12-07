@@ -6,7 +6,7 @@
 //   attendance_reports/{uid}_{YYYY-MM}       one numbered notice per student per month.
 //   users/{uid}/attendance_sessions/{sessionId}   running totals {present, absent, leave} for the academic session; class_attendance_days/{classNo}_{sessionId} lists the session's working days.
 //   Both are updated in the same transaction as the day itself, so the dashboard needs 2 reads instead of ~20.
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const {
     admin,
     db,

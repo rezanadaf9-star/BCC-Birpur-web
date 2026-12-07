@@ -1,6 +1,6 @@
 'use strict';
 // Scanned answer sheets: private per student. Files: Storage  answer-sheets/{studentId}/{uuid}.{pdf|jpg|jpeg|png}. Metadata: answer_sheets/{id}.
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { admin, db, HttpsError, callOpts, nowIso, int, str, bad, requireSession, audit } = require('./common');
 const EXT = ['pdf', 'jpg', 'jpeg', 'png'],
       MAX = 15 * 1024 * 1024;

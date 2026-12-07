@@ -1,7 +1,6 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as qrows, col, query, where, orderBy, collectionGroup, getDocs, db } from '../core/db.js';
 import { $, esc, empty, skeleton, fmtIST } from '../shared/ui.js';
-import { hubCard } from '../shared/subject-ui.js';
 const { me, content } = await mountShell({ role: 'student', active: 'quizzes.html', title: 'Quizzes', subtitle: 'Learning Center' });
 content.innerHTML = `<section class="card" id="v">${skeleton(4)}</section>`;
 const [qz, at] = await Promise.all([
@@ -35,9 +34,13 @@ const statusLabel = { open: 'Available', done: 'Attempted', soon: 'Upcoming', en
 const quizzes = qz || [];
 const openNow = quizzes.find(q => st(q) === 'open');
 const latestAttempt = (at || []).slice().sort((a, b) => String(b.submitted_at || '').localeCompare(String(a.submitted_at || '')))[0];
-const types = [...new Map(quizzes.map(q => [typeKey(q), q])).values()];
-const selectedType = new URLSearchParams(location.search).get('type')
-    || (types.find(q => quizzes.some(x => typeKey(x) === typeKey(q) && st(x) === 'open')) || types[0] || {}).quiz_type;
+const CATS = [['daily', 'Daily', 'fa-sun'], ['weekly', 'Weekly', 'fa-calendar-week'], ['monthly', 'Monthly', 'fa-calendar-days']];
+const known = new Set(CATS.map(c => c[0]));
+if (quizzes.some(q => !known.has(typeKey(q)))) CATS.push(['other', 'Other', 'fa-book']);   // chapter-wise etc. stay reachable
+const catOf = q => (known.has(typeKey(q)) ? typeKey(q) : 'other');
+const wanted = new URLSearchParams(location.search).get('type');
+let selectedType = CATS.some(c => c[0] === String(wanted).toLowerCase()) ? String(wanted).toLowerCase()
+    : (CATS.find(c => quizzes.some(x => catOf(x) === c[0] && st(x) === 'open')) || CATS.find(c => quizzes.some(x => catOf(x) === c[0])) || CATS[1])[0];
 
 const quizCard = q => {
     const state = st(q),
@@ -49,13 +52,22 @@ const quizCard = q => {
       : state === 'open' ? `<div class="quiz-actions"><a class="btn y sm" href="quiz.html?id=${q.id}">Start quiz</a></div>` : ''}</div>`;
 };
 
-$('#v').outerHTML = `
-  <section class="card quiz-status">
-    <span class="quiz-status-icon"><i class="fa-solid fa-bolt"></i></span>
-    <div><span class="hub-kicker">Quiz status</span><b class="hub-title">${openNow ? esc(openNow.title) + ' is open' : 'No quiz is active right now'}</b></div>
-    ${openNow ? `<a class="btn y" href="quiz.html?id=${openNow.id}">Start quiz</a>` : '<span class="tag">No active quiz</span>'}
-  </section>
+const left = q => {
+    const ms = new Date(q.end_at) - Date.now();
+    if (!q.end_at || !(ms > 0)) return '';
+    const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000);
+    return h >= 48 ? `Ends ${fmtIST(q.end_at)}` : `${h ? h + ' h ' : ''}${m} min left`;
+};
+const activeBlock = openNow
+    ? `<section class="card quiz-active"><span class="tag g"><i class="fa-solid fa-circle"></i> Active now</span>
+        <div class="quiz-active-main"><h3>${esc(openNow.title)}</h3><p>Class ${esc(openNow.class_no)} · ${esc(openNow.subject_name || 'All subjects')} · ${openNow.duration_minutes} min${left(openNow) ? ' · ' + esc(left(openNow)) : ''}</p></div>
+        <a class="btn y" href="quiz.html?id=${openNow.id}">Attempt now <i class="fa-solid fa-arrow-right"></i></a></section>`
+    : `<section class="card quiz-idle"><span class="quiz-status-icon"><i class="fa-solid fa-bolt"></i></span>
+        <div><h3>No active quiz</h3><p>Your next quiz will appear here when it opens.</p></div></section>`;
+const list = quizzes.filter(q => catOf(q) === selectedType);
+const upcoming = list.filter(q => st(q) === 'soon').length;
+$('#v').outerHTML = `${activeBlock}
   ${latestAttempt ? `<section class="card"><div class="card-head"><h3>Your record</h3><a class="btn ghost sm" href="leaderboard.html">Leaderboard</a></div>
     <div class="record-row"><b>${esc((quizzes.find(q => q.id === latestAttempt.quiz_id) || {}).title || 'Latest quiz')}</b><span class="tag y">${latestAttempt.score} / ${latestAttempt.total_marks}</span><a class="btn sm" href="quiz.html?attempt=${latestAttempt.quiz_id}">View result</a></div></section>` : ''}
-  ${types.length ? `<div class="hub-grid">${types.map(q => hubCard({ tone: typeKey(q) === typeKey({ quiz_type: selectedType }) ? '' : 'rec', badge: quizzes.filter(x => typeKey(x) === typeKey(q) && st(x) === 'open').length ? 'AVAILABLE' : 'SCHEDULED', icon: TYPE_ICON[typeKey(q)] || 'fa-clipboard-question', kicker: 'Quiz type', title: typeLabel(q), action: `<a class="btn y hub-action" href="?type=${encodeURIComponent(q.quiz_type)}"><i class="fa-solid fa-arrow-right"></i>Open</a>` })).join('')}</div>` : ''}
-  <div class="grid g2">${quizzes.filter(q => typeKey(q) === typeKey({ quiz_type: selectedType })).map(quizCard).join('') || (quizzes.length ? '' : `<section class="card">${empty('fa-list-check', 'No quizzes right now.')}</section>`)}</div>`;
+  <div class="quiz-cats" role="tablist">${CATS.map(([k, label, icon]) => `<a class="quiz-cat${k === selectedType ? ' on' : ''}" role="tab" aria-selected="${k === selectedType}" href="quizzes.html?type=${k}"><i class="fa-solid ${icon}"></i><b>${label}</b><small>${quizzes.filter(q => catOf(q) === k).length}</small></a>`).join('')}</div>
+  ${list.length ? `<div class="grid g2">${list.map(quizCard).join('')}</div>` : `<section class="card">${empty('fa-list-check', `No ${esc((CATS.find(c => c[0] === selectedType) || [])[1] || '').toLowerCase()} quizzes right now.`)}</section>`}`;

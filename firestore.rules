@@ -139,6 +139,23 @@ service cloud.firestore {
     match /meeting_rooms/{id} { allow read, write: if false; }
 
     // ---------- alumni, Super 15, discussions ----------
+    // eNotes articles (written only by Cloud Functions). 'public' = anyone, 'students' = enrolled students of that class, 'draft' = staff only.
+    // Queries must filter on visibility (public) or on class_no + visibility (students), because rules cannot filter results.
+    function enoteReadable(a) {
+      return a.visibility == 'public'
+          || (isStudent() && a.visibility == 'students' && a.class_no == request.auth.token.classNo)
+          || isAdmin() || teachesClass(a.class_no);
+    }
+    match /bcc_enotes_articles/{id} {
+      allow read: if enoteReadable(resource.data);
+      allow write: if false;
+      // the article text (blocks) lives in content/body and follows exactly the same visibility as the article itself
+      match /content/{part} {
+        allow read: if enoteReadable(get(/databases/$(database)/documents/bcc_enotes_articles/$(id)).data);
+        allow write: if false;
+      }
+    }
+
     match /alumni/{id} { allow read: if isAdmin() || (isStudent() && resource.data.is_published == true && featureOn('alumni')); allow write: if isAdmin(); }
     // Super 15 access needs an ACTIVE membership (is_active == true), not just the existence of a membership document.
     function s15Path() { return /databases/$(database)/documents/super15_members/$(request.auth.uid); }

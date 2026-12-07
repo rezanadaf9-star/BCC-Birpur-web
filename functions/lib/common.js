@@ -7,6 +7,8 @@ const { HttpsError } = require('firebase-functions/v2/https');
 
 if (!admin.apps.length) admin.initializeApp();
 const db = admin.firestore();
+// An undefined field in a write used to throw a plain Error, which the browser only ever saw as the generic "server could not finish" message.
+try { db.settings({ ignoreUndefinedProperties: true }); } catch (e) { /* already configured */ }
 const auth = admin.auth();
 
 const REGION = 'asia-south1'; // Mumbai: closest to Bihar
@@ -189,9 +191,11 @@ async function notify(
     try {
         await ref.create(doc);
     } catch (e) {
-        if (e.code === 6) return false;
-        throw e;
-    } // already sent: stop here, no second push
+        if (e.code === 6) return false; // already sent: stop here, no second push
+        // A notification problem must never fail the save that triggered it (the lecture/quiz is already stored).
+        console.error('notify: could not store notification:', e && e.message);
+        return false;
+    }
     if (userId) {
         // personal notification: push to that person's own devices
         try {

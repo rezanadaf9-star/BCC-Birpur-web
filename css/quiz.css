@@ -440,3 +440,8 @@ body {
         display: none;
     }
 }
+
+/* result celebration: one gentle pop, switched off for people who prefer reduced motion */
+@keyframes resPop { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+.res-emoji { animation: resPop .6s ease-out both; display: inline-block; }
+@media (prefers-reduced-motion: reduce) { .res-emoji { animation: none; } }

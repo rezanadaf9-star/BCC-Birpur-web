@@ -1,15 +1,62 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+
+    <!-- BCC EARLY LOGIN REDIRECT - PRESERVED -->
+    <script id="bcc-early-redirect">
+        (function () {
+            try {
+                if (location.search.indexOf("add=1") > -1 || /^#(login|session-ended)/.test(location.hash)) return;
+
+                var id = localStorage.getItem("bcc-current");
+                if (!id) return;
+
+                var a = JSON.parse(localStorage.getItem("bcc-accounts") || "[]").filter(function (x) {
+                    return x && x.id === id;
+                })[0];
+
+                if (!a) return;
+
+                var home = {
+                    student: "student/dashboard.html",
+                    teacher: "teacher/dashboard.html",
+                    admin: "admin/dashboard.html"
+                }[a.role];
+
+                if (!home) return;
+
+                var last = Number(sessionStorage.getItem("bcc-early") || 0);
+                if (Date.now() - last < 10000) return;
+
+                sessionStorage.setItem("bcc-early", String(Date.now()));
+
+                document.documentElement.style.visibility = "hidden";
+
+                window.addEventListener("pageshow", function () {
+                    document.documentElement.style.visibility = "";
+                });
+
+                setTimeout(function () {
+                    document.documentElement.style.visibility = "";
+                }, 4000);
+
+                location.replace(home);
+            } catch (e) {
+                /* Show the normal public page */
+            }
+        })();
+    </script>
+
+    <!-- LEGACY SESSION CLEANUP - PRESERVED -->
     <script>
-        // Frontend session check: skip the public welcome page for a logged-in student.
         (function () {
             const rawSession = localStorage.getItem("bccStudentSession");
             if (!rawSession) return;
 
             try {
                 const session = JSON.parse(rawSession);
-                // Legacy demo session from the old front-end-only login: clear it. Real sessions are handled by js/pages/guest-content.js.
+
                 if (session && session.loggedIn === true) {
                     localStorage.removeItem("bccStudentSession");
                 }
@@ -18,9 +65,12 @@
             }
         })();
     </script>
+
+
+    <!-- BASIC DOCUMENT SETTINGS -->
     <meta charset="utf-8">
-    <meta content="width=device-width, initial-scale=1.0" name="viewport">
-    <meta content="#061d49" name="theme-color">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#fff000">
 
     <!-- BCC Birpur -->
 
@@ -67,19 +117,24 @@
       }
     </script>
 
-    <link
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
-        rel="stylesheet">
-    <link href="style.css" rel="stylesheet">
-    <!-- BCC favicon + app icons -->
+    <!-- WEBSITE ICONS -->
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png">
     <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
     <link rel="manifest" href="site.webmanifest">
-    <meta name="theme-color" content="#fff000">
+
+    <!-- FONT AWESOME -->
+    <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+        rel="stylesheet">
+
+    <!-- ENOTES PAGE STYLESHEET -->
+    <link href="style.css" rel="stylesheet">
+
 </head>
+
 <body>
     <header class="site-header">
         <a aria-label="Brilliant Coaching Centre home" class="brand" href="#home"> <img alt="Brilliant Coaching Centre logo" src="assets/logo.png"> <span class="brand-copy"> <strong>BRILLIANT</strong> <span>COACHING CENTRE</span> </span> </a><button aria-expanded="false" aria-label="Open menu" class="menu-toggle"> <span></span><span></span><span></span> </button>

@@ -3,7 +3,7 @@
 //   discussion_messages/{id}   scope 'class' (class_no) | 'super15'; author name/role come from the server
 //   super15_members/{uid}      Class 10/12 students chosen by the admin
 //   super15_materials/{id}     study material / answer sheets: files in Storage bcc-content/super15/{uuid}.ext (members + staff only)
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { admin, db, HttpsError, callOpts, nowIso, int, str, bad, requireSession, audit, throttle } = require('./common');
 const EXT = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'],
       MAX = 15 * 1024 * 1024;

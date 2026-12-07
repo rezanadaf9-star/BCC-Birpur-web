@@ -1,7 +1,7 @@
 'use strict';
 // Admin-only account management. Same request shapes as the previous version of this function, so the
 // admin pages keep working: { type:'student'|'teacher'|'parent', ... } or { action:'set-status'|... }.
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const {
     db,
     auth,

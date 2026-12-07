@@ -5,7 +5,7 @@
 //   users/{uid}/notif_reads/{id}       a single notification opened (written by the browser, own folder only)
 //   users/{uid}/push_tokens/{token}    devices that receive push
 //   announcements/{id}                 admin notices
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const {
     admin,

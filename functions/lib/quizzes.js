@@ -7,7 +7,7 @@
 //   quiz_totals/{classNo}_{uid}           running totals per student (updated with the attempt) for the cumulative board
 //   quiz_boards/{quizId}, class_boards/{classNo}   precomputed leaderboards (one read per view)
 //   quiz_dirty/{quizId}_{uid}             "rebuild the boards" markers, one per submission (no shared hot document)
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const {
     admin,
@@ -618,7 +618,7 @@ exports.studentMonitoring = onCall(callOpts, async request => {
     return {
         attendance: att,
         latest_result: decl.length
-            ? { cum_pct: decl[decl.length - 1].cum_pct, cum_rank: decl[decl.length - 1].cum_rank }
+            ? { cum_pct: decl[decl.length - 1].cum_pct, cum_rank: decl[decl.length - 1].cum_rank, cum_om: decl[decl.length - 1].cum_om ?? null, cum_fm: decl[decl.length - 1].cum_fm ?? null }
             : null,
         quizzes: attempts.map(a => ({ score: a.score, total_marks: a.total_marks })),
         recent_quizzes: attempts.slice(0, 5).map(a => ({

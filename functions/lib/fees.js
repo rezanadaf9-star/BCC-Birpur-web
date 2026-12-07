@@ -6,7 +6,7 @@
 //   fee_once/{session}_{uid}_{slug}            marks that a one-time fee was already billed this session
 //   stats/fees                                 billed / paid totals and money collected per month, for the dashboard (no scanning)
 //   fee_settings/main                          UPI id, note, QR path
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const {
     admin,
     db,

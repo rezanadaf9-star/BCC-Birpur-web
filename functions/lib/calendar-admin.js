@@ -2,7 +2,7 @@
 
 // Secure admin operations for the BCC attendance calendar.
 
-const { onCall } = require('firebase-functions/v2/https');
+const { onCall } = require('./safe-call');
 const {
     db,
     HttpsError,

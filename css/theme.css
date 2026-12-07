@@ -16,13 +16,14 @@
     --grey-300: #cfcddc;
     --grey-200: #e6e5ee;
     --grey-100: #f3f2f8;
-    --green: #12a150;
+    --green: #0b7a38;
     --green-soft: #dcf5e6;
     --red: #d92d3a;
     --red-soft: #fde3e5;
     --blue: #2563eb;
     --blue-soft: #e0eaff;
     --orange: #f08a00;
+    --orange-text: #8a4b00;
     --orange-soft: #ffeccc;
     --gold: #e9b400;
     --silver: #aab2c0;
@@ -45,37 +46,45 @@
     --font-hand: 'Caveat', 'Segoe Script', cursive;
 }
 
-/* Dark mode: light is the default. The sun/moon button switches it and the choice is remembered (localStorage "bcc-theme").
-   Neutral black and grey: #0A0A0B sidebar, #121214 page, #1C1C1F cards, #2C2C30 lines, #A1A1A6 muted text, #E8E8EA active item. */
+/* Dark mode (deep navy). Light is the default. The sun/moon button switches it and the choice is remembered (localStorage "bcc-theme").
+   Palette: #06141B page, #11212D sidebar and cards, #253745 raised surfaces, #4A5C6A borders, #9BA8AB muted text, #CCD0CF main text. */
 [data-theme="dark"] {
-    --bg: #121214;
-    --card: #1C1C1F;
-    --text: #F2F2F3;
-    --muted: #A1A1A6;
-    --line: #2C2C30;
-    --ink: #E8E8EA;
-    --navy: #2A2A2E;
-    --navy-700: #0A0A0B;
-    --navy-500: #3A3A40;
-    --navy-100: #2A2A2E;
-    --yellow-wash: #232326;
-    --grey-100: #232326;
-    --grey-200: #2C2C30;
-    --grey-300: #48484E;
-    --grey-500: #A1A1A6;
-    --grey-700: #C7C7CC;
-    --green: #34C77B;
-    --green-soft: #16302A;
-    --red: #F26B6B;
-    --red-soft: #3A2024;
-    --blue: #6EA8FF;
-    --blue-soft: #1F2C44;
-    --orange: #F5A93B;
-    --orange-soft: #392C1B;
+    --dk-bg: #06141B;
+    --dk-surface: #11212D;
+    --dk-raised: #253745;
+    --dk-border: #4A5C6A;
+    --dk-muted: #9BA8AB;
+    --dk-text: #CCD0CF;
+    --bg: #06141B;
+    --card: #11212D;
+    --text: #CCD0CF;
+    --muted: #9BA8AB;
+    --line: rgba(74, 92, 106, .55);
+    --ink: #CCD0CF;
+    --navy: #253745;
+    --navy-700: #11212D;
+    --navy-500: #4A5C6A;
+    --navy-100: #253745;
+    --yellow-wash: #11212D;
+    --grey-100: #11212D;
+    --grey-200: rgba(74, 92, 106, .55);
+    --grey-300: #4A5C6A;
+    --grey-500: #9BA8AB;
+    --grey-700: #9BA8AB;
+    --grey-900: #CCD0CF;
+    --black: #CCD0CF;
+    --green: #4CCB8A;
+    --green-soft: rgba(76, 203, 138, .14);
+    --red: #F58A8A;
+    --red-soft: rgba(245, 138, 138, .14);
+    --blue: #7DB2F2;
+    --blue-soft: rgba(125, 178, 242, .14);
+    --orange: #F2B35E;
+    --orange-soft: rgba(242, 179, 94, .14);
     --gold: #E9C246;
-    --silver: #A1A1A6;
+    --silver: #9BA8AB;
     --bronze: #C98B52;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, .4);
-    --shadow-2: 0 10px 30px rgba(0, 0, 0, .55);
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-2: 0 10px 30px rgba(0, 0, 0, .45);
     color-scheme: dark;
 }

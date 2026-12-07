@@ -61,10 +61,14 @@ export async function call(name, data = {}) {
     try {
         return (await httpsCallable(functions, name)(data)).data;
     } catch (e) {
+        // A bare "internal" with no server message means the request never produced a server answer: the function is not deployed under this
+        // name, the browser was blocked by CORS (site address missing from ALLOWED_ORIGINS), or the network dropped. Say so, with the function name.
+        const bare = !e || !e.message || e.message === 'internal';
+        if (bare) console.error('[BCC] Cloud Function call failed:', name, e && e.code, e);
         const err = new Error(
-            e && e.message && e.message !== 'internal'
+            !bare
                 ? e.message
-                : 'The server could not finish this request. Please try again.'
+                : `The server could not finish this request (${name}). Check your connection and try again; if it keeps happening, tell the administrator.`
         );
         // keep the machine-readable parts so callers (the login) can tell a paused account from a server failure
         err.code = e && e.code;
