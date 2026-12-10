@@ -19,20 +19,21 @@ const KEY = 'bcc:flag-attendance',
 /** Pages that exist only because of attendance. */
 export const ATTENDANCE_PAGES = ['attendance.html', 'holidays.html'];
 
-export async function attendanceEnabled() {
+export async function attendanceEnabled({ fresh = false } = {}) {
     const mode = String(CONFIG.ATTENDANCE || 'panel').toLowerCase();
     if (mode === 'on') return true;
     if (mode === 'off') return false;
     try {
         const h = JSON.parse(sessionStorage.getItem(KEY) || 'null');
-        if (h && Date.now() - h.t < TTL) return h.v;
+        if (!fresh && h && Date.now() - h.t < TTL) return h.v;
     } catch {}
-    let v = false; // no setting saved yet = disabled (the centre does not use attendance)
+    if (!await FB.authReady()) return false;
+    let v = false;
     try {
         const s = await getDoc(doc(FB.db, 'app_settings', 'features'));
         v = s.exists() && s.data().attendance_enabled === true;
     } catch {
-        v = false;
+        return false;
     }
     try {
         sessionStorage.setItem(KEY, JSON.stringify({ t: Date.now(), v }));

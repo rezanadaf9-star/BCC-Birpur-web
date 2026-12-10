@@ -1,0 +1,116 @@
+/* Page-specific fixes use the deployed portal's colours, cards and theme tokens. */
+.app :is(a, button, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+
+.hero.dashboard-welcome {
+    flex-direction: row;
+    align-items: center;
+    gap: clamp(8px, 2vw, 20px);
+}
+.dashboard-welcome-quote { flex: 3 1 0; min-width: 0; overflow-wrap: anywhere; }
+.dashboard-welcome-art { flex: 1 1 0; min-width: 0; }
+.hero.dashboard-welcome img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 150px;
+    margin: 0 0 0 auto;
+    object-fit: contain;
+}
+
+.dashboard-metrics:empty { display: none; }
+.dashboard-learning { margin-top: 12px; }
+.dashboard-learning .card h3 { font-size: 1rem; }
+.dashboard-learning .card p { margin-top: 8px; overflow-wrap: anywhere; }
+.dashboard-learning .card small { color: var(--muted); }
+.dashboard-library { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 10px; }
+.dashboard-library a { display: grid; gap: 2px; }
+.dashboard-library a:hover { text-decoration: underline; }
+.settings-grid { display: grid; align-items: start; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings-grid #devices { grid-column: 1 / -1; }
+.settings-grid #switchAppearance { margin-top: 12px; }
+
+@media (hover: hover) {
+    .dashboard-link:hover { box-shadow: var(--shadow-2); }
+}
+
+.super15-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.super15-discussion #v { padding: 0; box-shadow: none; }
+.super15-discussion .chat { height: calc(100dvh - var(--header-h) - 142px); min-height: 235px; }
+.super15-discussion .chat-body { min-height: 0; }
+.super15-discussion .chat-input { flex: none; }
+.chat-av img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+
+.cs-page dialog.csm-modal:not([open]) { display: none; }
+.cs-page dialog.csm-modal[open] {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    background: transparent;
+}
+.cs-page dialog.csm-modal::backdrop {
+    background: rgb(6 20 27 / .52);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+
+@media (max-width: 860px) {
+    body.nav-open { overflow: hidden; }
+    .app .sidebar { z-index: 100002; }
+    .app .nav-scrim { z-index: 100001; }
+    .app .sidebar:not(.open) { visibility: hidden; }
+    .settings-grid { grid-template-columns: minmax(0, 1fr); }
+    .super15-discussion.content { padding-bottom: 10px; }
+}
+
+@media (max-width: 550px) {
+    .dashboard-learning, .dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
+}
+
+.alumni-page .intro-copy .alumni-heading-badge { display: inline-block; background: var(--yellow); color: #1b1464; padding: 5px 9px; }
+
+/* Motivation card from the reference dashboard, used in each portal sidebar. */
+.motivation {
+  background: #fff9a6;
+
+  border: 1px solid #ffe600;
+
+  border-radius: 18px;
+
+  padding: 20px 15px;
+
+  text-align: center;
+
+  margin-top: 30px;
+}
+
+.motivation img {
+  width: 55px;
+  height: 55px;
+
+  object-fit: contain;
+
+  margin-bottom: 8px;
+}
+
+.motivation h3 {
+  color: #1b1464;
+
+  font-size: 15px;
+
+  line-height: 1.4;
+
+  margin-bottom: 8px;
+}
+
+.motivation p {
+  color: #374151;
+
+  font-size: 11px;
+
+  line-height: 1.5;
+}
+.sidebar .motivation { flex-shrink: 0; }

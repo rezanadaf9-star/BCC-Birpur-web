@@ -25,6 +25,8 @@ exports.adminUsers = users.adminUsers;
 exports.updateStudent = users.updateStudent;
 exports.updateTeacher = users.updateTeacher;
 exports.setProfilePhoto = users.setProfilePhoto;
+exports.uploadWebProfilePhoto = users.uploadWebProfilePhoto;
+exports.readStudentPhoto = require('./lib/student-photos').readStudentPhoto;
 exports.setMyGoal = users.setMyGoal;
 for (const k of [
     'markNotificationsSeen',
@@ -34,6 +36,7 @@ for (const k of [
     'setAnnouncementActive',
     'deleteAnnouncement',
     'processAnnouncements',
+    'reconcilePushSubscriptions',
     'changeMyPassword'
 ]) exports[k] = notifications[k];
 exports.createAcademicSession = classes.createAcademicSession;
@@ -65,6 +68,7 @@ for (const k of [
     'archiveExam',
     'updateExamFullMarks',
     'getGradesheets',
+    'saveYearlyEvaluation',
     'promoteClass',
     'pendingResultPopup',
     'ackResultPopup'
@@ -86,6 +90,10 @@ for (const k of [
     'postLectureComment',
     'processLectureReminders'
 ]) exports[k] = content[k];
+const mediaReaders = require('./lib/media-readers');
+exports.readAlumniPhoto = mediaReaders.readAlumniPhoto;
+exports.uploadAlumniPhoto = mediaReaders.uploadAlumniPhoto;
+exports.readEnoteImage = mediaReaders.readEnoteImage;
 const enotes = require('./lib/bcc-enotes');
 for (const k of ['bccEnotesSave', 'bccEnotesDelete', 'bccEnotesDocx']) exports[k] = enotes[k];
 exports.saveAnswerSheet = answers.saveAnswerSheet;
@@ -95,6 +103,9 @@ for (const k of [
     'meetingSetStatus',
     'meetingReschedule',
     'myMeetings',
+    'staffMeetings',
+    'meetingAttendance',
+    'setMeetingStaff',
     'joinMeeting',
     'leaveMeeting',
     'processMeetingReminders'
@@ -123,3 +134,6 @@ for (const k of [
 exports.dashboardStats = dashboard.dashboardStats;
 exports.studentDashboard = dashboard.studentDashboard;
 exports.classStudents = dashboard.classStudents;
+
+exports.publicResults = require('./lib/public-results').publicResults;
+exports.boardResults = require('./lib/public-results').boardResults;

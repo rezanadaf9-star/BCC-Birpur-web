@@ -13,8 +13,8 @@ function onCall(opts, handler) {
         } catch (e) {
             if (e instanceof HttpsError) throw e;
             const ref = crypto.randomBytes(3).toString('hex');
-            const name = (request.rawRequest && (request.rawRequest.path || request.rawRequest.url)) || 'function';
-            console.error(`[${ref}] ${name} failed for ${request.auth ? request.auth.uid : 'anonymous'}:`, e && e.stack ? e.stack : e);
+            const code = typeof e?.code === 'number' || /^[a-z][a-z0-9-]{1,50}$/i.test(e?.code || '') ? e.code : 'unknown';
+            console.error('Unhandled callable error', { ref, code });
             throw new HttpsError('internal', `The server could not save this. Please try again; if it keeps happening, tell the administrator reference ${ref}.`, { ref });
         }
     });

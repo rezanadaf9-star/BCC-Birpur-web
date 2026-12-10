@@ -94,7 +94,7 @@ Check: the command prints 'Updating gs://...'. If the command is not found, use:
 
 ### Step 5. The administrator e-mail address (already set in the project)
 
-* Your administrator e-mail zaq00850@gmail.com is already written into js/config.js (ADMIN_EMAIL). Nothing to edit. If you ever change the admin e-mail, change that one line and step 8 must be run again with the new address.
+* Your administrator e-mail your established administrator email address is already written into js/config.js (ADMIN_EMAIL). Nothing to edit. If you ever change the admin e-mail, change that one line and step 8 must be run again with the new address.
 * You already created this user in Firebase Authentication. That alone does NOT make the person an administrator: the role is given by step 8 (it adds the admin role to the account). Until step 8 is done, login will be refused.
 * How the admin signs in: on the website's Teacher card, type ADMIN as the ID and the password you set for this user in Firebase Authentication. (Teachers type their own e-mail.)
 
@@ -143,12 +143,12 @@ Check: Firebase console, Functions, shows about 79 functions in region asia-sout
 Windows PowerShell:
   cd functions
   $env:GOOGLE_APPLICATION_CREDENTIALS="C:\keys\bcc-key.json"
-  node scripts/bootstrap.js zaq00850@gmail.com "YOUR-ADMIN-PASSWORD"
+  node scripts/bootstrap.js your established administrator email address "YOUR-ADMIN-PASSWORD"
 
 Mac / Linux:
   cd functions
   export GOOGLE_APPLICATION_CREDENTIALS=/Users/me/keys/bcc-key.json
-  node scripts/bootstrap.js zaq00850@gmail.com "YOUR-ADMIN-PASSWORD"
+  node scripts/bootstrap.js your established administrator email address "YOUR-ADMIN-PASSWORD"
 ```
 
 * Because you already created this user in Firebase Authentication, the script finds it by e-mail, KEEPS the password you set there (the password in the command is used only when the account does not exist yet) and adds the Administrator role to it.
@@ -266,7 +266,7 @@ The two npm run test commands were written but have never been run (they need th
 | Region (functions, database, storage) | asia-south1 (Mumbai) |
 | Storage bucket | brilliant-coaching-centr-ef15b.firebasestorage.app |
 | Website address | https://rezanadaf9-star.github.io/bcc-kne/ |
-| Admin e-mail | zaq00850@gmail.com (already set in js/config.js) |
+| Admin e-mail | your established administrator email address (already set in js/config.js) |
 | Admin sign-in | Teacher card, ID ADMIN, the password of this user in Firebase Authentication |
 | Student sign-in | Student card, Student ID such as 26BCC1001 (year, BCC, class, roll) |
 | Teacher sign-in | Teacher card, the teacher's own e-mail |

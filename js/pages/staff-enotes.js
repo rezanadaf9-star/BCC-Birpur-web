@@ -6,7 +6,7 @@ import { fn } from '../shared/api.js';
 import { myClasses, classCards, label } from '../shared/classes-ui.js';
 import { $, $$, esc, toast, empty, skeleton, modal, fmtDate } from '../shared/ui.js';
 import { parseYouTube } from '../shared/bcc-enotes-youtube.js';
-import { articleHtml, wireVideos } from '../shared/bcc-enotes-render.js';
+import { articleHtml, renderBlocks, hydrateEnoteImages, wireVideos } from '../shared/bcc-enotes-render.js';
 const role = document.documentElement.dataset.role, isAdmin = role === 'admin';
 const { me, content } = await mountShell({ role, active: 'enotes.html', title: 'eNotes', subtitle: 'Learning Center' });
 const classNo = new URLSearchParams(location.search).get('class');
@@ -63,7 +63,7 @@ if (!classNo) {
             $$('.blk', m).forEach(el => {
                 const i = Number(el.dataset.i), b = blocks[i]; if (!b) return;
                 const v = s => { const e = $(s, el); return e ? e.value : null; };
-                if (b.type === 'heading') { b.text = v('[data-f=text]') ?? b.text; b.level = Number(v('[data-f=level]')) || b.level; }
+                if (b.type === 'heading') { const t = v('[data-f=text]'); if (t !== null && t !== b.text) { b.text = t; delete b.runs; } b.level = Number(v('[data-f=level]')) || b.level; }
                 else if (b.type === 'paragraph' || b.type === 'callout') { const t = v('[data-f=text]'); if (t !== null && t !== plain(b.runs)) b.runs = [{ t }]; }   // untouched text keeps its Word formatting
                 else if (b.type === 'list') { const t = v('[data-f=text]'); if (t !== null) { if (t !== listText(b)) b.items = t.split('\n').filter(x => x.trim()).map(x => [{ t: x }]); b.ordered = $('[data-f=ordered]', el).checked; } }
                 else if (b.type === 'youtube') { const u = v('[data-f=url]'); if (u !== null) { b.url = u; const p = parseYouTube(u); if (p) b.video_id = p.id; } b.caption = v('[data-f=caption]') ?? b.caption; }
@@ -78,14 +78,14 @@ if (!classNo) {
             if (b.type === 'list') return head('List', `<label style="text-transform:none"><input type="checkbox" data-f="ordered" ${b.ordered ? 'checked' : ''}> numbered</label>`) + `<textarea class="input" data-f="text" rows="4" placeholder="One item per line">${esc(listText(b))}</textarea>`;
             if (b.type === 'youtube') { const p = parseYouTube(b.url || (b.video_id ? 'https://youtu.be/' + b.video_id : '')); return head('YouTube video') + `<input class="input" data-f="url" placeholder="Paste a YouTube link" value="${esc(b.url || (b.video_id ? 'https://youtu.be/' + b.video_id : ''))}"><input class="input" data-f="caption" maxlength="200" placeholder="Caption (optional)" value="${esc(b.caption || '')}" style="margin-top:6px"><div class="ytprev">${p ? `<img src="${esc(p.thumb)}" alt=""><span>Valid link. The video id is ${esc(p.id)}.</span>` : '<span style="color:var(--red)">Paste a valid YouTube link (youtube.com or youtu.be).</span>'}</div>`; }
             if (b.type === 'table') return head('Table (from the Word file)') + `<textarea class="input" data-f="text" rows="${Math.min(8, (b.rows || []).length + 1)}" style="white-space:pre;font-family:monospace">${esc((b.rows || []).map(r => r.join('\t')).join('\n'))}</textarea><div style="font-size:11px;color:var(--muted)">One row per line, columns separated by a tab. The first row is the heading row.</div>`;
-            if (b.type === 'image') return head('Image (from the Word file)') + `<img src="${esc(imgSrc(b))}" alt="" style="max-height:120px;border-radius:8px"><input class="input" data-f="alt" placeholder="Describe the image" maxlength="300" value="${esc(b.alt || '')}" style="margin-top:6px"><input class="input" data-f="caption" placeholder="Caption (optional)" maxlength="300" value="${esc(b.caption || '')}" style="margin-top:6px">`;
+            if (b.type === 'image') return head('Image (from the Word file)') + `<img data-enote-image="${esc(b.path)}" alt="" style="max-height:120px;border-radius:8px"><input class="input" data-f="alt" placeholder="Describe the image" maxlength="300" value="${esc(b.alt || '')}" style="margin-top:6px"><input class="input" data-f="caption" placeholder="Caption (optional)" maxlength="300" value="${esc(b.caption || '')}" style="margin-top:6px">`;
+            if (['wordTable', 'wordList', 'equation', 'pageBreak'].includes(b.type)) return head(({ wordTable: 'Word table', wordList: 'Word list', equation: 'Word equation', pageBreak: 'Word page break' })[b.type]) + `<div class="bcc-en-article bcc-word-article">${renderBlocks([b])}</div>`;
             return head('Divider');
         };
-        let imgSrc = () => '';
-        import('../shared/bcc-enotes-render.js').then(x => { imgSrc = b => x.imageUrl(b.path); });
         function draw() {
             const ins = at => `<div class="ins"><button type="button" data-ins="${at}">+ Insert here</button></div>`;
             $('#fb', m).innerHTML = (blocks.length ? blocks.map((b, i) => ins(i) + `<div class="blk" data-i="${i}">${blockHtml(b, i)}</div>`).join('') : '') + ins(blocks.length);
+            hydrateEnoteImages($('#fb', m), row?.id, true);
         }
         draw();
         m.addEventListener('click', e => {
@@ -102,6 +102,7 @@ if (!classNo) {
             syncFromDom();
             if (!pv.hidden) { pv.hidden = true; $('#fb', m).hidden = false; $('#fp', m).innerHTML = '<i class="fa-solid fa-eye"></i> Preview'; return; }
             pv.innerHTML = articleHtml({ class_no: cno, subject_name: $('#fs', m).selectedOptions[0].text, chapter: $('#fc', m).value, title: $('#ft', m).value || 'Untitled', intro: $('#fi', m).value, blocks: blocks.filter(b => b.type !== 'youtube' || b.video_id) });
+            hydrateEnoteImages(pv, row?.id, true);
             wireVideos(pv); pv.hidden = false; $('#fb', m).hidden = true; $('#fp', m).innerHTML = '<i class="fa-solid fa-pen"></i> Back to editing';
         };
         $('#fx', m).onclick = () => m.remove();
@@ -115,9 +116,9 @@ if (!classNo) {
             $('#fsrc', m).textContent = 'Converting…';
             try {
                 const r = await fn('bccEnotesDocx', { class_no: cno, name: f.name, file_b64: b64 });
-                let incoming = r.blocks;
-                // the first level-1 heading of the document becomes the article title (it is shown as the page title, so it is not repeated in the body)
-                if (replace && !$('#ft', m).value && incoming[0] && incoming[0].type === 'heading' && incoming[0].level === 1) { $('#ft', m).value = incoming[0].text.slice(0, 160); incoming = incoming.slice(1); }
+                const incoming = r.blocks;
+                if (replace && !$('#ft', m).value && incoming[0]?.type === 'heading' && incoming[0].level === 1)
+                    $('#ft', m).value = incoming[0].text.slice(0, 160);
                 blocks = replace ? incoming : blocks.concat(incoming);
                 source = r.source;
                 $('#fsrc', m).textContent = `Source: ${f.name}. ${r.count} blocks${r.warnings.length ? ' (' + r.warnings.join('; ') + ')' : ''}. Review before saving.`;

@@ -2,28 +2,18 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <script id="bcc-prepaint">try{document.documentElement.dataset.theme=localStorage.getItem("bcc-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Grade sheets</title>
     <link
         href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Poppins:wght@400;600&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../css/print.css">
+    <link rel="stylesheet" href="../css/loading.css">
 </head>
 <body>
-    <p class="msg">Loading…</p>
+    <div class="bcc-loading bcc-loading--page" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div>
     <script type="module" src="../js/print/gradesheet.js"></script>
-    <script>
-        setTimeout(
-            function () {
-                var p = document.querySelector("p");
-                if (p && /Loading|Preparing/.test(p.textContent)) {
-                    p.innerHTML = location.protocol === "file:"
-                        ? "This page cannot run from a file on your computer.<br>Open the website from GitHub Pages, or run a local server (for example VS Code &ldquo;Live Server&rdquo;), then sign in again."
-                        : "Still loading&hellip; If this stays, check your internet connection and sign in again from the home page.";
-                }
-            },
-            3000
-        );
-    </script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

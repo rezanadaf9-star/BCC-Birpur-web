@@ -1,4 +1,3 @@
-import { rows as qrows, col, query, orderBy, onSnapshot } from '../core/db.js';
 import { fn } from './api.js';
 import { esc, toast } from './ui.js';
 const loadApi = () => new Promise((res, rej) => {
@@ -9,9 +8,10 @@ const loadApi = () => new Promise((res, rej) => {
     s.onerror = () => rej(new Error('The meeting service could not be loaded. Check your internet connection.'));
     document.head.append(s);
 });
-/** Names of everyone who joined (live list), for students, teachers and admins alike. */
+/** Authorized roster details, or just the attendance count. */
 export async function participantsHtml(id) {
-    const data = await qrows(query(col('meetings', id, 'participants'), orderBy('joined_at')));
+    const { participants: data, count } = await fn('meetingAttendance', { id });
+    if (!data) return `<p>${esc(String(count))} joined</p>`;
     const t = d => d
         ? new Date(d).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true })
         : '';
@@ -30,10 +30,12 @@ export async function openMeeting({ id, host, name, onClose }) {
       <div style="display:grid;grid-template-columns:1fr 260px"><div id="jitsi" style="height:min(75vh,720px);background:#000"></div><aside style="padding:12px 14px;overflow:auto;max-height:min(75vh,720px)"><h4 style="margin-bottom:8px">Who joined</h4><div id="who"></div></aside></div></section><style>@media(max-width:860px){#jitsi{height:60vh!important}#jitsi+aside{grid-column:1}.card>div[style*="260px"]{grid-template-columns:1fr!important}}</style>`;
         const who = async () => {
             const el = host.querySelector('#who');
-            if (el) el.innerHTML = await participantsHtml(id);
+            if (!el) return;
+            try { el.innerHTML = await participantsHtml(id); }
+            catch { el.textContent = 'Attendance is unavailable.'; }
         };
         who();
-        const stop = onSnapshot(query(col('meetings', id, 'participants'), orderBy('joined_at')), () => who(), () => {});
+        const timer = setInterval(who, 15000);
         const api = new window.JitsiMeetExternalAPI('meet.jit.si', {
             roomName: room,
             parentNode: host.querySelector('#jitsi'),
@@ -59,7 +61,7 @@ export async function openMeeting({ id, host, name, onClose }) {
             try {
                 api.dispose();
             } catch {}
-            stop();
+            clearInterval(timer);
             await fn('leaveMeeting', { id }).catch(() => {});
             host.innerHTML = '';
             onClose?.();
@@ -69,6 +71,7 @@ export async function openMeeting({ id, host, name, onClose }) {
         window.addEventListener(
             'pagehide',
             () => {
+                clearInterval(timer);
                 fn('leaveMeeting', { id }).catch(() => {});
             },
             { once: true }

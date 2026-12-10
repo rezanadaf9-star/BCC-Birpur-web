@@ -5,16 +5,39 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ---------- helpers ----------
-    function signedIn() { return request.auth != null; }
-    function role() { return request.auth.token.role; }
+    function authenticated() { return request.auth != null; }
+    function activeAccount() {
+      let account = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return account.get('is_active', false) == true
+        && role() in ['student', 'teacher', 'admin', 'parent'] && account.get('role', '') == role();
+    }
+    function signedIn() {
+      return authenticated() && request.auth.token.get('bsid', '') is string
+        && request.auth.token.get('bsid', '').matches('^[A-Za-z0-9_-]{1,128}$')
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)/sessions/$(request.auth.token.bsid)).data.revoked_at == null
+        && activeAccount();
+    }
+    function role() { return request.auth.token.get('role', ''); }
     function isAdmin() { return signedIn() && role() == 'admin'; }
     function isTeacher() { return signedIn() && role() == 'teacher'; }
     function isStudent() { return signedIn() && role() == 'student'; }
     function isStaff() { return isAdmin() || isTeacher(); }
     function teachesClass(c) { return isTeacher() && (c in request.auth.token.classes); }
-    function mySessionPath() { return /databases/$(database)/documents/users/$(request.auth.uid)/sessions/$(request.auth.token.bsid); }
-    // Billed as one read. Used only on sensitive collections (fees, marks) so a revoked device is cut off immediately.
-    function sessionOk() { return exists(mySessionPath()) && get(mySessionPath()).data.revoked_at == null; }
+    function currentTeacherScopeIncludes(c) {
+      let teacher = get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('teacher', {});
+      let scope = teacher.get('assigned_class_nos', []);
+      let assignments = teacher.get('assignments', []);
+      return scope is list && assignments is list && scope.size() == assignments.size()
+        && scope.hasOnly([-3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) && c in scope;
+    }
+    function currentlyTeaches(c) {
+      return isTeacher() && currentTeacherScopeIncludes(c);
+    }
+
+    function allowsSuper15(permission) {
+      return isTeacher() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+        .get('teacher', {}).get('super15', {}).get(permission, false) == true;
+    }
 
     // ---------- people ----------
     match /users/{uid} {
@@ -26,7 +49,7 @@ service cloud.firestore {
 
       // each device session: the owner can read it (to detect revocation and list devices); only functions write
       match /sessions/{sid} {
-        allow read: if signedIn() && request.auth.uid == uid;
+        allow read: if authenticated() && request.auth.uid == uid;
         allow write: if false;
       }
       // the student's own attendance months (written only by the attendance function)
@@ -35,7 +58,7 @@ service cloud.firestore {
       match /push_tokens/{t} { allow read, write: if false; }
       match /result_acks/{e} { allow read, write: if false; }
       match /enrollments/{sid} {
-        allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || isTeacher());
+        allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || teachesClass(resource.data.class_no));
         allow write: if false;
       }
     }
@@ -58,7 +81,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /super15_members/{uid} {
-      allow read: if signedIn() && (request.auth.uid == uid || isStaff());
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin() || allowsSuper15('roster'));
       allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['is_active']);
       allow create, delete: if false;
     }
@@ -80,20 +103,20 @@ service cloud.firestore {
     }
     // finished report cards: a student reads only their own; parents their linked children
     match /gradesheets/{id} {
-      allow get: if signedIn() && (resource.data.student.id == request.auth.uid || isAdmin() || (isTeacher() && resource.data.student.class_no in request.auth.token.classes)
+      allow get: if signedIn() && (isAdmin() || (isStudent() && resource.data.student.id == request.auth.uid)
                    || (role() == 'parent' && resource.data.student.id in request.auth.token.children));
       allow write: if false;
     }
-    match /exam_leaderboards/{id} { allow read: if isStaff() || (isStudent() && resource.data.class_no == request.auth.token.classNo); allow write: if false; }
+    match /exam_leaderboards/{id} { allow read: if isAdmin() || currentlyTeaches(resource.data.class_no) || (isStudent() && resource.data.class_no == request.auth.token.classNo); allow write: if false; }
     match /grade_rules/{id}     { allow read: if signedIn(); allow write: if isAdmin(); }
     match /print_settings/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
-    match /conduct/{id}         { allow read: if isStaff(); allow write: if isAdmin() && request.resource.data.keys().hasOnly(['student_id','session_id','conduct','public_speaking','homework_completion','effort','art']); }
+    match /conduct/{id}         { allow read: if isAdmin(); allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['student_id','session_id','conduct','public_speaking','homework_completion','effort','art']); }
 
     // ---------- fees: admin sees everything; a student sees only their own; parents their linked children; teachers nothing ----------
     function ownsFee() { return signedIn() && (resource.data.student_id == request.auth.uid || (role() == 'parent' && resource.data.student_id in request.auth.token.children)); }
     match /fee_structures/{id} { allow read: if isAdmin(); allow write: if false; }
-    match /fee_invoices/{id}   { allow read: if (isAdmin() || ownsFee()) && sessionOk(); allow write: if false; }
-    match /fee_payments/{id}   { allow read: if (isAdmin() || ownsFee()) && sessionOk(); allow write: if false; }
+    match /fee_invoices/{id}   { allow read: if (isAdmin() || ownsFee()) && signedIn(); allow write: if false; }
+    match /fee_payments/{id}   { allow read: if (isAdmin() || ownsFee()) && signedIn(); allow write: if false; }
     match /fee_settings/{id}   { allow read: if signedIn(); allow write: if isAdmin(); }
     match /stats/{id}          { allow read: if isAdmin(); allow write: if false; }
 
@@ -124,17 +147,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // ---------- meetings: staff read the list; students use the myMeetings / joinMeeting functions (the room name is never readable) ----------
+    // Meeting scopes and participant summaries are evaluated by callables.
     match /meetings/{id} {
-      allow read: if isStaff(); allow write: if false;
-      match /invitees/{sid}  { allow read: if isStaff() || (signedIn() && request.auth.uid == sid); allow write: if false; }
-      match /participants/{pid} {
-        function m() { return get(/databases/$(database)/documents/meetings/$(id)).data; }
-        allow read: if isStaff() || (isStudent() && ((m().kind == 'super15' && s15Member())
-                    || (m().kind != 'super15' && m().audience == 'students' && exists(/databases/$(database)/documents/meetings/$(id)/invitees/$(request.auth.uid)))
-                    || (m().kind != 'super15' && m().audience == 'all') || (m().kind != 'super15' && m().audience == 'classes' && request.auth.token.classNo in m().target_classes)));
-        allow write: if false;
-      }
+      allow read: if isAdmin(); allow write: if false;
+      match /invitees/{sid} { allow read: if isAdmin() || (isStudent() && request.auth.uid == sid); allow write: if false; }
+      match /participants/{pid} { allow read: if isAdmin(); allow write: if false; }
     }
     match /meeting_rooms/{id} { allow read, write: if false; }
 
@@ -144,7 +161,7 @@ service cloud.firestore {
     function enoteReadable(a) {
       return a.visibility == 'public'
           || (isStudent() && a.visibility == 'students' && a.class_no == request.auth.token.classNo)
-          || isAdmin() || teachesClass(a.class_no);
+          || isAdmin() || currentlyTeaches(a.class_no);
     }
     match /bcc_enotes_articles/{id} {
       allow read: if enoteReadable(resource.data);
@@ -160,10 +177,10 @@ service cloud.firestore {
     // Super 15 access needs an ACTIVE membership (is_active == true), not just the existence of a membership document.
     function s15Path() { return /databases/$(database)/documents/super15_members/$(request.auth.uid); }
     function s15Member() { return exists(s15Path()) && get(s15Path()).data.is_active == true; }
-    match /super15_materials/{id} { allow read: if isStaff() || (isStudent() && s15Member()); allow write: if false; }
+    match /super15_materials/{id} { allow read: if isAdmin() || allowsSuper15('read_materials') || (isStudent() && s15Member()); allow write: if false; }
     match /discussion_messages/{id} {
       allow read: if (resource.data.scope == 'class' && (isAdmin() || (isTeacher() && resource.data.class_no in request.auth.token.classes) || (isStudent() && resource.data.class_no == request.auth.token.classNo && featureOn('group_discussion'))))
-                  || (resource.data.scope == 'super15' && (isStaff() || (isStudent() && s15Member())));
+                  || (resource.data.scope == 'super15' && (isAdmin() || allowsSuper15('read_chat') || (isStudent() && s15Member())));
       allow write: if false;
     }
     // lecture comments for the staff discussion page (collection group)
@@ -176,14 +193,14 @@ service cloud.firestore {
       allow write: if false;
       match /questions/{id} { allow read: if staffOfQuiz(qid); allow write: if false; }
       match /attempts/{uid} {
-        allow read: if request.auth != null && (uid == request.auth.uid || isAdmin() || (isTeacher() && resource.data.class_no in request.auth.token.classes) || (role() == 'parent' && uid in request.auth.token.children));
+        allow read: if signedIn() && (uid == request.auth.uid || isAdmin() || teachesClass(resource.data.class_no) || (role() == 'parent' && uid in request.auth.token.children));
         allow write: if false;
       }
     }
     // a student's own quiz history (collection group "attempts")
-    match /{path=**}/attempts/{uid} { allow read: if request.auth != null && (resource.data.student_id == request.auth.uid || isAdmin() || (isTeacher() && resource.data.class_no in request.auth.token.classes)); }
-    match /quiz_boards/{id}  { allow read: if isStaff() || (isStudent() && resource.data.class_no == request.auth.token.classNo && featureOn('quiz_leaderboard')); allow write: if false; }
-    match /class_boards/{id} { allow read: if isStaff() || (isStudent() && resource.data.class_no == request.auth.token.classNo && featureOn('quiz_leaderboard')); allow write: if false; }
+    match /{path=**}/attempts/{uid} { allow read: if signedIn() && (resource.data.student_id == request.auth.uid || isAdmin() || teachesClass(resource.data.class_no)); }
+    match /quiz_boards/{id}  { allow read: if isAdmin() || currentlyTeaches(resource.data.class_no) || (isStudent() && resource.data.class_no == request.auth.token.classNo && featureOn('quiz_leaderboard')); allow write: if false; }
+    match /class_boards/{id} { allow read: if isAdmin() || currentlyTeaches(resource.data.class_no) || (isStudent() && resource.data.class_no == request.auth.token.classNo && featureOn('quiz_leaderboard')); allow write: if false; }
 
     match /centre_holidays/{d} { allow read: if signedIn(); allow write: if isAdmin() && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
 
@@ -192,7 +209,7 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if false;
       match /classes/{classNo} {
-        allow read: if signedIn();
+        allow read: if isAdmin() || (classNo.matches('^-?[0-9]{1,2}$') && currentlyTeaches(int(classNo)));
         allow write: if false;
       }
     }
@@ -200,22 +217,35 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if false;
       match /classes/{classNo} {
-        allow read: if signedIn();
+        allow read: if isAdmin() || (classNo.matches('^-?[0-9]{1,2}$') && currentlyTeaches(int(classNo)));
         allow write: if false;
       }
     }
 
     // ---------- public website content ----------
-    match /site_toppers/{id}  { allow read: if resource.data.is_published == true || isAdmin(); allow write: if isAdmin(); }
+    match /site_toppers/{id}  { allow read, write: if isAdmin(); }
     match /site_faculty/{id}  { allow read: if resource.data.is_published == true || isAdmin(); allow write: if isAdmin(); }
     match /site_hero/{slot}   { allow read: if true; allow write: if isAdmin(); }
     match /site_events/{id}   { allow read: if resource.data.is_published == true || isAdmin(); allow write: if isAdmin(); }   // public Events section on the welcome page
     // portal-wide switches (for example attendance on/off): every signed-in user reads, only the admin changes
     match /app_settings/{id}  { allow read: if signedIn(); allow write: if isAdmin(); }
 
-    // ---------- notifications: addressed by audience ['all'] / ['class_10']; only functions write ----------
+    function teacherNotice(data) {
+      let audience = data.get('audience', []);
+      return isTeacher() && audience is list && audience.size() == 1
+        && (audience[0] == 'all' || audience[0] == 'user_' + request.auth.uid
+          || (data.get('class_no', null) is int && currentlyTeaches(data.class_no)
+            && audience[0] == 'class_' + string(data.class_no)));
+    }
     match /notifications/{id} {
-      allow read: if isAdmin() || (isTeacher() && !(('user_' + request.auth.uid) in resource.data.audience) && !resource.data.audience[0].matches('user_.*')) || (signedIn() && ('all' in resource.data.audience || ('class_' + string(request.auth.token.classNo)) in resource.data.audience || ('user_' + request.auth.uid) in resource.data.audience));
+      function personalOrStudentNotice() {
+        return signedIn() && role() != 'teacher'
+          && ('all' in resource.data.audience
+            || ('class_' + string(request.auth.token.get('classNo', ''))) in resource.data.audience
+            || ('user_' + request.auth.uid) in resource.data.audience);
+      }
+      allow get: if isAdmin() || teacherNotice(resource.data) || personalOrStudentNotice();
+      allow list: if isAdmin() || personalOrStudentNotice();
       allow write: if false;
     }
 

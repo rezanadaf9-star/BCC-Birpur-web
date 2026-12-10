@@ -26,7 +26,7 @@ const {
 } = require('./common');
 const cents = x => Math.round(Number(x) * 100) / 100;
 const slug = s => String(s).trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'fee';
-const isMonth = s => /^\d{4}-\d{2}$/.test(s || '');
+const isMonth = s => /^\d{4}-(0[1-9]|1[0-2])$/.test(s || '');
 const statsRef = db.doc('stats/fees');
 
 exports.saveFeeStructure = onCall(callOpts, async request => {
@@ -163,8 +163,20 @@ exports.recordFeePayment = onCall(callOpts, async request => {
           period = String(b.period || '');
     if (!sid || !isMonth(period)) throw bad('Student and month are required.');
     if (!['cash', 'upi'].includes(b.method)) throw bad('Invalid payment method.');
-    const items = (Array.isArray(b.items) ? b.items : []).map(i => ({ category: String(i.category || ''), amount: cents(i.amount) })).filter(i => i.amount > 0);
-    if (!items.length) throw bad('Enter an amount to record.');
+    if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30) throw bad('Provide 1 to 30 payment lines.');
+    const items = b.items.map(line => {
+        const category = str(line?.category, 'Fee category', { min: 1, max: 60 });
+        const rawAmount = line?.amount;
+        const amount = Number(rawAmount);
+        if (!['number', 'string'].includes(typeof rawAmount) || !Number.isFinite(amount)
+            || amount <= 0 || amount >= 10000000 || Math.abs(amount - cents(amount)) > 1e-9) {
+            throw bad('Enter a valid amount with at most two decimal places.');
+        }
+        return { category, amount: cents(amount) };
+    });
+    if (new Set(items.map(({ category }) => slug(category))).size !== items.length) {
+        throw bad('Combine amounts for the same fee category into one line.');
+    }
     const paid_on = isoDate(b.paid_on, 'Date') || istToday();
     const u = await db.doc(`users/${sid}`).get();
     if (!u.exists || u.get('role') !== 'student') throw new HttpsError('not-found', 'Student not found.');

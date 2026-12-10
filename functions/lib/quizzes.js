@@ -62,7 +62,8 @@ async function loadPack(quizId) {
     return pack;
 }
 async function loadQuiz(id) {
-    const ref = db.doc(`quizzes/${String(id || '')}`),
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw bad('Choose a valid quiz.');
+    const ref = db.doc(`quizzes/${id}`),
           s = await ref.get();
     if (!s.exists) throw new HttpsError('not-found', 'Quiz not found.');
     return { ref, id: s.id, ...s.data() };
@@ -337,7 +338,10 @@ exports.startQuiz = onCall(hotOpts, async request => {
     };
 });
 
-function shapeResult(quizId, attempt, qs) {
+const reviewRelease = quiz => quiz.end_at && Date.parse(quiz.end_at) + GRACE_MS;
+const reviewIsPending = quiz => reviewRelease(quiz) > Date.now();
+
+function shapeResult(quizId, attempt, qs, availableAt = null) {
     const answers = qs.map(q => {
         const a = (attempt.answers || {})[q.id] || {};
         return {
@@ -359,6 +363,7 @@ function shapeResult(quizId, attempt, qs) {
             unattempted_count: attempt.unattempted_count,
             submitted_at: attempt.submitted_at
         },
+        review_available_at: availableAt,
         answers,
         questions: qs.map(q => ({
             id: q.id,
@@ -382,7 +387,12 @@ exports.submitQuiz = onCall({ ...hotOpts, timeoutSeconds: 60 }, async request =>
     const sRef = db.doc(`quiz_sessions/${q.id}_${me.uid}`),
           aRef = db.doc(`quizzes/${q.id}/attempts/${me.uid}`);
     const reason = String(b.submission_reason || 'manual').slice(0, 40);
-    const submitted = b.answers && typeof b.answers === 'object' ? b.answers : {};
+    const submitted = b.answers ?? {};
+    if (typeof submitted !== 'object' || Array.isArray(submitted)
+        || Object.keys(submitted).length > MAX_QUESTIONS
+        || Object.values(submitted).some(value => typeof value !== 'string' || !OPTS.includes(value.toUpperCase()))) {
+        throw bad('Invalid quiz answers.');
+    }
     const flags = {
         hidden_ms: Math.max(0, Math.min(Number(b.hidden_ms) || 0, 6 * 3600e3)),
         hidden_count: Math.max(0, Math.min(Number(b.hidden_count) || 0, 1000))
@@ -393,10 +403,7 @@ exports.submitQuiz = onCall({ ...hotOpts, timeoutSeconds: 60 }, async request =>
     const result = await db.runTransaction(async tx => {
         const [s, ex] = await Promise.all([tx.get(sRef), tx.get(aRef)]);
         if (!s.exists) throw new HttpsError('not-found', 'Quiz session not found.');
-        if (ex.exists) {
-            tx.update(sRef, { status: 'submitted', submitted_at: nowIso(), submission_reason: reason });
-            throw new HttpsError('failed-precondition', 'You have already submitted this quiz.');
-        }
+        if (ex.exists) throw new HttpsError('failed-precondition', 'You have already submitted this quiz.');
         if (s.get('status') !== 'in_progress')
             throw new HttpsError('failed-precondition', 'This quiz session has already been submitted.');
         if (Date.now() > Date.parse(s.get('expires_at')) + GRACE_MS) {
@@ -445,7 +452,13 @@ exports.submitQuiz = onCall({ ...hotOpts, timeoutSeconds: 60 }, async request =>
             ...flags,
             answers
         };
-        tx.set(aRef, attempt);
+        if (reviewIsPending(q)) {
+            const { answers: reviewAnswers, ...summary } = attempt;
+            tx.set(aRef, summary);
+            tx.set(aRef.collection('private_review').doc('answers'), { answers: reviewAnswers });
+        } else {
+            tx.set(aRef, attempt);
+        }
         tx.update(sRef, {
             status: 'submitted',
             submitted_at: attempt.submitted_at,
@@ -471,19 +484,27 @@ exports.submitQuiz = onCall({ ...hotOpts, timeoutSeconds: 60 }, async request =>
     });
     if (result.expired)
         throw new HttpsError('failed-precondition', 'The quiz time has expired. Your session was closed.');
-    return shapeResult(q.id, result.attempt, qs);
+    return reviewIsPending(q)
+        ? shapeResult(q.id, result.attempt, [], new Date(reviewRelease(q)).toISOString())
+        : shapeResult(q.id, result.attempt, qs);
 });
 
 /** The student's own finished result with explanations. */
 exports.getAttemptResult = onCall(hotOpts, async request => {
     const me = await requireSession(request, ['student', 'parent']);
-    const quizId = String((request.data && request.data.quiz_id) || '');
-    const sid = me.role === 'student' ? me.uid : String(request.data.student_id || '');
+    const data = request.data || {};
+    const quiz = await loadQuiz(data.quiz_id);
+    const sid = me.role === 'student' ? me.uid : data.student_id;
     if (me.role === 'parent' && !(me.token.children || []).includes(sid)) throw new HttpsError('permission-denied', 'Not allowed.');
-    const a = await db.doc(`quizzes/${quizId}/attempts/${sid}`).get();
-    if (!a.exists) throw new HttpsError('not-found', 'Result not found.');
-    const qs = (await loadPack(quizId)).full;
-    return shapeResult(quizId, a.data(), qs);
+    const attempt = await db.doc(`quizzes/${quiz.id}/attempts/${sid}`).get();
+    if (!attempt.exists) throw new HttpsError('not-found', 'Result not found.');
+    if (reviewIsPending(quiz)) return shapeResult(quiz.id, attempt.data(), [], new Date(reviewRelease(quiz)).toISOString());
+    const qs = (await loadPack(quiz.id)).full;
+    const result = attempt.data();
+    if (!result.answers) {
+        result.answers = (await attempt.ref.collection('private_review').doc('answers').get()).get('answers') || {};
+    }
+    return shapeResult(quiz.id, result, qs);
 });
 
 // ---- leaderboards -----------------------------------------------------------------------------

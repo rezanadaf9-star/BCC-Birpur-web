@@ -759,6 +759,13 @@
   ],
   "fieldOverrides": [
     {
+      "collectionGroup": "push_tokens",
+      "fieldPath": "topics",
+      "indexes": [
+        { "arrayConfig": "CONTAINS", "queryScope": "COLLECTION_GROUP" }
+      ]
+    },
+    {
       "collectionGroup": "comments",
       "fieldPath": "created_at",
       "indexes": [

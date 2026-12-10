@@ -3,7 +3,7 @@ importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js
 importScripts('https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js');
 // Values copied from js/config.js (public web-app settings):
 firebase.initializeApp({
-    apiKey: 'AIzaSyC79oTlFu6dSL8rHao7Qby-VRAsS9DZEY0',
+    apiKey: 'REPLACE_WITH_FIREBASE_WEB_API_KEY',
     authDomain: 'brilliant-coaching-centr-ef15b.firebaseapp.com',
     projectId: 'brilliant-coaching-centr-ef15b',
     storageBucket: 'brilliant-coaching-centr-ef15b.firebasestorage.app',

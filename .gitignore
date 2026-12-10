@@ -43,3 +43,21 @@ serviceAccount*.json
 *.bak
 *.old
 *~
+
+/hosting-dist/
+
+# Private server-side principal signature — never commit to GitHub
+functions/private-assets/principal-signature.png
+
+# Private signature images — do not publish
+/assets/director-signature.png
+/assets/principal-signature.png
+/bcc-assets/director-signature.png
+/bcc-assets/principal-signature.png
+/functions/private-assets/
+
+# Internal security and consolidation documents — keep out of public GitHub
+/CONSOLIDATION-NOTES.md
+/docs/BCC-Security-and-Data-Protection-Report.pdf
+/docs/SECURITY-AUDIT-BEFORE.md
+/docs/SECURITY-RELEASE.md

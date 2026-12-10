@@ -152,7 +152,7 @@ $('#go').onclick = () => {
             const r = await admin({ type: 'student', ...v, class_no: Number(v.class_no), photo: undefined });
             if (v.photo) {
                 try {
-                    await uploadProfilePhoto(r.user_id, await compressImage(v.photo), r.user_id);
+                    await uploadProfilePhoto(r.user_id, await compressImage(v.photo));
                 } catch {
                     toast('Account created, but the photo could not be uploaded.', 'err');
                 }

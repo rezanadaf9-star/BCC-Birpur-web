@@ -27,7 +27,7 @@ async function load() {
     $('#list').innerHTML = (t || []).length
         ? `<div class="table-wrap"><table class="t"><thead><tr><th>Name</th><th>Email (login)</th><th>Classes</th><th>Status</th><th></th></tr></thead><tbody>${t.map(x => { const mine = (a || []).filter(y => y.teacher_id === x.id);
     return `<tr><td>${esc(x.full_name)}</td><td>${esc(x.login_id)}</td><td>${mine.map(y => `<span class="tag ${y.is_class_teacher ? 'y' : ''}">${y.class_no > 0 ? y.class_no : { '-3': 'Nursery', '-2': 'LKG', '-1': 'UKG' }[y.class_no]}${y.can_declare_results ? ' ✓' : ''}</span>`).join(' ') || '—'}</td>
-    <td><span class="tag ${x.is_active ? 'g' : 'o'}">${x.is_active ? 'Active' : 'Paused'}</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-c="${x.id}">Classes</button> <button class="btn ghost sm" data-r="${x.id}">Reset password</button> <button class="btn sm ${x.is_active ? 'red' : 'green'}" data-s="${x.id}">${x.is_active ? 'Deactivate' : 'Activate'}</button></td></tr>`; }).join('')}</tbody></table></div>`
+    <td><span class="tag ${x.is_active ? 'g' : 'o'}">${x.is_active ? 'Active' : 'Paused'}</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-c="${x.id}">Classes</button> <button class="btn ghost sm" data-s15="${x.id}">Super 15</button> <button class="btn ghost sm" data-r="${x.id}">Reset password</button> <button class="btn sm ${x.is_active ? 'red' : 'green'}" data-s="${x.id}">${x.is_active ? 'Deactivate' : 'Activate'}</button></td></tr>`; }).join('')}</tbody></table></div>`
         : empty('fa-chalkboard-user', 'No teachers yet.');
     $$('[data-c]').forEach(b => b.onclick = () => {
         const x = t.find(y => y.id === b.dataset.c),
@@ -44,6 +44,27 @@ async function load() {
             } catch (e) {
                 toast(e.message, 'err');
             }
+        };
+    });
+    $$('[data-s15]').forEach(button => button.onclick = () => {
+        const teacher = t.find(row => row.id === button.dataset.s15);
+        const permissions = [
+            ['roster', 'View programme roster'], ['read_chat', 'Read chat'], ['post_chat', 'Post to chat'],
+            ['read_materials', 'View materials'], ['publish', 'Upload and publish materials'],
+            ['meetings', 'Join programme meetings'], ['manage_meetings', 'Manage explicitly delegated meetings']
+        ];
+        const dialog = modal(`<h3>Super 15 permissions for ${esc(teacher.full_name)}</h3>
+            ${permissions.map(([key, label]) => `<p><label><input type="checkbox" data-permission="${key}" ${teacher.teacher?.super15?.[key] === true ? 'checked' : ''}> ${label}</label></p>`).join('')}
+            <button class="btn ghost" data-cancel>Cancel</button> <button class="btn y" data-save>Save</button>`);
+        dialog.querySelector('[data-cancel]').onclick = () => dialog.remove();
+        dialog.querySelector('[data-save]').onclick = async () => {
+            const grants = Object.fromEntries(permissions.map(([key]) => [key, dialog.querySelector(`[data-permission="${key}"]`).checked]));
+            try {
+                await admin({ action: 'set-super15-grants', user_id: teacher.id, grants });
+                dialog.remove();
+                toast('Programme permissions saved.', 'ok');
+                load();
+            } catch (e) { toast(e.message, 'err'); }
         };
     });
     $$('[data-r]').forEach(b => b.onclick = async () => {

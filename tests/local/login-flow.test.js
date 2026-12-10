@@ -40,9 +40,9 @@ const call = (uid, data) => ({ auth: { uid, token: {} }, data });
     const cases = [
         ['Wrong password (auth/invalid-credential)', E('auth/invalid-credential'), 'credentials', A],
         ['Wrong password (auth/wrong-password)', E('auth/wrong-password'), 'credentials', A],
-        ['Unknown account (auth/user-not-found)', E('auth/user-not-found'), 'not_found', B],
+        ['Unknown account (auth/user-not-found)', E('auth/user-not-found'), 'credentials', A],
         ['Auth user exists but BCC profile missing', E('functions/not-found', { reason: 'no_profile' }), 'not_found', B],
-        ['Paused account, Auth user disabled', E('auth/user-disabled'), 'inactive', M.LOGIN_MESSAGES.inactive],
+        ['Paused account, Auth user disabled', E('auth/user-disabled'), 'credentials', A],
         ['Paused account, server refuses', E('functions/permission-denied', { reason: 'inactive' }), 'inactive', M.LOGIN_MESSAGES.inactive],
         ['Wrong portal', E('functions/permission-denied', { reason: 'wrong_portal' }), 'wrong_portal', M.LOGIN_MESSAGES.wrong_portal],
         ['Too many attempts', E('auth/too-many-requests'), 'too_many', M.LOGIN_MESSAGES.too_many],
@@ -76,7 +76,7 @@ const call = (uid, data) => ({ auth: { uid, token: {} }, data });
 
     await t('registerSession', 'Student on the Student portal', 'token + profile, role student, session id claim', async () => { const r = await reg('stu', 'student'); assert.equal(r.profile.role, 'student'); assert.ok(claims(r).bsid === r.sessionId); assert.equal(claims(r).role, 'student'); });
     await t('registerSession', 'Teacher on the Teacher portal', 'role teacher', async () => { const r = await reg('tea', 'teacher'); assert.equal(r.profile.role, 'teacher'); assert.equal(claims(r).role, 'teacher'); });
-    await t('registerSession', 'Admin signs in through the Teacher card (ID: ADMIN)', 'role admin', async () => { const r = await reg('adm', 'teacher'); assert.equal(r.profile.role, 'admin'); assert.equal(claims(r).role, 'admin'); });
+    await t('registerSession', 'Administrator session uses the Teacher portal', 'role admin', async () => { const r = await reg('adm', 'teacher'); assert.equal(r.profile.role, 'admin'); assert.equal(claims(r).role, 'admin'); });
     await t('registerSession', 'Student account on the Teacher portal', 'permission-denied / wrong_portal', () => rejects(reg('stu', 'teacher'), 'permission-denied', 'wrong_portal'));
     await t('registerSession', 'Teacher account on the Student portal', 'permission-denied / wrong_portal', () => rejects(reg('tea', 'student'), 'permission-denied', 'wrong_portal'));
     await t('registerSession', 'Admin account on the Student portal', 'permission-denied / wrong_portal', () => rejects(reg('adm', 'student'), 'permission-denied', 'wrong_portal'));

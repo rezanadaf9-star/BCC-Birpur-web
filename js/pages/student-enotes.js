@@ -2,7 +2,7 @@ import { mountShell } from '../shared/shell.js';
 import { rows as qrows, col, query, where } from '../core/db.js';
 import { mountLibrary } from '../shared/bcc-enotes-library.js';
 import { empty, skeleton } from '../shared/ui.js';
-const { me, content } = await mountShell({ role: 'student', active: 'enotes.html', title: 'eNotes', subtitle: 'Learning Center' });
+const { me, content } = await mountShell({ role: 'student', active: 'enotes.html', title: 'Study Notes', subtitle: 'Learning Center' });
 content.innerHTML = skeleton(3);
 try {
     // two simple queries: what is public, and what is for students of this class (rules cannot filter a mixed query)

@@ -25,7 +25,7 @@
 
 ## 2. Check that login works
 
-Open `your-site/login-check.html`, choose the Teacher card, type `admin` and the password, press Run check. It stops at the failing step and tells you the fix (functions not deployed, admin profile missing, token permission, allowed origins). Details: `docs/SETUP.md`.
+Use the regular homepage login in a local Firebase Emulator environment or approved staging site with synthetic accounts. Check that each account reaches its expected portal and can sign out. Keep the diagnostic page in source for local troubleshooting. The Hosting build excludes it.
 
 ## 3. New or changed pieces and what they need
 

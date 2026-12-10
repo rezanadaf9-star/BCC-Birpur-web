@@ -1,17 +1,17 @@
 // Firestore security-rules tests. Run:  npm install && npm run test:rules      (needs Java + the Firebase emulator)
-// STATUS: written, NOT yet executed (the build environment had no network access to install the emulator).
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const { doc, getDoc, setDoc, updateDoc, getDocs, collection, query, where } = require('firebase/firestore');
 const fs = require('fs');
 const assert = require('assert');
 
+describe('Existing Firestore rules', () => {
 let env;
 const S10 = { role: 'student', classNo: 10, bsid: 's1' };
 const T10 = { role: 'teacher', classes: [10], bsid: 's2' };
 const ADMIN = { role: 'admin', bsid: 's3' };
 
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: 'bcc-rules-test', firestore: { rules: fs.readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
+  env = await initializeTestEnvironment({ projectId: 'demo-bcc-hardening', firestore: { rules: fs.readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8180 } });
 });
 after(async () => env.cleanup());
 beforeEach(async () => {
@@ -23,7 +23,10 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users/stu12'), { role: 'student', full_name: 'C', login_id: '26BCC1201', is_active: true, student: { class_no: 12, roll_number: '01', status: 'active' } });
     await setDoc(doc(db, 'users/tea1'), { role: 'teacher', full_name: 'T', login_id: 't@x.in', is_active: true, teacher: { assignments: [{ class_no: 10 }] } });
     await setDoc(doc(db, 'users/stu10a/sessions/s1'), { platform: 'web', revoked_at: null });
+    await setDoc(doc(db, 'users/adm'), { role: 'admin', is_active: true });
+    for (const [uid, sid] of [['tea1', 's2'], ['adm', 's3']]) await setDoc(doc(db, `users/${uid}/sessions/${sid}`), { revoked_at: null });
     await setDoc(doc(db, 'classes/10'), { class_no: 10, label: 'Class 10', is_active: true, features: { fees: true } });
+    await setDoc(doc(db, 'site_toppers/t1'), { is_published: true, bseb_roll: 'synthetic-private-value' });
     await setDoc(doc(db, 'site_faculty/f1'), { name: 'Pub', is_published: true, position: 1 });
     await setDoc(doc(db, 'site_faculty/f2'), { name: 'Hidden', is_published: false, position: 2 });
     await setDoc(doc(db, 'notifications/n1'), { audience: ['class_10'], title: 'x', created_at: '2026-11-07T00:00:00.000Z' });
@@ -63,6 +66,11 @@ describe('configuration', () => {
 describe('public website content', () => {
   it('anyone reads PUBLISHED faculty', () => assertSucceeds(getDocs(query(collection(env.unauthenticatedContext().firestore(), 'site_faculty'), where('is_published', '==', true)))));
   it('anyone cannot read hidden faculty', () => assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'site_faculty/f2'))));
+  it('public result cards do not grant direct access to private result documents', async () => {
+    await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'site_toppers/t1')));
+    await assertFails(getDoc(doc(as('stu10a', S10), 'site_toppers/t1')));
+    await assertSucceeds(getDoc(doc(as('adm', ADMIN), 'site_toppers/t1')));
+  });
   it('student cannot add faculty', () => assertFails(setDoc(doc(as('stu10a', S10), 'site_faculty/f9'), { name: 'x', is_published: true })));
 });
 describe('notifications', () => {
@@ -81,4 +89,5 @@ describe('server-only data', () => {
     await assertFails(setDoc(doc(as('adm', ADMIN), 'counters/admission'), { n: 1 }));
   });
   it('unknown collections are denied by default', () => assertFails(getDoc(doc(as('adm', ADMIN), 'something_else/x'))));
+});
 });

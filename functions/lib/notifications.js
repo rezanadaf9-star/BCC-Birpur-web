@@ -21,7 +21,7 @@ const {
     requireSession,
     audit,
     notify,
-    revokeAllSessions
+    revokeSessions
 } = require('./common');
 
 exports.markNotificationsSeen = onCall(callOpts, async request => {
@@ -30,40 +30,26 @@ exports.markNotificationsSeen = onCall(callOpts, async request => {
     return { ok: true };
 });
 
-/** Topics a person listens to: everyone, plus their class (students) or their children's classes (parents). */
-async function topicsFor(me) {
-    const t = ['all'];
-    if (me.role === 'student') t.push(`class_${me.token.classNo}`);
-    if (me.role === 'parent') {
-        const docs = await db.getAll(...(me.token.children || []).map(c => db.doc(`users/${c}`)));
-        docs.forEach(d => d.exists && t.push(`class_${d.get('student.class_no')}`));
-    }
-    if (me.role === 'teacher') (me.token.classes || []).forEach(c => t.push(`class_${c}`));
-    return [...new Set(t)];
-}
+const { topicsForProfile, scheduleDevice, processPushCleanup } = require('./push-delivery');
+
 exports.subscribePush = onCall(callOpts, async request => {
     const me = await requireSession(request);
-    const token = String((request.data && request.data.token) || '');
+    const token = String(request.data?.token || '');
     if (token.length < 20 || token.length > 400) throw bad('Invalid device token.');
-    const topics = await topicsFor(me);
-    await Promise.all(topics.map(t => admin.messaging().subscribeToTopic(token, t)));
-    await db.doc(`users/${me.uid}/push_tokens/${token.slice(-40)}`).set({
-        token,
-        platform: String((request.data && request.data.platform) || 'web').slice(0, 10),
-        topics,
-        created_at: nowIso()
-    });
-    return { ok: true, topics };
+    await scheduleDevice(me.uid, token, String(request.data?.platform || 'web').slice(0, 10), true);
+    return { ok: true, topics: await topicsForProfile(me.profile) };
 });
 exports.unsubscribePush = onCall(callOpts, async request => {
     const me = await requireSession(request);
-    const token = String((request.data && request.data.token) || '');
-    if (!token) return { ok: true };
-    const topics = await topicsFor(me);
-    await Promise.all(topics.map(t => admin.messaging().unsubscribeFromTopic(token, t).catch(() => {})));
-    await db.doc(`users/${me.uid}/push_tokens/${token.slice(-40)}`).delete().catch(() => {});
+    const token = String(request.data?.token || '');
+    if (token) await scheduleDevice(me.uid, token, 'web', false);
     return { ok: true };
 });
+
+exports.reconcilePushSubscriptions = onSchedule(
+    { schedule: 'every 5 minutes', region: REGION, timeoutSeconds: 120, maxInstances: 1, concurrency: 1 },
+    processPushCleanup
+);
 
 // ---- announcements ----------------------------------------------------------------------------
 const ACCENTS = ['navy', 'yellow', 'green', 'red', 'blue', 'orange'];
@@ -146,13 +132,7 @@ exports.changeMyPassword = onCall(callOpts, async request => {
     const pw = String((request.data && request.data.password) || '');
     if (pw.length < 8 || pw.length > 128) throw bad('Use at least 8 characters.');
     await auth.updateUser(me.uid, { password: pw });
-    const snap = await db.collection(`users/${me.uid}/sessions`).where('revoked_at', '==', null).get();
-    const batch = db.batch();
-    snap.forEach(d => {
-        if (d.id !== me.token.bsid)
-            batch.update(d.ref, { revoked_at: nowIso(), revoked_reason: 'password-changed' });
-    });
-    await batch.commit();
+    await revokeSessions(me.uid, { keep: me.token.bsid, reason: 'password-changed' });
     await audit(me.uid, 'password_changed', me.uid, null);
     return { ok: true };
 });

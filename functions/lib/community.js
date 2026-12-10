@@ -3,8 +3,9 @@
 //   discussion_messages/{id}   scope 'class' (class_no) | 'super15'; author name/role come from the server
 //   super15_members/{uid}      Class 10/12 students chosen by the admin
 //   super15_materials/{id}     study material / answer sheets: files in Storage bcc-content/super15/{uuid}.ext (members + staff only)
+const { randomUUID } = require('node:crypto');
 const { onCall } = require('./safe-call');
-const { admin, db, HttpsError, callOpts, nowIso, int, str, bad, requireSession, audit, throttle } = require('./common');
+const { admin, db, HttpsError, callOpts, nowIso, int, str, bad, requireSession, super15Grant, audit, createRateLimited } = require('./common');
 const EXT = ['pdf', 'jpg', 'jpeg', 'png', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'txt'],
       MAX = 15 * 1024 * 1024;
 const bucket = () => admin.storage().bucket();
@@ -15,9 +16,8 @@ const isMember = async uid => {
 
 exports.postDiscussionMessage = onCall(callOpts, async request => {
     const me = await requireSession(request, ['student', 'teacher', 'admin']);
-    throttle(me.uid, 'chat', 12, 30000);
     const b = request.data || {};
-    const body = String(b.body || '').trim();
+    const body = typeof b.body === 'string' ? b.body.trim() : '';
     if (body.length < 1 || body.length > 600) throw bad('A message must be 1 to 600 characters.');
     const scope = String(b.scope || '');
     const u = await db.doc(`users/${me.uid}`).get();
@@ -26,6 +26,7 @@ exports.postDiscussionMessage = onCall(callOpts, async request => {
         user_id: me.uid,
         author_name: u.get('full_name'),
         author_role: me.role,
+        author_photo_path: u.get('photo_path') || null,
         body,
         created_at: nowIso()
     };
@@ -40,11 +41,13 @@ exports.postDiscussionMessage = onCall(callOpts, async request => {
         } else if (me.role === 'teacher' && !(me.token.classes || []).includes(c)) throw new HttpsError('permission-denied', 'Not your class.');
         row.class_no = c;
     } else if (scope === 'super15') {
+        if (me.role === 'teacher' && !super15Grant(me, 'post_chat'))
+            throw new HttpsError('permission-denied', 'You are not allowed to post in Super 15.');
         if (me.role === 'student' && !(await isMember(me.uid)))
             throw new HttpsError('permission-denied', 'Only Super 15 members can write here.');
         row.class_no = null;
     } else throw bad('Unknown discussion.');
-    const ref = await db.collection('discussion_messages').add(row);
+    const ref = await createRateLimited(me.uid, 'chat', 12, 'discussion_messages', row);
     return { id: ref.id };
 });
 
@@ -91,6 +94,7 @@ exports.super15AddMembers = onCall(callOpts, async request => {
 
 exports.saveSuper15Material = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
+    if (!super15Grant(me, 'publish')) throw new HttpsError('permission-denied', 'You are not allowed to publish Super 15 materials.');
     const b = request.data || {};
     const path = String(b.file_path || ''),
           url = String(b.url || '').trim();
@@ -102,23 +106,35 @@ exports.saveSuper15Material = onCall(callOpts, async request => {
         created_by: me.uid,
         created_at: nowIso()
     };
+    let staged, published;
     if (path) {
-        if (!/^super15\/[A-Za-z0-9._-]+$/.test(path)) throw bad('Invalid file.');
+        const prefix = `super15-uploads/${me.uid}/`;
+        if (!path.startsWith(prefix) || !/^[a-zA-Z0-9_-]+[.][a-z0-9]+$/.test(path.slice(prefix.length)))
+            throw bad('Upload the file to your own Super 15 upload area.');
         const ext = path.split('.').pop().toLowerCase();
-        const f = bucket().file(`bcc-content/${path}`);
-        const [exists] = await f.exists();
-        if (!exists) throw bad('The file was not uploaded. Please try again.');
-        const [m] = await f.getMetadata();
-        if (!EXT.includes(ext) || Number(m.size) > MAX) {
-            await f.delete().catch(() => {});
-            throw bad('That file type or size is not allowed (up to 15 MB).');
-        }
-        Object.assign(row, { file_path: path, file_type: ext });
+        staged = bucket().file(`bcc-content/${path}`);
+        if (!(await staged.exists())[0]) throw bad('The file was not uploaded. Please try again.');
+        const [metadata] = await staged.getMetadata();
+        if (!EXT.includes(ext) || !Number.isFinite(Number(metadata.size)) || Number(metadata.size) >= MAX)
+            throw bad('That file type or size is not allowed (under 15 MB).');
+        const [bytes] = await staged.download();
+        if (bytes.length >= MAX) throw bad('That file is too large.');
+        const filePath = `super15/${randomUUID()}.${ext}`;
+        published = bucket().file(`bcc-content/${filePath}`);
+        await published.save(bytes, { resumable: false, metadata: { contentType: metadata.contentType, cacheControl: 'private, no-store' } });
+        Object.assign(row, { file_path: filePath, file_type: ext });
     } else if (url) {
         if (!/^https:\/\//i.test(url) || url.length > 500) throw bad('Paste a valid https link.');
         row.url = url;
     } else throw bad('Add a file or a link.');
-    const ref = await db.collection('super15_materials').add(row);
+    let ref;
+    try {
+        ref = await db.collection('super15_materials').add(row);
+    } catch (err) {
+        if (published) await published.delete().catch(() => {});
+        throw err;
+    }
+    if (staged) await staged.delete().catch(() => {});
     return { id: ref.id };
 });
 exports.deleteSuper15Material = onCall(callOpts, async request => {

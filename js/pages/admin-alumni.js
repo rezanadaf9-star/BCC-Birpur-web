@@ -1,6 +1,7 @@
+import { fn } from '../shared/api.js';
 import { mountShell } from '../shared/shell.js';
 import { db, doc, addDoc, setDoc, deleteDoc, rows as qrows, col, query, orderBy } from '../core/db.js';
-import { compressImage, upload, removeFile, signed } from '../core/storage.js';
+import { compressImage, encodePhoto, removeFile, signed } from '../core/storage.js';
 import { formModal } from '../shared/forms.js';
 import { ALUMNI_TYPES, ALUMNI_ORDER, typeKey } from '../data/alumni-types.js';
 import { $, $$, esc, toast, empty, skeleton } from '../shared/ui.js';
@@ -66,7 +67,7 @@ const form = (a = {}) => {
             let path = a.photo_path || null;
             if (v.ph) {
                 const old = path;
-                path = (await upload('alumni-photos', new File([await compressImage(v.ph, 600)], 'p.jpg', { type: 'image/jpeg' }), 'p')).path;
+                path = (await fn('uploadAlumniPhoto', { image_b64: await encodePhoto(await compressImage(v.ph, 600)) })).path;
                 if (old) removeFile('alumni-photos', old);
             }
             const row = {

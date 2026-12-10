@@ -15,12 +15,14 @@
     <link rel="stylesheet" href="../css/theme.css">
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/components.css">
-    <link rel="stylesheet" href="../css/dark-navy.css">
     <link rel="stylesheet" href="../css/ai-tutor-page.css">
+    <link rel="stylesheet" href="../css/loading.css">
+    <link rel="stylesheet" href="../css/portal-fixes.css">
 </head>
 <body>
-    <p style="padding:40px;text-align:center">Loading…</p>
+    <div class="bcc-loading bcc-loading--page" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div>
     <!-- The tutor logic is the original, unchanged demo script (js/legacy-ai-tutor.js). student-ai-tutor.js only puts the page inside the shared portal shell, then loads it. -->
     <script type="module" src="../js/pages/student-ai-tutor.js"></script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

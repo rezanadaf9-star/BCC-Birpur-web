@@ -4,7 +4,7 @@ const clsName = n => (n < 0 ? ['Nursery', 'LKG', 'UKG'][n + 3] : `Class ${n}`);
 export function mountLibrary(root, rows, href) {
     const st = { cls: 'all', sub: 'all', q: '' };
     const classes = [...new Set(rows.map(r => r.class_no))].sort((a, b) => a - b);
-    root.innerHTML = `<div class="bcc-en-lib-top"><input class="input" id="enQ" type="search" placeholder="Search title, chapter or subject" aria-label="Search eNotes" autocomplete="off"></div>
+    root.innerHTML = `<div class="bcc-en-lib-top"><input class="input" id="enQ" type="search" placeholder="Search title, chapter or subject" aria-label="Search Study Notes" autocomplete="off"></div>
         <div class="bcc-en-chips" id="enCls"></div><div class="bcc-en-chips" id="enSub"></div><div id="enList"></div>`;
     const q = s => root.querySelector(s);
     function draw() {
@@ -17,7 +17,7 @@ export function mountLibrary(root, rows, href) {
             .sort((a, b) => a.class_no - b.class_no || String(a.subject_name).localeCompare(b.subject_name) || String(a.chapter || '').localeCompare(String(b.chapter || ''), undefined, { numeric: true }) || String(a.title).localeCompare(b.title));
         q('#enList').innerHTML = list.length
             ? `<div class="bcc-en-grid">${list.map(r => `<a class="bcc-en-card" href="${esc(href(r))}"><small>${esc(clsName(r.class_no))} · ${esc(r.subject_name || '')}${r.chapter ? ' · ' + esc(r.chapter) : ''}</small><h3>${esc(r.title)}</h3>${r.intro ? `<p>${esc(r.intro)}</p>` : ''}</a>`).join('')}</div>`
-            : `<div class="empty"><i class="fa-solid fa-book-open-reader"></i>${rows.length ? 'No eNotes match your search.' : 'No eNotes have been published yet.'}</div>`;
+            : `<div class="empty"><i class="fa-solid fa-book-open-reader"></i>${rows.length ? 'No study notes match your search.' : 'No study notes have been published yet.'}</div>`;
     }
     root.addEventListener('click', e => {
         const c = e.target.closest('[data-cls]'), s = e.target.closest('[data-sub]');

@@ -12,12 +12,14 @@
     <link rel="stylesheet" href="../css/theme.css">
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/components.css">
-    <link rel="stylesheet" href="../css/dark-navy.css">
     <link rel="stylesheet" href="../css/bcc-enotes-main.css">
+    <link rel="stylesheet" href="../css/word-content.css">
+    <link rel="stylesheet" href="../css/loading.css">
 </head>
 <body data-page="article">
-    <header class="bcc-en-bar"><img src="../bcc-assets/logo.png" alt=""><b>BCC eNotes</b><span class="sp"></span><a href="../index.html">Home</a><button id="themeBtn" class="icon-btn" type="button" aria-label="Switch theme"></button></header>
-    <main class="bcc-en-wrap"><div id="app"><p style="text-align:center;padding:40px">Loading…</p></div></main>
+    <header class="bcc-en-bar"><img src="../bcc-assets/logo.png" alt=""><b>BCC Study Notes</b><span class="sp"></span><a href="../index.html">Home</a><button id="themeBtn" class="icon-btn" type="button" aria-label="Switch theme"></button></header>
+    <main class="bcc-en-wrap"><div id="app"><div class="bcc-loading bcc-loading--page" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div></div></main>
     <script type="module" src="../js/pages/bcc-enotes-public.js"></script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

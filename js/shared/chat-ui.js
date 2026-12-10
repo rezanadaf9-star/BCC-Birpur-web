@@ -1,3 +1,5 @@
+import { photo } from '../core/storage.js';
+
 // Chat screen in the style of WhatsApp / Instagram direct messages, in the BCC colours: header with the group name, day separators,
 // grouped bubbles (own messages on the right), avatars + names for others, role badge for teachers/admins, time inside each bubble,
 // a growing message box (Enter sends, Shift+Enter = new line), a round send button and a "jump to latest" button. Text is always escaped.
@@ -20,20 +22,38 @@ export function chatMarkup({ title, sub, icon = 'fa-users' }) {
   <footer class="chat-input"><textarea id="chatBox" rows="1" maxlength="600" placeholder="Message" aria-label="Write a message"></textarea><button class="chat-send" id="chatSend" type="button" aria-label="Send" disabled><i class="fa-solid fa-paper-plane"></i></button></footer>
 </section>`;
 }
+const avatarCaches = new WeakMap();
+
 export function drawChat(root, rows, meId) {
     const body = root.querySelector('#chatBody'), atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+    const avatars = avatarCaches.get(root) || new Map();
+    avatarCaches.set(root, avatars);
     let html = '', lastDay = '', lastUser = '', lastTime = 0;
-    rows.forEach(m => {
+    rows.forEach((m, index) => {
         const d = new Date(m.created_at), k = dayKey(d), own = m.user_id === meId;
         if (k !== lastDay) { html += `<div class="chat-day"><span>${esc(dayLabel(d))}</span></div>`; lastDay = k; lastUser = ''; }
         const first = m.user_id !== lastUser || d - lastTime > 5 * 60000;
         const staff = m.author_role && m.author_role !== 'student';
         html += `<div class="chat-row ${own ? 'own' : 'them'}${first ? ' first' : ''}">
-          ${!own ? (first ? `<span class="chat-av" style="background:${color(m.user_id)}">${esc((m.author_name || '?').trim()[0] || '?')}</span>` : '<span class="chat-av ghost"></span>') : ''}
+          ${!own ? (first ? `<span class="chat-av" data-avatar-row="${index}" style="background:${color(m.user_id)}">${esc((m.author_name || '?').trim()[0] || '?')}</span>` : '<span class="chat-av ghost"></span>') : ''}
           <div class="chat-bub">${!own && first ? `<span class="chat-name" style="color:${color(m.user_id)}">${esc(m.author_name)}${staff ? ` <em>${esc(m.author_role)}</em>` : ''}</span>` : ''}<span class="chat-text">${esc(m.body)}</span><span class="chat-time">${esc(time(d))}</span></div></div>`;
         lastUser = m.user_id; lastTime = d;
     });
     body.innerHTML = html || '<div class="chat-empty"><i class="fa-regular fa-comments"></i><p>No messages yet.<br>Say hello to start the conversation.</p></div>';
+    body.querySelectorAll('[data-avatar-row]').forEach(async avatar => {
+        const message = rows[Number(avatar.dataset.avatarRow)];
+        const id = String(message.user_id || '');
+        const candidates = [message.author_photo_path, /^[A-Za-z0-9_-]+$/.test(id) ? id + '.jpg' : null];
+        const path = candidates.find(value => typeof value === 'string' && value.length);
+        if (!path) return;
+        if (!avatars.has(path)) avatars.set(path, photo(path).catch(() => null));
+        const url = await avatars.get(path);
+        if (!url || !avatar.isConnected) return;
+        const picture = document.createElement('img');
+        picture.alt = '';
+        picture.src = url;
+        avatar.replaceChildren(picture);
+    });
     if (atEnd || !body.dataset.ready) { body.scrollTop = body.scrollHeight; body.dataset.ready = '1'; }
 }
 export function wireChat(root, send) {
@@ -43,7 +63,7 @@ export function wireChat(root, send) {
         const text = box.value.trim();
         if (!text) return;
         box.value = ''; grow();
-        try { await send(text); } catch (e) { box.value = text; grow(); throw e; }
+        try { await send(text); } catch (e) { if (!box.value) box.value = text; grow(); throw e; }
         body.scrollTop = body.scrollHeight;
     };
     box.addEventListener('input', grow);

@@ -2,6 +2,7 @@ const slides = [...document.querySelectorAll(".hero-slide")];
 const dots = [...document.querySelectorAll(".dot")];
 let current = 0;
 let timer;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 function showSlide(next) {
     next = (next + slides.length) % slides.length;
@@ -27,6 +28,7 @@ function nextSlide() {
 
 function restartAutoPlay() {
     clearInterval(timer);
+    if (reducedMotion.matches) return;
     timer = setInterval(nextSlide, 5000); // 5 seconds
 }
 
@@ -41,6 +43,7 @@ const hero = document.querySelector(".hero");
 let pointerStart = null;
 
 hero.addEventListener("pointerdown", e => {
+    if (e.target.closest("button, a")) return;
     pointerStart = e.clientX;
     hero.setPointerCapture?.(e.pointerId);
 });
@@ -77,6 +80,7 @@ document.querySelectorAll(".main-nav a").forEach(link => {
 });
 
 restartAutoPlay();
+reducedMotion.addEventListener("change", restartAutoPlay);
 
 /* =========================================================
    EXTRACTED LIQUID-GLASS LOGIN LOGIC
@@ -252,28 +256,6 @@ teacherButton.addEventListener("click", function () {
 });
 
 /* =========================================================
-   ALLOW CREDENTIAL SUGGESTIONS ONLY AFTER USER INTERACTION
-   ========================================================= */
-
-[userIdInput, passwordInput].forEach((input) => {
-    input.addEventListener(
-        "pointerdown",
-        function () {
-            this.removeAttribute("readonly");
-        },
-        { once: true }
-    );
-
-    input.addEventListener(
-        "keydown",
-        function () {
-            this.removeAttribute("readonly");
-        },
-        { once: true }
-    );
-});
-
-/* =========================================================
    SHOW / HIDE PASSWORD
    ========================================================= */
 
@@ -343,14 +325,9 @@ function clearErrors() {
     passwordInput.classList.remove("invalid");
 }
 
-/* This can be remove and replace the Login from here till before Clear Error While Typing okkk
-replace this with this*/
-/* =========================================================
-   LOGIN & REDIRECT LOGIC
-   ========================================================= */
-
 loginForm.addEventListener("submit", function (event) {
     event.preventDefault();
+    if (loginButton.disabled) return;
 
     loginMessage.textContent = "";
 
@@ -371,6 +348,9 @@ loginForm.addEventListener("submit", function (event) {
     loginButton.classList.add("loading");
 
     loginButton.disabled = true;
+    loginButton.setAttribute("aria-busy", "true");
+    loginButton.querySelector(".button-text").textContent = "Signing in…";
+    loginMessage.textContent = "Signing in…";
 
     // Real sign-in (defined in js/pages/guest-content.js). Everything above and below this block is the original code.
     Promise
@@ -388,6 +368,9 @@ loginForm.addEventListener("submit", function (event) {
             loginMessage.classList.add("error");
             loginButton.classList.remove("loading");
             loginButton.disabled = false;
+            loginButton.removeAttribute("aria-busy");
+            loginButton.querySelector(".button-text").textContent = "Continue";
+            if (loginModal.classList.contains("open") && document.activeElement === document.body) loginButton.focus();
         });
 });
 
@@ -408,16 +391,6 @@ passwordInput.addEventListener("input", function () {
 });
 
 /* =========================================================
-   ENTER KEY
-   ========================================================= */
-
-document.addEventListener("keydown", function (event) {
-    if (event.key === "Enter" && document.activeElement !== loginButton) {
-        loginForm.requestSubmit();
-    }
-});
-
-/* =========================================================
    INITIAL STATE
    ========================================================= */
 
@@ -430,10 +403,22 @@ switchPortal("student");
 const loginModal = document.getElementById("loginModal");
 const loginModalPosition = document.getElementById("loginModalPosition");
 const loginModalTriggers = document.querySelectorAll('[data-open-login="true"]');
+const loginBackground = document.querySelectorAll('body > header, body > main, body > .public-sections, body > footer');
+let loginReturnFocus;
+window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    loginButton.classList.remove("loading");
+    loginButton.disabled = false;
+    loginButton.removeAttribute("aria-busy");
+    loginButton.querySelector(".button-text").textContent = "Continue";
+    loginMessage.textContent = "";
+});
 
 function openLoginModal(event) {
-    if (event) event.preventDefault();
-
+    event?.preventDefault();
+    if (loginModal.classList.contains("open")) return;
+    loginReturnFocus = event?.currentTarget || document.activeElement;
+    loginBackground.forEach(element => { element.inert = true; });
     loginModal.classList.add("open");
     loginModal.setAttribute("aria-hidden", "false");
     document.body.classList.add("login-modal-open");
@@ -444,18 +429,33 @@ function openLoginModal(event) {
         loginModalPosition.style.top = "50%";
         loginModalPosition.style.transform = "translate(-50%, -50%)";
     }
+    userIdInput.focus();
 }
 
 function closeLoginModal() {
     loginModal.classList.remove("open");
     loginModal.setAttribute("aria-hidden", "true");
     document.body.classList.remove("login-modal-open");
+    loginBackground.forEach(element => { element.inert = false; });
+    loginReturnFocus?.focus();
 }
 
 loginModalTriggers.forEach((button) => {
     button.addEventListener("click", openLoginModal);
 });
 
+if (location.hash === "#login" || location.hash === "#login-modal") openLoginModal();
+document.addEventListener("keydown", event => {
+    if (!loginModal.classList.contains("open")) return;
+    if (event.key === "Escape") closeLoginModal();
+    if (event.key !== "Tab") return;
+    const focusable = [...loginModal.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
+    const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
+    if (document.activeElement === edge) {
+        event.preventDefault();
+        (event.shiftKey ? focusable.at(-1) : focusable[0]).focus();
+    }
+});
 loginModal?.addEventListener("click", (event) => {
     if (event.target === loginModal) closeLoginModal();
 });
@@ -541,7 +541,7 @@ function setPublicActive(id) {
 publicNavLinks.forEach(link => {
     link.addEventListener('click', function (e) {
         const id = this.getAttribute('href');
-        if (!id || id === '#login-modal') return;
+        if (!id?.startsWith('#') || id === '#login-modal') return;
         const target = document.querySelector(id);
         if (target) {
             e.preventDefault();
@@ -584,19 +584,49 @@ publicNavLinks.forEach(link => link.addEventListener('click', () => {
 }));
 updateSpy();
 
-const matricToppers = []; // toppers now come from the database (js/pages/guest-content.js)
-const intermediateToppers = [];
-function renderToppers(id, data) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.innerHTML = data.map((s, i) => {
-        const [name, score, roll, batch, photo, extra] = s;
-        return `<article class="topper-card"><span class="rank-badge">#${i + 1}</span><div class="topper-photo"><img src="${/^(https?:|assets\/|images\/)/.test(photo) ? photo : 'assets/' + photo}" alt="${name}" loading="lazy"></div><h4>${name}</h4><div class="score"><i class="fa-solid fa-star"></i>${score} / 500</div><div class="topper-meta">BSEB Roll No: <strong>${roll}</strong></div><div class="batch">BATCH: <strong>${batch}</strong></div>${extra ? `<div class="topper-extra">Topper - ${extra}</div>` : ''}</article>`;
-    }).join('');
+function renderToppers(id, records) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    const text = (tag, className, value) => {
+        const element = document.createElement(tag);
+        element.className = className;
+        element.textContent = value ?? '';
+        return element;
+    };
+    if (!records.length) {
+        target.replaceChildren(text('p', 'topper-empty', 'No results to display.'));
+        return;
+    }
+    const cards = records.map((record, index) => {
+        const article = document.createElement('article');
+        article.className = 'topper-card';
+        article.append(text('span', 'rank-badge', '#' + (index + 1)));
+        if (record.photo_path) {
+            try {
+                const url = new URL(record.photo_path, location.href);
+                if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) {
+                    const photo = document.createElement('div');
+                    photo.className = 'topper-photo';
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    image.src = url.href;
+                    photo.append(image);
+                    article.append(photo);
+                }
+            } catch { /* An unreadable photo URL leaves the result card text-only. */ }
+        }
+        article.append(text('h4', '', record.name), text('div', 'score', String(record.marks) + ' / 500'));
+        if (record.batch_year) article.append(text('div', 'batch', 'Batch ' + record.batch_year));
+        if (record.school_note) article.append(text('div', 'topper-extra', record.school_note));
+        return article;
+    });
+    target.replaceChildren(...cards);
 }
 window.bccToppersFallback = function () {
-    renderToppers('matricToppers', matricToppers);
-    renderToppers('interToppers', intermediateToppers);
+    for (const id of ['matricToppers', 'interToppers']) {
+        const target = document.getElementById(id);
+        if (target) target.textContent = 'Results are temporarily unavailable.';
+    }
 };
-// Toppers now come from the database (js/pages/guest-content.js). If that cannot load, the list above is shown after 4 seconds.
 window.bccToppersTimer = setTimeout(window.bccToppersFallback, 4000);

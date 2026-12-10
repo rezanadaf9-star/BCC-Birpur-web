@@ -13,10 +13,9 @@ export const HOME = {
     teacher: ROOT + "teacher/dashboard.html",
     admin: ROOT + "admin/dashboard.html"
 };
-/** Student: Student ID (26BCC1001) -> internal email.  Teacher: their own email.  Admin: type the ID ADMIN. */
+/** Student: Student ID (26BCC1001) -> internal email.  Teacher: their own email.  Admin: use the existing Firebase email on the Teacher sign-in form. */
 export const loginEmail = (portal, id) => {
     const x = String(id).trim();
-    if (x.toUpperCase() === "ADMIN") return CONFIG.ADMIN_EMAIL;
     if (portal === "teacher") {
         if (!x.includes("@")) throw new Error("Teachers sign in with their email address.");
         return x.toLowerCase();
@@ -130,7 +129,11 @@ export async function getMe(force = false) {
             if (c && c.slot === FB.slot && c.v.id === user.uid && Date.now() - c.t < ME_TTL) return (_me = c.v);
         } catch {}
     }
-    const s = await getDoc(doc(FB.db, "users", user.uid));
+    const s = await getDoc(doc(FB.db, "users", user.uid)).catch(error => {
+        if (error.code === "permission-denied") return null;
+        throw error;
+    });
+    if (!s) return null;
     if (!s.exists()) return null;
     _me = shape(s.id, s.data());
     cacheMe(_me);

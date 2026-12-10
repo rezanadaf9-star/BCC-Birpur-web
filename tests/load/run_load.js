@@ -29,14 +29,14 @@ const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.mi
   for (let i = 0; i < rows.length; i += 400) await E.saveExamMarks(ADM({ exam_id: ex.id, rows: rows.slice(i, i + 400) }));
   const tDecl = process.hrtime.bigint(); const r0 = F.store.reads, w0 = F.store.writes;
   await E.declareResult(ADM({ exam_id: ex.id, declared: true })); const declMs = Number(process.hrtime.bigint() - tDecl) / 1e6; const declReads = F.store.reads - r0, declWrites = F.store.writes - w0;
-  for (let d = 1; d <= 10; d++) { const date = new Date(Date.now() + 5.5 * 3600e3 - d * 864e5).toISOString().slice(0, 10); for (let i = 0; i < ids.length; i += 400) await A.saveClassAttendance(ADM({ class_no: 10, date, rows: ids.slice(i, i + 400).map((u, k) => ({ student_id: u, status: (k + d) % 5 ? 'present' : 'absent' })) })); }
+  for (let d = 1, seeded = 0; seeded < 10; d++) { const day = new Date(Date.now() + 5.5 * 3600e3 - d * 864e5); if (day.getUTCDay() === 0) continue; seeded++; const date = day.toISOString().slice(0, 10); for (let i = 0; i < ids.length; i += 400) await A.saveClassAttendance(ADM({ class_no: 10, date, rows: ids.slice(i, i + 400).map((u, k) => ({ student_id: u, status: (k + d) % 5 ? 'present' : 'absent' })) })); }
   await FE.saveFeeStructure(ADM({ class_no: 10, category: 'Tuition', amount: 1000, frequency: 'monthly' })); await FE.generateInvoices(ADM({ class_no: 10, period: IST.slice(0, 7) }));
   const qz = await Q.createQuiz(ADM({ class_no: 10, title: 'Load quiz', quiz_type: 'Weekly', duration_minutes: 30, language_mode: 'en' }));
   const imp = Array.from({ length: 20 }, (_, i) => ({ question_text: 'Q' + i, option_a: 'a', option_b: 'b', option_c: 'c', option_d: 'd', correct_option: 'ABCD'[i % 4], explanation: 'e' })); await Q.importQuestions(ADM({ quiz_id: qz.id, rows: imp }));
   const setupMs = Date.now() - tSeed;
   // phase 1: one student at a time (clean per-operation CPU time), on a separate quiz and separate students
   const seqStats = {}; const M = Math.min(N, 200); const qz2 = await Q.createQuiz(ADM({ class_no: 10, title: 'Seq quiz', quiz_type: 'Weekly', duration_minutes: 30, language_mode: 'en' })); await Q.importQuestions(ADM({ quiz_id: qz2.id, rows: imp }));
-  const flow = async (uid, quizId, bucket) => { const reg = await op('login (registerSession)', () => S.registerSession({ auth: { uid, token: { role: 'student' } }, data: { platform: 'web', deviceLabel: 'x' } }), bucket); if (!reg) return;
+  const flow = async (uid, quizId, bucket) => { const reg = await op('login (registerSession)', () => S.registerSession({ auth: { uid, token: { role: 'student' } }, data: { platform: 'web', portal: 'student', deviceLabel: 'x' } }), bucket); if (!reg) return;
     const tok = { role: 'student', classNo: 10, bsid: reg.sessionId }; const R = d => ({ auth: { uid, token: tok }, data: d || {} });
     await op('student dashboard', () => D.studentDashboard(R()), bucket); await op('attendance summary', () => A.attendanceSummary(R()), bucket); await op('own report card', () => E.getGradesheets(R({ class_no: 10 })), bucket);
     const st = await op('quiz start', () => Q.startQuiz(R({ quiz_id: quizId })), bucket); if (!st) return; const ans = Object.fromEntries(st.questions.map((q, i) => [q.id, 'ABCD'[(i + uid.length) % 4]]));

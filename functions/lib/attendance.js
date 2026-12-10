@@ -21,7 +21,7 @@ const {
     audit,
     currentSession,
     istToday,
-    classAccess,
+    currentClassAccess,
     hotOpts
 } = require('./common');
 const { getEffectiveDayStatus, getEffectiveCalendarRange } = require('./calendar');
@@ -106,7 +106,7 @@ async function canSeeStudent(me, studentId) {
     const s = await db.doc(`users/${studentId}`).get();
     if (!s.exists || s.get('role') !== 'student') throw new HttpsError('not-found', 'Student not found.');
     const classNo = s.get('student.class_no');
-    const ok = classAccess(me, classNo) || (me.role === 'parent' && (me.token.children || []).includes(studentId));
+    const ok = currentClassAccess(me, classNo) || (me.role === 'parent' && (me.token.children || []).includes(studentId));
     if (!ok)
         throw new HttpsError('permission-denied', 'You are not allowed to see this attendance.');
     return { ok: true, user: s.data(), classNo };
@@ -121,7 +121,7 @@ exports.saveClassAttendance = onCall(callOpts, async request => {
     if (!isDate(date)) throw bad('Choose a valid date.');
     if (date > istToday())
         throw new HttpsError('failed-precondition', 'Attendance cannot be marked for a future date.');
-    if (!classAccess(me, classNo))
+    if (!currentClassAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to mark attendance for this class.');
     const dayCalendar = await getEffectiveDayStatus(classNo, date, { sessionId: (await sessionFor(date))?.id });
     if (dayCalendar.status === 'holiday')
@@ -217,7 +217,7 @@ exports.getClassAttendance = onCall(callOpts, async request => {
     const classNo = int(request.data && request.data.class_no, 'Class', { min: -3, max: 12 }),
           date = String((request.data && request.data.date) || '');
     if (!isDate(date)) throw bad('Choose a valid date.');
-    if (!classAccess(me, classNo))
+    if (!currentClassAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to see this class.');
     const s = await db.doc(`attendance/${classNo}_${date}`).get();
     const dayCalendar = await getEffectiveDayStatus(classNo, date, { sessionId: (await sessionFor(date))?.id });
@@ -338,7 +338,7 @@ exports.lowAttendance = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
     const b = request.data || {};
     const classNo = int(b.class_no, 'Class', { min: -3, max: 12 });
-    if (!classAccess(me, classNo))
+    if (!currentClassAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to see this class.');
 
     const threshold = b.threshold == null ? 75 : Number(b.threshold);

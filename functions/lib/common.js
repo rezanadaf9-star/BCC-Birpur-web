@@ -13,6 +13,13 @@ const auth = admin.auth();
 
 const REGION = 'asia-south1'; // Mumbai: closest to Bihar
 const AUTH_EMAIL_DOMAIN = process.env.AUTH_EMAIL_DOMAIN || 'students.bcc-portal.invalid';
+const DEFAULT_ORIGINS = [
+    'https://bccbirpur.in',
+    'https://www.bccbirpur.in',
+    'https://rezanadaf9-star.github.io',
+    'https://brilliant-coaching-centr-ef15b.web.app',
+    'https://brilliant-coaching-centr-ef15b.firebaseapp.com'
+];
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 
 /** Options for every callable function. App Check is switched on with ENFORCE_APP_CHECK=true once configured. */
@@ -21,7 +28,7 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => 
 const callOpts = {
     region: REGION,
     enforceAppCheck: process.env.ENFORCE_APP_CHECK === 'true',
-    cors: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : true,
+    cors: ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : DEFAULT_ORIGINS,
     maxInstances: Number(process.env.MAX_INSTANCES || 100),
     memory: '512MiB',
     cpu: 1,
@@ -44,6 +51,16 @@ const nowIso = () => new Date().toISOString();
 /** Today in India (IST), as YYYY-MM-DD. */
 const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 /** Admin, or a teacher assigned to this class (read from the verified token). */
+function assignedClasses(profile) {
+    const assignments = profile?.teacher?.assignments;
+    if (!Array.isArray(assignments) || assignments.some(a => !Number.isInteger(a?.class_no) || a.class_no < -3 || a.class_no > 12)) return [];
+    return [...new Set(assignments.map(a => a.class_no))];
+}
+const super15Grant = (me, permission) => me.role === 'admin'
+    || (me.role === 'teacher' && me.profile?.teacher?.super15?.[permission] === true);
+const currentClassAccess = (me, classNo) => me.role === 'admin'
+    || (me.role === 'teacher' && assignedClasses(me.profile).includes(classNo));
+
 const classAccess = (me, c) => me.role === 'admin' || (me.role === 'teacher' && (me.token.classes || []).includes(c));
 const chunk = (a, n) => {
     const o = [];
@@ -62,6 +79,23 @@ function throttle(uid, bucket, max = 10, ms = 30000) {
     hits.set(k, a);
     if (hits.size > 5000)
         for (const [x, v] of hits) if (!v.length || now - v[v.length - 1] > ms) hits.delete(x);
+}
+/** Apply a per-account window across instances in the same transaction as the message write. */
+async function createRateLimited(uid, scope, max, collection, data) {
+    const meter = db.collection('abuse_counters').doc(`${scope}_${uid}`);
+    const message = db.collection(collection).doc();
+    const windowMs = 30000;
+    const now = Date.now();
+    await db.runTransaction(async transaction => {
+        const current = await transaction.get(meter);
+        const start = current.get('window_start_ms');
+        const withinWindow = typeof start === 'number' && now - start < windowMs;
+        const count = withinWindow ? current.get('count') : 0;
+        if (count >= max) throw new HttpsError('resource-exhausted', 'You are sending too fast. Please wait a moment.');
+        transaction.set(meter, { window_start_ms: withinWindow ? start : now, count: count + 1 });
+        transaction.set(message, data);
+    });
+    return message;
 }
 const pad2 = n => String(n).padStart(2, '0');
 const authEmail = loginId => `${String(loginId).trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')}@${AUTH_EMAIL_DOMAIN}`;
@@ -112,21 +146,38 @@ function claimsFromUser(u) {
     return c;
 }
 
-/**
- * Verifies: signed in, role allowed, and the login session (bsid claim) has not been revoked.
- * Returns { uid, role, token }. Costs one document read.
- */
-async function requireSession(request, roles) {
+const validSessionId = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+const activeAccount = (profile, role) => profile?.is_active === true && profile.role === role && ROLES.includes(role);
+const unrevokedSession = session => session.exists && session.get('revoked_at') === null;
+
+function sessionContext(request) {
     if (!request.auth) throw new HttpsError('unauthenticated', 'Please sign in.');
-    const t = request.auth.token;
-    if (roles && !roles.includes(t.role))
-        throw new HttpsError('permission-denied', 'You do not have permission for this action.');
-    if (!t.bsid)
+    const { uid, token } = request.auth;
+    if (!validSessionId(token.bsid))
         throw new HttpsError('unauthenticated', 'Session not registered. Please sign in again.');
-    const s = await db.doc(`users/${request.auth.uid}/sessions/${t.bsid}`).get();
-    if (!s.exists || s.get('revoked_at'))
+    return { uid, role: token.role, token };
+}
+
+/** Own-session cleanup can proceed even after the account loses private access. */
+async function requireRegisteredSession(request) {
+    const me = sessionContext(request);
+    if (!unrevokedSession(await db.doc(`users/${me.uid}/sessions/${me.token.bsid}`).get()))
         throw new HttpsError('unauthenticated', 'This login session was replaced. Please sign in again.');
-    return { uid: request.auth.uid, role: t.role, token: t };
+    return me;
+}
+
+/** Requires an active authoritative account and an unrevoked device session. */
+async function requireSession(request, roles) {
+    const me = sessionContext(request);
+    if (roles && !roles.includes(me.role))
+        throw new HttpsError('permission-denied', 'You do not have permission for this action.');
+    const user = db.doc(`users/${me.uid}`);
+    const [profile, session] = await db.getAll(user, user.collection('sessions').doc(me.token.bsid));
+    if (!activeAccount(profile.data(), me.role))
+        throw new HttpsError('permission-denied', 'This account is not active.');
+    if (!unrevokedSession(session))
+        throw new HttpsError('unauthenticated', 'This login session was replaced. Please sign in again.');
+    return { ...me, profile: profile.data() };
 }
 
 async function audit(actor, action, target, details) {
@@ -139,13 +190,24 @@ async function audit(actor, action, target, details) {
     });
 }
 
-/** Marks every login session of a user as revoked and invalidates refresh tokens (used on pause / password reset / role change). */
-async function revokeAllSessions(uid) {
-    const snap = await db.collection(`users/${uid}/sessions`).where('revoked_at', '==', null).get();
-    const batch = db.batch();
-    const at = nowIso();
-    snap.forEach(d => batch.update(d.ref, { revoked_at: at, revoked_reason: 'account-change' }));
-    if (!snap.empty) await batch.commit();
+/** Revocation and the Storage session list are committed together. */
+async function revokeSessions(uid, { keep, reason = 'account-change', profilePatch = {} } = {}) {
+    const user = db.doc(`users/${uid}`);
+    await db.runTransaction(async tx => {
+        const profile = await tx.get(user);
+        const sessions = await tx.get(user.collection('sessions').where('revoked_at', '==', null));
+        const at = nowIso();
+        const kept = [];
+        for (const session of sessions.docs) {
+            if (session.id === keep) kept.push(session.id);
+            else tx.update(session.ref, { revoked_at: at, revoked_reason: reason });
+        }
+        if (profile.exists) tx.update(user, { ...profilePatch, storage_session_ids: kept });
+    });
+}
+
+async function revokeAllSessions(uid, profilePatch) {
+    await revokeSessions(uid, { profilePatch });
     await auth.revokeRefreshTokens(uid);
 }
 
@@ -196,31 +258,10 @@ async function notify(
         console.error('notify: could not store notification:', e && e.message);
         return false;
     }
-    if (userId) {
-        // personal notification: push to that person's own devices
-        try {
-            const t = (await db.collection(`users/${userId}/push_tokens`).get()).docs.map(d => d.get('token'));
-            if (t.length)
-                await admin.messaging().sendEachForMulticast({
-                    tokens: t,
-                    notification: { title, body: body || '' },
-                    data: { kind, link: link || '', id: ref.id }
-                });
-        } catch (e) {
-            console.warn('push failed', e.code || e.message);
-        }
-        return true;
-    }
     try {
-        await admin.messaging().send({
-            topic: classNo == null ? 'all' : `class_${classNo}`,
-            notification: { title, body: body || '' },
-            data: { kind, link: link || '', id: ref.id },
-            webpush: { fcmOptions: link ? { link } : undefined },
-            android: { priority: 'high' }
-        });
-    } catch (e) {
-        console.warn('push failed', e.code || e.message);
+        await require('./push-delivery').deliverNotice({ userId, classNo, link });
+    } catch {
+        console.warn('Notice push delivery failed.');
     }
     return true;
 }
@@ -233,8 +274,12 @@ module.exports = {
     notify,
     istToday,
     classAccess,
+    currentClassAccess,
+    super15Grant,
+    assignedClasses,
     chunk,
     throttle,
+    createRateLimited,
     hotOpts,
     HttpsError,
     REGION,
@@ -252,6 +297,11 @@ module.exports = {
     bad,
     claimsFromUser,
     requireSession,
+    requireRegisteredSession,
+    validSessionId,
+    activeAccount,
+    unrevokedSession,
+    revokeSessions,
     audit,
     revokeAllSessions,
     currentSession

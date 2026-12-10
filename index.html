@@ -69,6 +69,7 @@
 
     <!-- BASIC DOCUMENT SETTINGS -->
     <meta charset="utf-8">
+    <script id="bcc-prepaint">try{document.documentElement.dataset.theme=localStorage.getItem("bcc-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#fff000">
 
@@ -132,6 +133,7 @@
 
     <!-- ENOTES PAGE STYLESHEET -->
     <link href="style.css" rel="stylesheet">
+    <link href="css/loading.css" rel="stylesheet">
 
 </head>
 
@@ -141,7 +143,7 @@
         <nav class="main-nav">
             <a class="active" href="#home">Home</a> <a href="#about">About Us</a>
             <a href="#facilities">Facilities</a> <a href="#results">Results</a>
-            <a href="#events">Events</a> <a href="#contact">Contact</a>
+            <a href="#events">Events</a> <a href="enotes.html">Study Notes</a> <a href="#contact">Contact</a>
         </nav>
         <a class="portal-btn header-portal" data-open-login="true" href="#login-modal"><i aria-hidden="true" class="fa-regular fa-user"></i>Login</a>
     </header>
@@ -149,11 +151,11 @@
         <section class="hero">
             <div aria-label="Campus images" class="hero-slides">
                 <div class="hero-slide active">
-                    <img alt="BCC campus" src="assets/hero/hero-1.png">
+                    <img alt="BCC campus" src="assets/hero/hero-1-1920.webp" srcset="assets/hero/hero-1-1120.webp 1120w, assets/hero/hero-1-1920.webp 1920w" sizes="(max-width: 600px) max(100vw, 200svh), 100vw" fetchpriority="high" decoding="async">
                 </div>
-                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-2.png"> </div>
-                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-3.png"> </div>
-                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-4.png"> </div>
+                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-2-1920.webp" srcset="assets/hero/hero-2-1120.webp 1120w, assets/hero/hero-2-1920.webp 1920w" sizes="(max-width: 600px) max(100vw, 200svh), 100vw" fetchpriority="low" decoding="async"> </div>
+                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-3-1920.webp" srcset="assets/hero/hero-3-1120.webp 1120w, assets/hero/hero-3-1920.webp 1920w" sizes="(max-width: 600px) max(100vw, 200svh), 100vw" fetchpriority="low" decoding="async"> </div>
+                <div class="hero-slide"> <img alt="BCC campus" src="assets/hero/hero-4-1920.webp" srcset="assets/hero/hero-4-1120.webp 1120w, assets/hero/hero-4-1920.webp 1920w" sizes="(max-width: 600px) max(100vw, 200svh), 100vw" fetchpriority="low" decoding="async"> </div>
             </div>
             <div class="hero-overlay"></div>
             <div class="hero-content">
@@ -383,15 +385,15 @@
             </div>
             <div class="facility-photo-row">
                 <figure>
-                    <img src="assets/smart-class.jpg" alt="BCC Smart Class">
+                    <img loading="lazy" decoding="async" src="assets/smart-class.jpg" alt="BCC Smart Class">
                     <figcaption>Smart Class</figcaption>
                 </figure>
                 <figure>
-                    <img src="assets/boys-hostel2.jpg" alt="BCC hostel">
+                    <img loading="lazy" decoding="async" src="assets/boys-hostel2.jpg" alt="BCC hostel">
                     <figcaption>Student Facilities</figcaption>
                 </figure>
                 <figure>
-                    <img src="assets/boys-hostel-main.jpg" alt="BCC boys hostel">
+                    <img loading="lazy" decoding="async" src="assets/boys-hostel-main.jpg" alt="BCC boys hostel">
                     <figcaption>Boys Hostel</figcaption>
                 </figure>
             </div>
@@ -468,7 +470,7 @@
         </div>
         <a class="portal-btn2 footer-btn" data-open-login="true" href="#login-modal">Enter BCC Portal</a><img alt="Better Education Brighter Future" class="footer-slogan" src="assets/bottom-right-text.png">
     </footer>
-    <div aria-hidden="true" class="login-modal" id="loginModal">
+    <div aria-hidden="true" class="login-modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
         <div class="login-modal-position" id="loginModalPosition">
             <section aria-label="BCC Login" class="login-section">
                 <div class="login-card">
@@ -481,7 +483,7 @@
                         <button type="button" class="login-style-toggle" id="loginStyleToggle" aria-label="Switch login card style" aria-pressed="false" title="Switch login card style"> <i class="fa-solid fa-glasses"></i> </button>
                         <div class="login-icon"> <img src="app-icon.png"> </div>
                         <div>
-                            <h2> Welcome back </h2>
+                            <h2 id="loginTitle"> Welcome back </h2>
                             <p> BCCian </p>
                         </div>
                     </div>
@@ -505,7 +507,7 @@
                             <label for="userId"> <i class="fa-regular fa-id-card"> </i> <span id="idLabel"> Student ID </span> </label>
                             <div class="input-box">
                                 <i class="fa-solid fa-user"> </i>
-                                <input autocomplete="username" id="userId" name="userId" placeholder="Enter ID" type="text" readonly>
+                                <input autocomplete="username" id="userId" name="userId" placeholder="Enter ID" type="text" aria-describedby="idError">
                             </div>
                             <small class="error" id="idError"> </small>
                         </div>
@@ -514,7 +516,7 @@
                             <label for="password"> <i class="fa-solid fa-lock"> </i> <span id="passwordLabel"> Password </span> </label>
                             <div class="input-box">
                                 <i class="fa-solid fa-key"> </i>
-                                <input autocomplete="current-password" id="password" name="password" placeholder="Enter Password" type="password" readonly>
+                                <input autocomplete="current-password" id="password" name="password" placeholder="Enter Password" type="password" aria-describedby="passwordError">
                                 <button aria-label="Show password" class="password-toggle" id="passwordToggle" type="button"> <i class="fa-regular fa-eye"> </i> </button>
                             </div>
                             <small class="error" id="passwordError"> </small>
@@ -522,7 +524,11 @@
                         <!-- =================================================
                          LOGIN BUTTON
                          ================================================= -->
-                        <button class="login-button" id="loginButton" type="submit"> <span class="button-text"> Login </span> <i class="fa-solid fa-arrow-right"> </i> <span class="loader"> </span> </button>
+                        <button class="login-button" id="loginButton" type="submit">
+                            <span class="button-text">Continue</span>
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                            <span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span>
+                        </button>
                     </form>
                     <!-- =================================================
                      PORTAL SELECTOR

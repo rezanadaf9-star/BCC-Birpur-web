@@ -5,6 +5,7 @@
 //   meetings/{id}/invitees/{uid}     individual invitations
 //   meetings/{id}/participants/{id}  who joined / left
 const { onCall } = require('./safe-call');
+const { FieldPath } = require('firebase-admin/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const {
     admin,
@@ -18,6 +19,9 @@ const {
     str,
     bad,
     requireSession,
+    currentClassAccess,
+    super15Grant,
+    validSessionId,
     audit,
     notify
 } = require('./common');
@@ -37,7 +41,29 @@ const istText = iso => new Date(iso).toLocaleString('en-IN', {
     hour12: true
 });
 const istTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
-const teaches = (me, c) => (me.token.classes || []).includes(c);
+function hostScope(m) {
+    return m.audience === 'students' ? m.invited_classes : m.target_classes;
+}
+
+function authorizedHost(me, m) {
+    const classes = hostScope(m);
+    return m.created_by === me.uid && m.kind !== 'super15'
+        && Array.isArray(classes) && classes.length > 0 && classes.every(c => currentClassAccess(me, c));
+}
+
+function staffGrant(me, m, permission) {
+    if (me.role !== 'teacher' || m.staff_grants?.[me.uid]?.[permission] !== true) return false;
+    if (m.kind !== 'super15') return true;
+    return super15Grant(me, permission === 'manage' ? 'manage_meetings' : 'meetings');
+}
+
+function canManage(me, m) {
+    return me.role === 'admin' || (me.role === 'teacher' && authorizedHost(me, m)) || staffGrant(me, m, 'manage');
+}
+
+function canReadRoster(me, m) {
+    return canManage(me, m) || staffGrant(me, m, 'roster');
+}
 
 async function featureOn(classNo, key) {
     const c = await db.doc(`classes/${classNo}`).get();
@@ -47,9 +73,15 @@ async function isSuper15(uid) {
     const s = await db.doc(`super15_members/${uid}`).get();
     return s.exists && s.get('is_active') !== false;
 }
-/** Can this person see/join the meeting? (staff always; students/parents by invitation, class or Super 15 membership) */
+/** Can this person see or join this stored meeting? */
 async function eligible(me, id, m) {
-    if (me.role === 'admin' || me.role === 'teacher') return true;
+    if (me.role === 'admin') return true;
+    if (me.role === 'teacher') {
+        if (m.kind === 'super15') return super15Grant(me, 'meetings') || canReadRoster(me, m);
+        if (canReadRoster(me, m) || staffGrant(me, m, 'join')) return true;
+        const classes = hostScope(m);
+        return Array.isArray(classes) && classes.some(c => currentClassAccess(me, c));
+    }
     if (me.role !== 'student') return false;
     if (m.kind === 'super15') return isSuper15(me.uid);
     if (m.audience === 'students') return (await db.doc(`meetings/${id}/invitees/${me.uid}`).get()).exists;
@@ -72,12 +104,12 @@ async function notifyMeeting(id, m, title, body, key) {
         for (const c of m.target_classes || []) await notify({ ...base, classNo: c, dedupe: `${key}_c${c}` });
 }
 async function load(id) {
-    const ref = db.doc(`meetings/${String(id || '')}`),
+    if (!validSessionId(id)) throw bad('Invalid meeting.');
+    const ref = db.doc(`meetings/${id}`),
           s = await ref.get();
     if (!s.exists) throw new HttpsError('not-found', 'Meeting not found.');
     return { ref, id: s.id, ...s.data() };
 }
-const owner = (me, m) => me.role === 'admin' || m.created_by === me.uid;
 
 exports.createMeeting = onCall({ ...callOpts, timeoutSeconds: 120 }, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
@@ -93,17 +125,19 @@ exports.createMeeting = onCall({ ...callOpts, timeoutSeconds: 120 }, async reque
           students = [...new Set((Array.isArray(b.students) ? b.students : []).map(String))];
     if (aud === 'classes' && kind !== 'super15') {
         if (!classes.length) throw bad('Select at least one class.');
-        if (!admin_ && classes.some(c => !teaches(me, c)))
+        if (!admin_ && classes.some(c => !currentClassAccess(me, c)))
             throw new HttpsError('permission-denied', 'You can only invite your own classes.');
     }
     let invitees = [];
+    const invitedClasses = new Set();
     if (aud === 'students' && kind !== 'super15') {
         if (!students.length || students.length > 400) throw bad('Select at least one student.');
         const docs = await db.getAll(...students.map(s => db.doc(`users/${s}`)));
         docs.forEach(d => {
             if (!d.exists || d.get('role') !== 'student') throw bad('A selected student was not found.');
-            if (!admin_ && !teaches(me, d.get('student.class_no')))
+            if (!admin_ && !currentClassAccess(me, d.get('student.class_no')))
                 throw new HttpsError('permission-denied', 'You can only invite students of your own classes.');
+            invitedClasses.add(d.get('student.class_no'));
         });
         invitees = students;
     }
@@ -128,6 +162,7 @@ exports.createMeeting = onCall({ ...callOpts, timeoutSeconds: 120 }, async reque
         live_notified_at: live ? nowIso() : null,
         reminder_10_sent_at: null,
         cancelled_at: null,
+        invited_classes: [...invitedClasses],
         invitee_count: invitees.length,
         participant_count: 0
     };
@@ -148,8 +183,8 @@ exports.meetingSetStatus = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
     const m = await load(request.data && request.data.id);
     const st = String(request.data.status || '');
-    if (!owner(me, m))
-        throw new HttpsError('permission-denied', 'Only the admin or the person who created the meeting can change it.');
+    if (!canManage(me, m))
+        throw new HttpsError('permission-denied', 'You are not authorized to manage this meeting.');
     if (!['live', 'ended', 'cancelled'].includes(st)) throw bad('Unsupported status.');
     await m.ref.update({
         status: st,
@@ -165,7 +200,7 @@ exports.meetingSetStatus = onCall(callOpts, async request => {
 exports.meetingReschedule = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
     const m = await load(request.data && request.data.id);
-    if (!owner(me, m)) throw new HttpsError('permission-denied', 'Not allowed.');
+    if (!canManage(me, m)) throw new HttpsError('permission-denied', 'Not allowed.');
     const t = Date.parse(request.data.when);
     if (!t || t <= Date.now()) throw bad('Choose a future time.');
     const iso = new Date(t).toISOString();
@@ -177,6 +212,63 @@ exports.meetingReschedule = onCall(callOpts, async request => {
         `New time: ${istText(iso)} IST`,
         `meet_${m.id}_resched_${Math.floor(t / 1000)}`
     );
+    return { ok: true };
+});
+
+exports.staffMeetings = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['teacher', 'admin']);
+    const statuses = request.data?.history === true ? ['ended', 'cancelled'] : ['scheduled', 'live'];
+    let q = db.collection('meetings').where('status', 'in', statuses)
+        .orderBy('created_at', 'desc').orderBy(FieldPath.documentId(), 'desc');
+    const after = request.data?.after;
+    if (after) {
+        if (typeof after.at !== 'string' || !Number.isFinite(Date.parse(after.at)) || !validSessionId(after.id))
+            throw bad('Invalid page.');
+        q = q.startAfter(after.at, after.id);
+    }
+    const page = await q.limit(60).get();
+    const meetings = [];
+    for (const doc of page.docs) {
+        const m = doc.data();
+        if (!(await eligible(me, doc.id, m))) continue;
+        const { kind, title, speaker, audience, target_classes, start_at, status, invitee_count, participant_count } = m;
+        const canRoster = canReadRoster(me, m);
+        meetings.push({ id: doc.id, kind, title, speaker, audience, target_classes, start_at, status,
+            invitee_count: canRoster ? invitee_count ?? 0 : null,
+            participant_count: participant_count ?? 0, canRoster, canManage: canManage(me, m) });
+    }
+    const last = page.docs.at(-1);
+    return { meetings, next: page.size === 60 ? { at: last.get('created_at'), id: last.id } : null };
+});
+
+exports.meetingAttendance = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['student', 'teacher', 'admin']);
+    const m = await load(request.data?.id);
+    if (!(await eligible(me, m.id, m))) throw new HttpsError('permission-denied', 'You are not invited to this meeting.');
+    const attendees = m.ref.collection('participants');
+    if (!canReadRoster(me, m)) return { count: m.participant_count ?? 0 };
+    const [participants, invitees] = await Promise.all([
+        attendees.orderBy('joined_at').limit(500).get(),
+        request.data?.includeInvitees === true ? m.ref.collection('invitees').limit(400).get() : null
+    ]);
+    return { count: m.participant_count ?? participants.size,
+        participants: participants.docs.map(d => d.data()),
+        ...(invitees ? { invitees: invitees.docs.map(d => d.data()) } : {}) };
+});
+
+exports.setMeetingStaff = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['admin']);
+    const b = request.data || {};
+    const m = await load(b.id);
+    if (!validSessionId(b.teacher_id)) throw bad('Choose a teacher.');
+    const grant = Object.fromEntries(['join', 'roster', 'manage'].map(key => [key, b[key] === true]));
+    const hasGrant = Object.values(grant).some(Boolean);
+    if (hasGrant) {
+        const teacher = await db.doc(`users/${b.teacher_id}`).get();
+        if (teacher.get('role') !== 'teacher' || teacher.get('is_active') !== true) throw bad('Choose an active teacher.');
+    }
+    await m.ref.update(new FieldPath('staff_grants', b.teacher_id), hasGrant ? grant : FieldValue.delete());
+    await audit(me.uid, 'meeting_staff_updated', m.id, { teacher_id: b.teacher_id, ...grant });
     return { ok: true };
 });
 
@@ -235,11 +327,16 @@ exports.joinMeeting = onCall(callOpts, async request => {
     return { room: (await db.doc(`meeting_rooms/${m.id}`).get()).get('room') };
 });
 exports.leaveMeeting = onCall(callOpts, async request => {
-    const me = await requireSession(request);
-    const id = String((request.data && request.data.id) || '');
+    const uid = request.auth?.uid;
+    const sid = request.auth?.token.bsid;
+    const id = request.data?.id;
+    if (!uid || !validSessionId(sid)) throw new HttpsError('unauthenticated', 'Please sign in.');
+    if (!validSessionId(id)) throw bad('Invalid meeting.');
+    const session = await db.doc(`users/${uid}/sessions/${sid}`).get();
+    if (!session.exists) return { ok: true };
     const open = await db
         .collection(`meetings/${id}/participants`)
-        .where('user_id', '==', me.uid)
+        .where('user_id', '==', uid)
         .where('left_at', '==', null)
         .get();
     const batch = db.batch();

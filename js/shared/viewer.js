@@ -1,5 +1,7 @@
-import { fileBlobUrl } from '../core/storage.js';
+import { fileBlobUrl, readStoredFile } from '../core/storage.js';
 import { esc, toast } from './ui.js';
+import { safeWebUrl } from './safe-url.js';
+import { articleHtml, wireVideos } from './bcc-enotes-render.js';
 /* ---------- what is this item? ----------
    item = { title, source_type, youtube_url, link_url, file_path, file_type, downloadable }  ->  { kind, url, ... } */
 const ytId = u => (String(u || '').match(/(?:youtu\.be\/|v=|embed\/|live\/|shorts\/)([A-Za-z0-9_-]{11})/) || [])[1];
@@ -11,43 +13,50 @@ export const sourceLabel = {
     onedrive: 'OneDrive',
     link: 'Link'
 };
-export async function classify(it) {
-    if (it.youtube_url && ytId(it.youtube_url))
+export async function classify(it, storageBucket) {
+    const youtube = safeWebUrl(it.youtube_url);
+    const youtubeHost = youtube && ['youtu.be', 'www.youtube.com', 'youtube.com', 'm.youtube.com', 'www.youtube-nocookie.com'].includes(youtube.hostname);
+    const videoId = youtubeHost && ytId(youtube.href);
+    if (videoId)
         return {
             kind: 'youtube',
-            url: `https://www.youtube-nocookie.com/embed/${ytId(it.youtube_url)}?rel=0&autoplay=1&playsinline=1`,
-            open: it.youtube_url
+            url: `https://www.youtube-nocookie.com/embed/${videoId}?rel=0&autoplay=1&playsinline=1`,
+            open: youtube.href
         };
-    const l = it.link_url || '';
-    if (l) {
-        if (/drive\.google\.com|docs\.google\.com/.test(l) && !/\/folders\//.test(l)) {
-            const id = driveId(l);
-            if (/docs\.google\.com\/(document|spreadsheets|presentation)/.test(l))
-                return { kind: 'embed', url: l.replace(/\/(edit|view)[^]*$/, '/preview'), open: l };
+    const link = safeWebUrl(it.link_url);
+    if (it.link_url && !link) return { kind: 'error', message: 'This content link is unavailable.' };
+    if (link) {
+        const url = link.href;
+        if (['drive.google.com', 'docs.google.com'].includes(link.hostname) && !link.pathname.includes('/folders/')) {
+            const id = driveId(url);
+            if (link.hostname === 'docs.google.com' && /^\/(document|spreadsheets|presentation)\//.test(link.pathname))
+                return { kind: 'embed', url: url.replace(/\/(edit|view)[^]*$/, '/preview'), open: url };
             if (id)
                 return {
                     kind: 'embed',
                     url: `https://drive.google.com/file/d/${id}/preview`,
-                    open: l,
+                    open: url,
                     dl: `https://drive.google.com/uc?export=download&id=${id}`
                 };
         }
-        if (/embed|action=embedview/.test(l)) return { kind: 'embed', url: l, open: l };
+        const office = ['1drv.ms', 'onedrive.live.com'].includes(link.hostname) || link.hostname.endsWith('.sharepoint.com');
+        if (office && /embed|action=embedview/.test(url)) return { kind: 'embed', url, open: url };
         return {
             kind: 'external',
-            url: l,
-            open: l,
-            note: /1drv\.ms|onedrive|sharepoint/.test(l)
-                ? 'OneDrive does not allow its files to be shown inside other websites, so this opens in OneDrive.'
+            url,
+            open: url,
+            note: office
+                ? 'This file opens in OneDrive.'
                 : 'This link opens in a new tab.'
         };
     }
     if (it.file_path) {
         const ext = String(it.file_type || it.file_path.split('.').pop()).toLowerCase();
-        let url, direct = false;
+        const name = ((it.title || 'file').replace(/[\/\\\x00-\x1f]/g, '').trim() || 'file') + '.' + ext;
+        if (ext === 'docx') return { kind: 'docx', name, path: it.file_path };
+        let url;
         try {
-            const got = await fileBlobUrl(it.file_path);
-            if (got && got.direct) { url = got.url; direct = true; } else url = got;
+            url = await fileBlobUrl(it.file_path, storageBucket);
         } catch (e) {
             const code = e && e.code;
             return {
@@ -59,9 +68,8 @@ export async function classify(it) {
                         : 'The file could not be loaded. Check your internet connection and try again.'
             };
         }
-        const name = (it.title || 'file').replace(/[^\w\- ]+/g, '').trim() + '.' + ext;
         const kind = ext === 'pdf'
-            ? (direct ? 'embed' : 'pdf')   // direct = no CORS for the PDF.js reader, so use the browser's own PDF viewer inside the page
+            ? 'pdf'
             : ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) ? 'image' : 'file';
         return { kind, url, dl: url, open: url, name };
     }
@@ -81,8 +89,8 @@ const loadPdf = () => pdfjs ||= new Promise((res, rej) => {
 });
 
 /** Full-screen viewer for lectures, notes and homework. Esc or the Back button closes it. */
-export async function openViewer(item, { allowDownload = true } = {}) {
-    const info = await classify(item);
+export async function openViewer(item, { allowDownload = true, storageBucket } = {}) {
+    const info = await classify(item, storageBucket);
     if (info.kind === 'error') return toast(info.message, 'err');
     if (info.kind === 'none') return toast('This item has no file or link attached.', 'err');
     if (info.kind === 'external') {
@@ -97,7 +105,7 @@ export async function openViewer(item, { allowDownload = true } = {}) {
     el.innerHTML = `<div class="vw-bar"><b class="vw-title">${esc(item.title || '')}</b><div class="vw-tools">
     ${info.kind === 'image' ? '<button data-z="-" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus"></i></button><button data-z="+" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus"></i></button>' : ''}${info.kind === 'pdf' ? '<button data-p="-" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus"></i></button><span class="vw-pg" id="vwpg"></span><button data-p="+" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus"></i></button>' : ''}
     ${dl ? `<a href="${esc(info.dl || info.url)}" download="${esc(info.name || '')}" target="_blank" rel="noopener" aria-label="Download"><i class="fa-solid fa-download"></i></a>` : ''}${navigator.share && info.open ? '<button data-sh aria-label="Share"><i class="fa-solid fa-share-nodes"></i></button>' : ''}
-    <a href="${esc(info.open || info.url)}" target="_blank" rel="noopener" aria-label="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a><button data-fs aria-label="Full screen"><i class="fa-solid fa-expand"></i></button><button data-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div></div><div class="vw-body" id="vwb"></div>`;
+    ${info.kind === 'docx' && allowDownload ? '<button type="button" data-word-download aria-label="Download Word file"><i class="fa-solid fa-download"></i></button>' : ''}${info.open || info.url ? `<a href="${esc(info.open || info.url)}" target="_blank" rel="noopener" aria-label="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}<button data-fs aria-label="Full screen"><i class="fa-solid fa-expand"></i></button><button data-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div></div><div class="vw-body" id="vwb"></div>`;
     document.body.append(el);
     document.body.style.overflow = 'hidden';
     const body = el.querySelector('#vwb');
@@ -147,6 +155,44 @@ export async function openViewer(item, { allowDownload = true } = {}) {
             },
             { passive: false }
         );
+    } else if (info.kind === 'docx') {
+        body.classList.add('vw-word');
+        body.textContent = 'Loading Word document…';
+        const download = el.querySelector('[data-word-download]');
+        download?.addEventListener('click', async () => {
+            download.disabled = true;
+            try {
+                const link = document.createElement('a');
+                link.href = await fileBlobUrl(info.path);
+                link.download = info.name;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+            } catch {
+                toast('Could not download the Word file.', 'err');
+            } finally {
+                download.disabled = false;
+            }
+        });
+        try {
+            const blob = await readStoredFile(info.path + '.json');
+            const { blocks, images = [], warnings = [] } = JSON.parse(await blob.text());
+            if (!Array.isArray(blocks)) throw new Error('Missing document preview');
+            const resolveImage = block => {
+                const image = images[block.image_index];
+                return image && ['png', 'jpeg', 'gif', 'webp'].includes(image.type) && /^[A-Za-z0-9+/=]+$/.test(image.data)
+                    ? `data:image/${image.type};base64,${image.data}` : '';
+            };
+            body.innerHTML = articleHtml({ title: item.title, blocks }, resolveImage);
+            if (warnings.length) {
+                const notice = document.createElement('p');
+                notice.className = 'vw-load';
+                notice.textContent = warnings.join('. ');
+                body.append(notice);
+            }
+            wireVideos(body);
+        } catch {
+            body.innerHTML = `<p class="vw-load">Could not load the Word preview.${allowDownload ? ' You can still download the original file.' : ''}</p>`;
+        }
     } else if (info.kind === 'pdf') {
         body.innerHTML = '<div class="vw-pdf" id="vwp"><p class="vw-load">Loading document…</p></div>';
         const wrap = body.querySelector('#vwp');
@@ -155,7 +201,7 @@ export async function openViewer(item, { allowDownload = true } = {}) {
             rendered = 0;
         try {
             const lib = await loadPdf();
-            pdf = await lib.getDocument({ url: info.url }).promise;
+            pdf = await lib.getDocument({ url: info.url, isEvalSupported: false }).promise;
             el.querySelector('#vwpg').textContent = `${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''}`;
             const draw = async () => {
                 wrap.innerHTML = '';

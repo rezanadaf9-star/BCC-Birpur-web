@@ -6,6 +6,8 @@
 //   exams/{examId}/marks_audit/{auto}      every correction after the fact, with reason
 //   gradesheets/{sessionId}_{studentId}    finished report-card data, rebuilt whenever anything that affects it changes
 //   exam_leaderboards/{sessionId}_{classNo} ranked rows for every declared exam (exam only and cumulative)
+const { readFile } = require('node:fs/promises');
+const { join } = require('node:path');
 const { onCall } = require('./safe-call');
 const {
     admin,
@@ -27,6 +29,8 @@ const {
     istToday,
     chunk,
     classAccess,
+    currentClassAccess,
+    validSessionId,
     hotOpts
 } = require('./common');
 
@@ -513,24 +517,74 @@ exports.updateExamFullMarks = onCall(callOpts, async request => {
     return { ok: true };
 });
 
+const evaluationFields = ['conduct', 'public_speaking', 'homework_completion', 'effort', 'art'];
+const evaluationGrades = ['O', 'S', 'N'];
+const evaluationValues = data => Object.fromEntries(evaluationFields.filter(key => evaluationGrades.includes(data?.[key])).map(key => [key, data[key]]));
+
+async function reportResponse(sheets, includeSignature) {
+    if (!sheets.length || includeSignature !== true) return { sheets };
+    const settings = await db.doc('print_settings/main').get();
+    if (settings.get('use_digital_signatures') !== true) return { sheets };
+    try {
+        const image = await readFile(join(__dirname, '../private-assets/principal-signature.png'));
+        return { sheets, principalSignature: image.toString('base64') };
+    } catch (error) {
+        if (error.code === 'ENOENT') return { sheets };
+        throw error;
+    }
+}
+
+exports.saveYearlyEvaluation = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['admin']);
+    const { student_id: studentId, session_id: sessionId, evaluations } = request.data || {};
+    if (!validSessionId(studentId) || !validSessionId(sessionId) || !evaluations
+        || Object.keys(evaluations).length !== evaluationFields.length
+        || !evaluationFields.every(key => Object.hasOwn(evaluations, key)
+            && (evaluations[key] === null || evaluationGrades.includes(evaluations[key])))) {
+        throw bad('Choose O, S, N or blank for each evaluation.');
+    }
+    const user = db.doc(`users/${studentId}`);
+    const key = `${sessionId}_${studentId}`;
+    const stored = db.doc(`gradesheets/${key}`);
+    const conduct = db.doc(`conduct/${key}`);
+    const values = evaluationValues(evaluations);
+    await db.runTransaction(async tx => {
+        const [profile, enrollment, card] = await tx.getAll(user, user.collection('enrollments').doc(sessionId), stored);
+        if (profile.get('role') !== 'student' || !['active', 'promoted'].includes(enrollment.get('status')))
+            throw new HttpsError('not-found', 'Student enrollment not found.');
+        tx.set(conduct, { student_id: studentId, session_id: sessionId, ...values });
+        if (card.exists) tx.update(stored, { conduct: values });
+    });
+    await audit(me.uid, 'yearly_evaluation_saved', studentId, { session_id: sessionId });
+    return { evaluations: values };
+});
+
 /** Report cards. Staff: computed live for the class (print). Student / parent: their own stored card. */
 exports.getGradesheets = onCall(hotOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher', 'student', 'parent']);
     const b = request.data || {};
     const classNo = b.class_no == null ? null : int(b.class_no, 'Class', { min: -3, max: 12 });
     const sessionId = b.session_id || (await currentSession()).id;
+    if (!validSessionId(sessionId)) throw bad('Invalid academic session.');
     if (me.role === 'student' || me.role === 'parent') {
         const sid = me.role === 'student' ? me.uid : String(b.student_id || '');
         if (me.role === 'parent' && !(me.token.children || []).includes(sid))
             throw new HttpsError('permission-denied', 'You are not allowed to see this report card.');
-        const s = await db.doc(`gradesheets/${sessionId}_${sid}`).get();
-        return { sheets: s.exists ? [s.data()] : [] };
+        if (!validSessionId(sid)) throw bad('Invalid student.');
+        const key = `${sessionId}_${sid}`;
+        const s = await db.doc(`gradesheets/${key}`).get();
+        if (!s.exists) return { sheets: [] };
+        const current = await db.doc(`conduct/${key}`).get();
+        const sheet = s.data();
+        if (current.exists) sheet.conduct = evaluationValues(current.data());
+        return reportResponse([sheet], b.include_signature);
     }
-    if (classNo == null || !classAccess(me, classNo))
+    if (classNo == null || !currentClassAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to view these report cards.');
     let { sheets } = await computeGradesheets(classNo, sessionId);
     if (b.student_id) sheets = sheets.filter(s => s.student.id === b.student_id);
-    return { sheets: sheets.map(({ roll_sort, _photo, ...s }) => s) };
+    return reportResponse(sheets.map(({ roll_sort, _photo, conduct, ...sheet }) =>
+        me.role === 'teacher' ? sheet : { ...sheet, conduct }), b.include_signature);
 });
 
 /** Promotion: same student, new session, roll numbers re-issued from the previous session's ACADEMIC rank. Admin only. */

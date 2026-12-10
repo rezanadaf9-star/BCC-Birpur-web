@@ -1,3 +1,4 @@
+import { openStudyMaterial } from '../shared/safe-url.js';
 import { mountShell } from '../shared/shell.js';
 import { db, doc, setDoc, rows as qrows, col, query, orderBy } from '../core/db.js';
 import { pageStudents } from '../data/people.js';
@@ -8,8 +9,10 @@ import { $, $$, esc, toast, empty, skeleton } from '../shared/ui.js';
 const role = document.documentElement.dataset.role,
       isAdmin = role === 'admin';
 const { me, content } = await mountShell({ role, active: 'super15.html', title: 'Super 15 Batch', subtitle: 'Connecting Center' });
-content.innerHTML = `<section class="card"><div class="card-head"><h3>Members</h3>${isAdmin ? '<button class="btn y" id="add"><i class="fa-solid fa-plus"></i>Add students</button>' : ''}</div><div id="mem">${skeleton(3)}</div></section>
-  <section class="card"><div class="card-head"><h3>Materials & answer sheets</h3><button class="btn y" id="mat"><i class="fa-solid fa-upload"></i>Upload</button></div><div id="mats">${skeleton(2)}</div></section>`;
+const can = key => isAdmin || me.teacher?.super15?.[key] === true;
+content.innerHTML = `${can('roster') ? `<section class="card"><div class="card-head"><h3>Members</h3>${isAdmin ? '<button class="btn y" id="add">Add students</button>' : ''}</div><div id="mem">${skeleton(3)}</div></section>` : ''}
+  ${can('read_materials') || can('publish') ? `<section class="card"><div class="card-head"><h3>Materials & answer sheets</h3>${can('publish') ? '<button class="btn y" id="mat">Upload</button>' : ''}</div>${can('read_materials') ? `<div id="mats">${skeleton(2)}</div>` : ''}</section>` : ''}`
+  || empty('fa-users', 'No roster or material permissions have been assigned.');
 async function members() {
     const data = (await qrows(query(col('super15_members'), orderBy('added_at')))).map(m => ({ ...m, profiles: { full_name: m.name } }));
     const c = Object.fromEntries(data.map(x => [x.student_id, x]));
@@ -30,7 +33,7 @@ async function mats() {
     $$('[data-o]').forEach(b => b.onclick = async () => {
         const m = data.find(x => x.id === b.dataset.o);
         try {
-            window.open(m.url || await fileBlobUrl(m.file_path), '_blank');
+            await openStudyMaterial(m, fileBlobUrl);
         } catch {
             toast('Could not open.', 'err');
         }
@@ -74,7 +77,7 @@ if (isAdmin)
             }
         });
     };
-$('#mat').onclick = () => formModal({
+if (can('publish')) $('#mat').onclick = () => formModal({
     title: 'Upload to Super 15',
     fields: [
         { id: 'title', label: 'Title', required: true },
@@ -96,7 +99,7 @@ $('#mat').onclick = () => formModal({
     onSubmit: async (v, mm) => {
         if (!v.f && !v.url) throw new Error('Add a file or a link.');
         if (v.f && v.f.size >= 15 * 1024 * 1024) throw new Error('The file is larger than 15 MB.');
-        const up = v.f ? await upload('bcc-content', v.f, 'super15') : null;
+        const up = v.f ? await upload('bcc-content', v.f, `super15-uploads/${me.id}`) : null;
         try {
             await fn('saveSuper15Material', { kind: v.kind, title: v.title, file_path: up?.path, url: up ? undefined : v.url });
         } catch (e) {
@@ -104,8 +107,8 @@ $('#mat').onclick = () => formModal({
             throw e;
         }
         mm.remove();
-        mats();
+        if (can('read_materials')) mats();
     }
 });
-members();
-mats();
+if (can('roster')) members().catch(e => toast(e.message, 'err'));
+if (can('read_materials')) mats().catch(e => toast(e.message, 'err'));

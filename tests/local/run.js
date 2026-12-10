@@ -12,6 +12,13 @@ async function t(feature, scenario, expected, fn) { let actual = 'ok', pass = tr
 const rejects = async (p, code) => { try { await p; } catch (e) { if (code && e.code !== code) throw new Error(`expected ${code}, got ${e.code}: ${e.message}`); return e.message; } throw new Error('expected an error but the call succeeded'); };
 const req = (uid, role, data, extra = {}) => ({ auth: { uid, token: { role, bsid: 'b-' + uid, ...extra } }, data });
 const session = async uid => db.doc(`users/${uid}/sessions/b-${uid}`).set({ platform: 'web', revoked_at: null });
+const testClock = new Date('2026-11-09T10:30:00+05:30').getTime();
+const clockOffset = testClock - Date.now();
+const SystemDate = Date;
+global.Date = class extends SystemDate {
+    constructor(...args) { super(...(args.length ? args : [Date.now()])); }
+    static now() { return SystemDate.now() + clockOffset; }
+};
 const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
 
 (async () => {
@@ -85,8 +92,8 @@ const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)
   await t('Attendance', 'Mark a day, then save the same day again', 'one record per class per day; second save replaces', async () => { await att(10, IST_TODAY, [{ student_id: 'sA', status: 'present' }, { student_id: 'sB', status: 'absent' }]);
     await att(10, IST_TODAY, [{ student_id: 'sB', status: 'present' }, { student_id: 'sA', status: null }]); const d = (await db.doc(`attendance/10_${IST_TODAY}`).get()).get('marks'); assert.deepEqual(d, { sB: 'present' });
     assert.equal((await db.collection('attendance').where('class_no', '==', 10).get()).size, 1); });
-  await t('Attendance', 'Percentage and low-attendance list', 'B 100%, others 0%; threshold works', async () => { const s = await A.attendanceSummary(req('sB', 'student', {}, { classNo: 10 })); assert.deepEqual([s.working_days, s.present, s.percentage], [1, 1, 100]);
-    const low = await A.lowAttendance(ADM({ class_no: 10, threshold: 75 })); assert.ok(low.students.some(x => x.student_id === 'sA')); assert.ok(!low.students.some(x => x.student_id === 'sB')); });
+  await t('Attendance', 'Percentage and low-attendance list', 'B 100%, others 0%; threshold works', async () => { const s = await A.attendanceSummary(req('sB', 'student', { from: IST_TODAY, to: IST_TODAY }, { classNo: 10 })); assert.deepEqual([s.working_days, s.present, s.percentage], [1, 1, 100]);
+    const low = await A.lowAttendance(ADM({ class_no: 10, threshold: 75, from: IST_TODAY, to: IST_TODAY })); assert.ok(low.students.some(x => x.student_id === 'sA')); assert.ok(!low.students.some(x => x.student_id === 'sB')); });
   await t('Attendance', 'Session totals equal the month-by-month count', 'both methods agree, also after an edit', async () => { await att(10, IST_TODAY, [{ student_id: 'sB', status: 'absent' }, { student_id: 'sA', status: 'leave' }]); await att(10, IST_TODAY, [{ student_id: 'sB', status: 'present' }]);
     for (const u of ['sA', 'sB', 'sC']) { const fast = await A.attendanceSummary(req(u, 'student', {}, { classNo: 10 })); const slow = await A.attendanceSummary(req(u, 'student', { from: '2026-04-01', to: IST_TODAY }, { classNo: 10 })); assert.deepEqual(fast, slow, u + ' ' + JSON.stringify([fast, slow])); } });
   await t('Attendance', 'Teacher of another class', 'permission-denied', () => rejects(att(12, IST_TODAY, [{ student_id: 's12', status: 'present' }], TEA), 'permission-denied'));
@@ -103,6 +110,10 @@ const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)
     assert.equal((await db.doc('fee_invoices/sA_2026-11_tuition').get()).get('paid'), 400); });
   await t('Fees', 'Payment above what is due', 'failed-precondition, nothing changed', async () => { await rejects(FE.recordFeePayment(ADM({ student_id: 'sA', period: '2026-11', method: 'cash', items: [{ category: 'Tuition', amount: 700 }] })), 'failed-precondition'); assert.equal((await db.doc('fee_invoices/sA_2026-11_tuition').get()).get('paid'), 400); });
   await t('Fees', 'All-or-nothing: one bad line cancels the whole payment', 'no partial write', async () => { await rejects(FE.recordFeePayment(ADM({ student_id: 'sA', period: '2026-11', method: 'upi', items: [{ category: 'Tuition', amount: 100 }, { category: 'Admission', amount: 99999 }] }))); assert.equal((await db.doc('fee_invoices/sA_2026-11_tuition').get()).get('paid'), 400); assert.equal((await db.doc('counters/receipt').get()).get('n'), 1001); });
+  await t('Fees', 'One line per invoice category', 'duplicate categories are refused before any balance changes', async () => {
+    await rejects(FE.recordFeePayment(ADM({ student_id: 'sA', period: '2026-11', method: 'cash', items: [{ category: 'Tuition', amount: 100 }, { category: ' tuition ', amount: 100 }] })), 'invalid-argument');
+    assert.equal((await db.doc('fee_invoices/sA_2026-11_tuition').get()).get('paid'), 400);
+  });
   await t('Fees', 'Second payment gets the next receipt number', 'R-1002', async () => { const p = await FE.recordFeePayment(ADM({ student_id: 'sA', period: '2026-11', method: 'upi', items: [{ category: 'Tuition', amount: 600 }] })); assert.equal(p.receipt_no, 'R-1002'); });
   await t('Fees', 'Discount lower than what was paid', 'failed-precondition', () => rejects(FE.adjustInvoice(ADM({ invoice_id: 'sA_2026-11_tuition', adjustment: -100 })), 'failed-precondition'));
   await t('Fees', 'Running totals', 'billed and paid totals match the ledger', async () => { const s = (await db.doc('stats/fees').get()).data(); assert.equal(s.paid, 1000); assert.ok(s.billed > 0); });
@@ -127,6 +138,25 @@ const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)
   await t('Leaderboards', 'Quiz + cumulative boards built once from markers', 'A first (7), ranks shared on equal score', async () => { await Q.processQuizBoards(); const qb = (await db.doc('quiz_boards/' + qz.id).get()).data(); assert.equal(qb.rows[0].student_id, 'sA'); assert.equal(qb.rows[1].rank, 2); assert.equal(qb.rows[1].rank, qb.rows[2].rank);
     const cb = (await db.doc('class_boards/10').get()).data(); assert.equal(cb.rows[0].student_id, 'sA'); assert.equal((await db.collection('quiz_dirty').get()).size, 0); });
   await t('Quizzes', 'Student result with explanations after submission', 'correct answers revealed only now', async () => { const r = await Q.getAttemptResult(req('sA', 'student', { quiz_id: qz.id }, { classNo: 10 })); assert.ok(r.questions.every(q => q.correct_option)); });
+
+  await t('Quizzes', 'Scheduled quiz releases answer review after closing', 'summary available first; detailed answers become available after close', async () => {
+    const activeUntil = new Date(Date.now() + 300000).toISOString();
+    const created = await Q.createQuiz(ADM({ class_no: 10, title: 'Scheduled review', quiz_type: 'Weekly', duration_minutes: 30, language_mode: 'en', end_at: activeUntil }));
+    await Q.saveQuestion(ADM({ quiz_id: created.id, question_text: 'Sample', option_a: 'A', option_b: 'B', correct_option: 'A' }));
+    const student = data => req('sB', 'student', data, { classNo: 10 });
+    const started = await Q.startQuiz(student({ quiz_id: created.id }));
+    const question = started.questions[0];
+    const submitted = await Q.submitQuiz(student({ quiz_id: created.id, answers: { [question.id]: 'A' } }));
+    assert.equal(submitted.attempt.score, 1);
+    assert.equal(submitted.questions.length, 0);
+    assert.equal(submitted.answers.length, 0);
+    assert.equal((await db.doc(`quizzes/${created.id}/attempts/sB`).get()).get('answers'), undefined);
+    assert.equal((await Q.getAttemptResult(student({ quiz_id: created.id }))).questions.length, 0);
+    await db.doc(`quizzes/${created.id}`).update({ end_at: new Date(Date.now() - 60000).toISOString() });
+    const reviewed = await Q.getAttemptResult(student({ quiz_id: created.id }));
+    assert.equal(reviewed.questions[0].correct_option, 'A');
+    assert.equal(reviewed.answers[0].selected_option, 'A');
+  });
 
   // ---------- lectures / reminders / meetings ----------
   await db.doc('lectures/L1').set({ class_no: 10, subject_id: 'maths', title: 'Live Algebra', live_status: 'scheduled', reminder_10_sent_at: null, scheduled_at: new Date(Date.now() + 5 * 60e3).toISOString() });

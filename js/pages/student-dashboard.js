@@ -24,10 +24,12 @@ const { me, content, features } = await mountShell({ role: 'student', active: 'd
 const has = k => features.has(k);
 
 content.innerHTML = `
-  <section class="hero"><div><h2>${esc(q[0])}</h2></div>
-    <img src="${ROOT}bcc-assets/student-illustration.png" alt=""></section>
-  <section class="card" id="learn" style="display:none"><div class="card-head"><h3>Continue learning</h3></div><div class="grid g3" id="learnGrid"></div></section>
-  <section class="grid g4" id="stats">${'<div class="card"><div class="skeleton" style="height:46px"></div></div>'.repeat(4)}</section>
+  <section class="hero dashboard-welcome">
+    <div class="dashboard-welcome-quote"><h2>${esc(q[0])}</h2></div>
+    <div class="dashboard-welcome-art"><img src="${ROOT}bcc-assets/student-illustration.png" width="467" height="700" alt=""></div>
+  </section>
+  <section class="grid g3 dashboard-metrics" id="stats">${has('marks') ? skeleton(3) : ''}</section>
+  <section id="learn" hidden><h2>Continue learning</h2><div class="grid g3 dashboard-learning" id="learnGrid"></div></section>
   <section class="split">
     ${has('marks') ? `<div class="card"><div class="card-head"><h3>Subject-wise marks</h3><small id="examName"></small></div><div id="marksTbl">${skeleton(4)}</div></div>` : '<div></div>'}
     <div style="display:flex;flex-direction:column;gap:16px">
@@ -50,8 +52,7 @@ $('#quick').innerHTML = quick.length
     : empty('fa-link', 'Nothing to show yet.');
 
 function paint(d) {
-    const m = d.marks,
-          a = d.attendance;
+    const m = d.marks;
     const cards = [];
     if (has('marks'))
         cards.push(
@@ -63,17 +64,10 @@ function paint(d) {
                 'Class rank'
             ]
         );
-    if (has('attendance'))
-        cards.splice(1, 0, [
-            'fa-calendar-check',
-            'g',
-            a ? a.percentage + '%' : '—',
-            a ? `${a.present} of ${a.working_days} days present` : 'Attendance'
-        ]);
     if (has('marks'))
         cards.push(['fa-star', '', m ? `${m.total_om} / ${m.total_fm}` : '—', 'Total marks']);
     $('#stats').innerHTML = cards.map(
-        ([i, c, v, l]) => `<div class="card stat"><div class="ico ${c}"><i class="fa-solid ${i}"></i></div><div><b>${esc(v)}</b><span>${esc(l)}</span></div></div>`
+        ([i, c, v, l]) => `<a class="card stat dashboard-link" href="${l === 'Class rank' ? 'class-students.html' : 'marks.html'}"><div class="ico ${c}" aria-hidden="true"><i class="fa-solid ${i}"></i></div><div><b>${esc(v)}</b><span>${esc(l)}</span></div></a>`
     ).join('');
     if (has('marks')) {
         $('#examName').textContent = m?.exam_name || '';
@@ -122,7 +116,7 @@ try {
           cards = [],
           now = new Date().toISOString(),
           cnt = async t => (await getCountFromServer(query(col(t), where('class_no', '==', c)))).data().count;
-    const [lec, quiz, nl, nn, nh] = await Promise.all([
+    const [lec, quiz, nl, nn, nh] = await Promise.allSettled([
         has('lectures')
             ? qrows(query(col('lectures'), where('class_no', '==', c), orderBy('created_at', 'desc'), limit(3))).then(r => r.filter(x => x.live_status !== 'cancelled'))
             : [],
@@ -141,27 +135,25 @@ try {
         has('notes') ? cnt('notes') : null,
         has('homework') ? cnt('homework') : null
     ]);
-    const L = lec[0],
-          Q = quiz[0];
-    if (L)
-        cards.push(
-            `<a class="card" href="lectures.html?lecture=${L.id}" style="box-shadow:none;background:var(--yellow-wash)"><span class="tag ${L.live_status === 'live' ? 'r' : 'y'}">${L.live_status === 'live' ? 'LIVE NOW' : L.live_status === 'scheduled' ? 'Upcoming · ' + fmtIST(L.scheduled_at) : 'Latest lecture'}</span><h4 style="margin:8px 0 2px">${esc(L.title)}</h4><small style="color:var(--muted)">Tap to watch</small></a>`
-        );
-    if (Q)
-        cards.push(
-            `<a class="card" href="quizzes.html" style="box-shadow:none;background:var(--yellow-wash)"><span class="tag y">Next quiz</span><h4 style="margin:8px 0 2px">${esc(Q.title)}</h4><small style="color:var(--muted)">${Q.duration_minutes} minutes</small></a>`
-        );
+    const latest = lec.value?.[0];
+    const next = quiz.value?.[0];
+    if (has('lectures')) {
+        const label = latest?.live_status === 'live' ? 'Live now' : latest?.scheduled_at ? fmtIST(latest.scheduled_at) : '';
+        cards.push(`<a class="card dashboard-link" href="lectures.html${latest ? '?lecture=' + encodeURIComponent(latest.id) : ''}"><h3>Latest lecture</h3><p>${esc(latest?.title || (lec.status === 'rejected' ? 'Could not load lectures' : 'No lecture posted yet'))}</p>${label ? `<small>${esc(label)}</small>` : ''}</a>`);
+    }
+    if (has('quizzes')) {
+        cards.push(`<a class="card dashboard-link" href="quizzes.html"><h3>Next quiz</h3><p>${esc(next?.title || (quiz.status === 'rejected' ? 'Could not load quizzes' : 'No quiz scheduled'))}</p>${next?.duration_minutes ? `<small>${esc(next.duration_minutes)} minutes</small>` : ''}</a>`);
+    }
     const counts = [
-        ['Lectures', nl, 'lectures.html'],
-        ['Notes', nn, 'notes.html'],
-        ['Homework', nh, 'homework.html']
-    ].filter(x => x[1] != null);
-    if (counts.length)
-        cards.push(
-            `<div class="card" style="box-shadow:none;background:var(--yellow-wash)"><span class="tag">Library</span><div style="display:flex;gap:16px;margin-top:10px">${counts.map(([l, n, h]) => `<a href="${h}" style="text-align:center"><b style="font-size:20px">${n}</b><br><small style="color:var(--muted)">${l}</small></a>`).join('')}</div></div>`
-        );
+        ['Lectures', nl, 'lectures.html', 'lectures'],
+        ['Study notes', nn, 'notes.html', 'notes'],
+        ['Homework', nh, 'homework.html', 'homework']
+    ].filter(([, , , feature]) => has(feature));
+    if (counts.length) {
+        cards.push(`<article class="card"><h3>Library</h3><div class="dashboard-library">${counts.map(([label, count, href]) => `<a href="${href}"><b>${count.status === 'fulfilled' ? esc(count.value) : 'Unavailable'}</b><small>${label}</small></a>`).join('')}</div></article>`);
+    }
     if (cards.length) {
-        $('#learn').style.display = '';
         $('#learnGrid').innerHTML = cards.join('');
+        $('#learn').hidden = false;
     }
 })();

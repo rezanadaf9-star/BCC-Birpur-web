@@ -3,13 +3,37 @@ rules_version = '2';
 // Lecture videos, notes and homework stay on YouTube / Google Drive / OneDrive.
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() { return request.auth != null; }
-    function isAdmin() { return signedIn() && request.auth.token.role == 'admin'; }
-    function isImage() { return request.resource.contentType.matches('image/.*') && request.resource.size < 1 * 1024 * 1024; }
+    function hasSessionClaim() {
+      return request.auth != null && request.auth.token.get('bsid', '') is string
+        && request.auth.token.get('bsid', '').matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    function account() {
+      return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data;
+    }
+    function activeAccount(profile) {
+      return profile.get('is_active', false) == true
+        && request.auth.token.get('role', '') in ['student', 'teacher', 'admin', 'parent']
+        && profile.get('role', '') == request.auth.token.role;
+    }
+    function signedIn() {
+      return hasSessionClaim() && activeAccount(account())
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)/sessions/$(request.auth.token.bsid)).data.revoked_at == null;
+    }
+    // For branches that need a second document to check the resource. Functions maintain
+    // this session list on the account atomically with the session documents.
+    function indexedSession(profile) {
+      let sessions = profile.get('storage_session_ids', []);
+      return activeAccount(profile) && sessions is list && request.auth.token.bsid in sessions;
+    }
+    function signedInForResourceLookup() {
+      return hasSessionClaim() && indexedSession(account());
+    }
+    function isAdmin() { return request.auth != null && request.auth.token.get('role', '') == 'admin' && signedIn(); }
+    function isImage() { return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'] && request.resource.size < 1 * 1024 * 1024; }
 
-    // profile photos: "<uid>.jpg". Owner or admin writes; owner, admin and teachers read; classmates see them via signed URLs later (module 7)
+    // Profile photos: keep owner/admin writes. The callable checks read permissions against account, session and class records.
     match /student-photos/{file} {
-      allow read: if signedIn();
+      allow get: if false;
       allow write: if signedIn() && isImage() && (isAdmin() || file == request.auth.uid + '.jpg');
     }
     // public website images (hero, toppers, faculty): anyone reads, admin writes
@@ -21,25 +45,41 @@ service firebase.storage {
     // fee QR code: students and parents see it, only the admin changes it
     match /bcc-content/fees/{file} { allow read: if signedIn(); allow write: if isAdmin() && isImage(); }
 
+    function isWord(file) {
+      return file.matches('.*[.]docx$')
+        && request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        && request.resource.size <= 6 * 1024 * 1024;
+    }
+
+    function notesEnabled(classNo) {
+      return firestore.get(/databases/(default)/documents/classes/$(classNo)).data.features.get('notes', false) == true;
+    }
+
     // notes and homework files: bcc-content/{notes|homework}/{classNo}/{file}. Read = that class's students and staff. Upload = staff of that class. Delete/replace = server only.
     match /bcc-content/{type}/{classNo}/{file} {
-      allow read: if signedIn() && type in ['notes', 'homework'] && (isAdmin()
-        || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes)
-        || (request.auth.token.role == 'student' && string(request.auth.token.classNo) == classNo));
-      allow create: if signedIn() && type in ['notes', 'homework'] && isDoc() && (isAdmin() || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes));
+      allow read: if hasSessionClaim() && type in ['notes', 'homework'] && (
+        isAdmin()
+        || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes && signedIn())
+        || (request.auth.token.role == 'student' && string(request.auth.token.classNo) == classNo
+          && (type == 'notes' ? (signedInForResourceLookup() && notesEnabled(classNo)) : signedIn())));
+      allow create: if signedIn() && type in ['notes', 'homework'] && ((isDoc() && !file.matches('.*[.]docx[.]json$')) || isWord(file)) && (isAdmin() || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes));
       allow update, delete: if false;
     }
 
-    // eNotes: images that belong to articles are public to read (they are only ever linked from an article); the original .docx is staff-only. Only functions write.
-    match /bcc-enotes/images/{file} { allow read: if true; allow write: if false; }
+    // Only the media callable serves imported image bytes according to the article visibility.
+    match /bcc-enotes/images/{file} { allow read, write: if false; }
+    match /bcc-enotes/private-images/{importId}/{file} { allow read, write: if false; }
     match /bcc-enotes/source/{file} { allow read, write: if false; }
 
     // answer sheets: answer-sheets/{studentId}/{file}. Read = that student, their linked parent, admin, or the teacher of the student's class. Upload = admin / teacher of that class.
     function stuClass(sid) { return firestore.get(/databases/(default)/documents/users/$(sid)).data.student.class_no; }
     match /answer-sheets/{studentId}/{file} {
-      allow read: if signedIn() && (request.auth.uid == studentId || isAdmin() || (request.auth.token.role == 'parent' && studentId in request.auth.token.children)
-                   || (request.auth.token.role == 'teacher' && stuClass(studentId) in request.auth.token.classes));
-      allow create: if signedIn() && isDoc() && (isAdmin() || (request.auth.token.role == 'teacher' && stuClass(studentId) in request.auth.token.classes));
+      allow read: if hasSessionClaim() && (
+        ((request.auth.uid == studentId || request.auth.token.role == 'admin'
+          || (request.auth.token.role == 'parent' && studentId in request.auth.token.children)) && signedIn())
+        || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && stuClass(studentId) in request.auth.token.classes));
+      allow create: if hasSessionClaim() && isDoc() && (isAdmin()
+        || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && stuClass(studentId) in request.auth.token.classes));
       allow update, delete: if false;
     }
 
@@ -58,14 +98,26 @@ service firebase.storage {
         ];
     }
 
-    // Super 15 materials: members and staff read; staff upload; server deletes
-    match /bcc-content/super15/{file} {
-      allow read: if signedIn() && (isAdmin() || request.auth.token.role == 'teacher' || (firestore.exists(/databases/(default)/documents/super15_members/$(request.auth.uid)) && firestore.get(/databases/(default)/documents/super15_members/$(request.auth.uid)).data.is_active == true));
-      allow create: if signedIn() && isSuper15File() && (isAdmin() || request.auth.token.role == 'teacher');
-      allow update, delete: if false;
+    function allowsSuper15(permission) {
+      return hasSessionClaim() && request.auth.token.get('role', '') == 'teacher' && signedIn()
+        && account().get('teacher', {}).get('super15', {}).get(permission, false) == true;
     }
-    // alumni photos: only signed-in users see them; admin manages
-    match /alumni-photos/{allPaths=**} { allow read: if signedIn(); allow write: if isAdmin() && isImage(); }
+
+    // Staged files belong to the verified uploader. Only the server publishes bytes.
+    match /bcc-content/super15-uploads/{uid}/{file} {
+      allow create: if hasSessionClaim() && uid == request.auth.uid && isSuper15File()
+        && (isAdmin() || allowsSuper15('publish'));
+      allow delete: if hasSessionClaim() && uid == request.auth.uid && (isAdmin() || allowsSuper15('publish'));
+      allow read, update: if false;
+    }
+    match /bcc-content/super15/{file} {
+      allow get: if hasSessionClaim() && (isAdmin() || allowsSuper15('read_materials')
+        || (!(request.auth.token.get('role', '') in ['admin', 'teacher']) && signedInForResourceLookup()
+          && firestore.get(/databases/(default)/documents/super15_members/$(request.auth.uid)).data.is_active == true));
+      allow list, write: if false;
+    }
+    // Admin previews and manages bytes; students read by published record through readAlumniPhoto.
+    match /alumni-photos/{allPaths=**} { allow read: if isAdmin(); allow write: if isAdmin() && isImage(); }
 
     match /{allPaths=**} { allow read, write: if false; }
   }

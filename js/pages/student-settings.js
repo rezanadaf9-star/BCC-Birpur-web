@@ -6,11 +6,12 @@ import { pushSupported, pushEnabled, enablePush, disablePush } from '../core/pus
 import { logout } from '../core/auth.js';
 import { $, $$, esc, toast, fmtIST } from '../shared/ui.js';
 const { content } = await mountShell({ role: 'student', active: 'settings.html', title: 'Settings', subtitle: 'Appearance and password' });
-content.innerHTML = `<section class="card" style="max-width:520px"><div class="card-head"><h3>Change password</h3></div><div style="display:grid;gap:12px"><input class="input" id="p1" type="password" placeholder="New password (8+ characters)" autocomplete="new-password"><input class="input" id="p2" type="password" placeholder="Repeat new password" autocomplete="new-password"><p id="m" style="color:var(--red);font-size:13px;min-height:18px"></p><button class="btn y" id="go">Update password</button></div></section>
-  <section class="card" style="max-width:520px"><div class="card-head"><h3>Appearance</h3></div></section>
-  <section class="card" style="max-width:720px" id="devices"><div class="card-head"><div><h3>Active devices</h3></div></div><div id="dv">Loading…</div></section>
-  <section class="card" style="max-width:520px" id="pushc" hidden><div class="card-head"><h3>Notifications on this device</h3></div><button class="btn y" id="pushb"></button></section>
-  <section class="card" style="max-width:520px"><button class="btn red" id="lo"><i class="fa-solid fa-right-from-bracket"></i>Log out</button></section>`;
+content.innerHTML = `<div class="settings-grid"><section class="card"><div class="card-head"><h3>Change password</h3></div><div style="display:grid;gap:12px"><input class="input" id="p1" type="password" placeholder="New password (8+ characters)" autocomplete="new-password"><input class="input" id="p2" type="password" placeholder="Repeat new password" autocomplete="new-password"><p id="m" style="color:var(--red);font-size:13px;min-height:18px"></p><button class="btn y" id="go">Update password</button></div></section>
+  <section class="card"><div class="card-head"><h3>Appearance</h3></div><p>Switch between light and dark mode.</p><button class="btn ghost" id="switchAppearance">Switch theme</button></section>
+  <section class="card" id="devices"><div class="card-head"><div><h3>Active devices</h3></div></div><div id="dv">Loading…</div></section>
+  <section class="card" id="pushc" hidden><div class="card-head"><h3>Notifications on this device</h3></div><button class="btn y" id="pushb"></button></section>
+  <section class="card"><button class="btn red" id="lo"><i class="fa-solid fa-right-from-bracket"></i>Log out</button></section></div>`;
+$('#switchAppearance').onclick = () => $('#themeBtn').click();
 $('#go').onclick = async () => {
     const a = $('#p1').value;
     if (a.length < 8) return $('#m').textContent = 'Use at least 8 characters.';

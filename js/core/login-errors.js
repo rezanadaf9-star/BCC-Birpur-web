@@ -19,24 +19,22 @@ export class LoginError extends Error {
 }
 
 // Firebase Auth SDK codes
-const AUTH_CREDENTIALS = ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-email', 'auth/missing-password', 'auth/invalid-login-credentials'];
-const AUTH_NOT_FOUND = ['auth/user-not-found'];
-const AUTH_INACTIVE = ['auth/user-disabled'];
+const AUTH_CREDENTIALS = ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-email', 'auth/missing-password', 'auth/invalid-login-credentials', 'auth/user-not-found', 'auth/user-disabled'];
 const AUTH_TOO_MANY = ['auth/too-many-requests'];
 
 /**
  * Classify a failure.
- *  - Wrong password / unknown credentials  -> credentials (or not_found where Firebase says so)
- *  - Paused account (Auth user disabled, or the server says it is paused) -> inactive
+ *  - Wrong password / unknown credentials  -> credentials
+ *  - Paused account confirmed after authentication -> inactive
  *  - Anything the person cannot fix (offline, server error, signing problem, timeout, unknown code) -> network
  * An unknown error is NEVER treated as a wrong password.
  */
 export function classifyLoginError(e) {
     const code = String((e && e.code) || '');
     const reason = e && e.details && typeof e.details === 'object' ? String(e.details.reason || '') : '';
-    if (AUTH_INACTIVE.includes(code) || reason === 'inactive') return 'inactive';
+    if (reason === 'inactive') return 'inactive';
     if (reason === 'wrong_portal') return 'wrong_portal';
-    if (reason === 'no_profile' || AUTH_NOT_FOUND.includes(code)) return 'not_found';
+    if (reason === 'no_profile') return 'not_found';
     if (AUTH_TOO_MANY.includes(code)) return 'too_many';
     if (AUTH_CREDENTIALS.includes(code)) return 'credentials';
     return 'network';

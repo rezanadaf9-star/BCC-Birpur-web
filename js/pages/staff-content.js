@@ -155,7 +155,7 @@ else {
                             id: 'file',
                             label: 'Replace the file (optional)',
                             type: 'file',
-                            accept: '.pdf,.jpg,.jpeg,.png'
+                            accept: '.pdf,.jpg,.jpeg,.png,.docx'
                         }
                     ]
                     : [])
@@ -199,7 +199,7 @@ else {
                     ['onedrive', 'OneDrive link']
                 ]
                 : [
-                    ['upload', 'Upload a file (PDF, JPG, PNG)'],
+                    ['upload', 'Upload a file (PDF, JPG, PNG, DOCX)'],
                     ['gdrive', 'Google Drive link'],
                     ['onedrive', 'OneDrive link']
                 ];
@@ -234,9 +234,9 @@ else {
                 },
                 {
                     id: 'file',
-                    label: 'File (PDF, JPG or PNG, up to 15 MB)',
+                    label: 'File (DOCX up to 6 MB, PDF/JPG/PNG up to 15 MB)',
                     type: 'file',
-                    accept: '.pdf,.jpg,.jpeg,.png'
+                    accept: '.pdf,.jpg,.jpeg,.png,.docx'
                 },
                 ...(type === 'lectures'
                     ? [{ id: 'dl', label: 'Students may download', type: 'checkbox' }]
@@ -271,7 +271,8 @@ else {
                     if (s === 'upload') {
                         if (!v.file) throw new Error('Choose a file to upload.');
                         const ext = (v.file.name.split('.').pop() || '').toLowerCase();
-                        if (!['pdf', 'jpg', 'jpeg', 'png'].includes(ext)) throw new Error('Files must be PDF, JPG or PNG.');
+                        if (!['pdf', 'jpg', 'jpeg', 'png', 'docx'].includes(ext)) throw new Error('Files must be PDF, JPG, PNG or DOCX.');
+                        if (ext === 'docx' && v.file.size > 6 * 1024 * 1024) throw new Error('Word documents may be up to 6 MB.');
                         if (v.file.size > 15 * 1024 * 1024) throw new Error('The file is larger than 15 MB.');
                         const err = mm.querySelector('.ferr');
                         err.style.color = 'var(--navy)';

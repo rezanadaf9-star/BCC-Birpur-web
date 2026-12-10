@@ -100,7 +100,7 @@ function install() {
   Module._load = function (req, ...a) {
     if (req === 'firebase-admin') return adminMod;
     if (req === 'firebase-admin/firestore') return { FieldValue, Timestamp: {} };   // common.js imports FieldValue from here
-    if (req === 'firebase-functions/v2/https') return { onCall: (o, h) => (h ? h : o), HttpsError };
+    if (req === 'firebase-functions/v2/https') return { onCall: (o, h) => (h ? h : o), onRequest: (o, h) => (h ? h : o), HttpsError };
     if (req === 'firebase-functions/v2/scheduler') return { onSchedule: (o, h) => h };
     return orig.call(this, req, ...a);
   };

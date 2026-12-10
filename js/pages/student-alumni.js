@@ -1,6 +1,6 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as qrows, col, query, where, orderBy } from '../core/db.js';
-import { signed } from '../core/storage.js';
+import { call } from '../core/firebase-client.js';
 import { esc, empty, skeleton } from '../shared/ui.js';
 import { ALUMNI_ORDER, ALUMNI_TYPES, typeKey, typeOf } from '../data/alumni-types.js';
 const { content } = await mountShell({
@@ -19,7 +19,12 @@ try {
 }
 const urls = {};
 await Promise.all((data || []).filter(a => a.photo_path).map(async a => {
-    try { urls[a.photo_path] = await signed(a.photo_path, 3600, 'alumni-photos'); } catch (e) { /* photo stays a placeholder */ }
+    try {
+        const image = await call('readAlumniPhoto', { id: a.id });
+        if (['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'].includes(image?.contentType)
+            && /^[A-Za-z0-9+/=]+$/.test(image.base64 || ''))
+            urls[a.photo_path] = `data:${image.contentType};base64,${image.base64}`;
+    } catch { /* photo stays a placeholder */ }
 }));
 // Fixed category priority (CA, IITian, AIIMS, NEET, NITian, UPSC, Legal, AMU, JMI, Founder, Engineer last). Within a category: newest batch first.
 const rank = a => ALUMNI_ORDER.indexOf(typeKey(a));
@@ -44,7 +49,7 @@ const card = a => {
 };
 content.innerHTML = `<div class="alumni-page">
   <section class="alumni-intro">
-    <div class="intro-copy"><span class="section-label">THE BCC JOURNEY</span>
+    <div class="intro-copy"><span class="section-label alumni-heading-badge">BCC Alumni</span>
       <h2>They came as students.<br><span>They left a story.</span></h2>
       <p>Every alumni has a different destination. Some become doctors, some engineers, some chartered accountant, some professionals, scholars and civil servants. Their achievement is the speciality of their story.</p></div>
     <div class="intro-orbit"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div>

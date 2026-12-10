@@ -1,0 +1,30 @@
+.bcc-word-article {
+    max-width: min(880px, 100%);
+    padding: clamp(14px, 4vw, 34px);
+    background: #fff9a6;
+    color: #18184d;
+    font-family: Arial, "Noto Sans Devanagari", "Noto Naskh Arabic", sans-serif;
+}
+.bcc-word-article :is(p, li, h2, h3, h4, h5, td, th) {
+    color: #18184d;
+    white-space: break-spaces;
+    tab-size: 4;
+}
+[data-theme="dark"] .bcc-word-article :is(p, li, h2, h3, h4, h5, td, th) {
+    color: #18184d;
+}
+.bcc-word-article > .bcc-en-body > :is(p, h2, h3, h4, h5) { margin-block: 0; }
+.bcc-word-article a { color: #18499c; }
+.bcc-word-article img { max-width: 100%; height: auto; vertical-align: middle; }
+.bcc-word-article .bcc-en-img { margin-inline: 0; text-align: center; }
+.bcc-word-article .bcc-en-img img { display: inline-block; border-radius: 0; }
+.bcc-word-table { overflow-x: auto; margin-block: 12px; }
+.bcc-word-table table { width: 100%; border-collapse: collapse; }
+.bcc-word-table :is(th, td) { border: 1px solid #555176; padding: 4px 7px; vertical-align: top; }
+.bcc-word-table th { background: transparent; }
+.bcc-word-table td p, .bcc-word-table th p { margin: 0; text-align: start; }
+.bcc-word-equation { text-align: center; margin-block: 8px; }
+.bcc-word-page-break { margin-block: 18px; border-top: 1px solid rgb(24 24 77 / .16); min-height: 20px; }
+.vw .vw-word { display: block; overflow: auto; width: 100%; padding: clamp(5px, 2vw, 20px); }
+.vw-word .bcc-word-article { margin-inline: auto; }
+@media print { .bcc-word-page-break { break-after: page; border: 0; height: 0; margin: 0; } }

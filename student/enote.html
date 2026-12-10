@@ -19,24 +19,14 @@
     <link rel="stylesheet" href="../css/theme.css">
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/components.css">
-    <link rel="stylesheet" href="../css/dark-navy.css">
     <link rel="stylesheet" href="../css/bcc-enotes-main.css">
+    <link rel="stylesheet" href="../css/loading.css">
+    <link rel="stylesheet" href="../css/portal-fixes.css">
+    <link rel="stylesheet" href="../css/word-content.css">
 </head>
 <body>
-    <p style="padding:40px;text-align:center">Loading…</p>
+    <div class="bcc-loading bcc-loading--page" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div>
     <script type="module" src="../js/pages/student-enote.js"></script>
-    <script>
-        setTimeout(
-            function () {
-                var p = document.querySelector("p");
-                if (p && /Loading|Preparing/.test(p.textContent)) {
-                    p.innerHTML = location.protocol === "file:"
-                        ? "This page cannot run from a file on your computer.<br>Open the website from GitHub Pages, or run a local server (for example VS Code &ldquo;Live Server&rdquo;), then sign in again."
-                        : "Still loading&hellip; If this stays, check your internet connection and sign in again from the home page.";
-                }
-            },
-            3000
-        );
-    </script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

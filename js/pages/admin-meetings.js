@@ -1,6 +1,5 @@
 import { mountShell } from '../shared/shell.js';
-import { rows as qrows, col, query, where, orderBy, limit } from '../core/db.js';
-import { pageStudents } from '../data/people.js';
+import { listTeachers, pageStudents } from '../data/people.js';
 import { fn } from '../shared/api.js';
 import { activeClasses } from '../shared/api.js';
 import { formModal } from '../shared/forms.js';
@@ -21,20 +20,37 @@ const audLabel = m => m.kind === 'super15'
         : m.audience === 'students'
             ? 'Selected students'
             : (m.target_classes || []).map(c => classes.find(x => x.class_no === c)?.label || c).join(', ');
-async function load() {
-    const data = await qrows(
-        query(
-            col('meetings'),
-            where('status', 'in', tab === 'now' ? ['scheduled', 'live'] : ['ended', 'cancelled']),
-            orderBy('created_at', 'desc'),
-            limit(60)
-        )
-    );
+async function load(after) {
+    const { meetings: data, next } = await fn('staffMeetings', { history: tab === 'old', after: after || null });
     $('#list').innerHTML = (data || []).length
-        ? `<div class="table-wrap"><table class="t"><thead><tr><th>Type</th><th>Title</th><th>Invited</th><th>Starts (IST)</th><th>Status</th><th></th></tr></thead><tbody>${data.map(m => { const mine = isAdmin || m.created_by === me.id;
-    return `<tr><td>${KINDS[m.kind]}</td><td>${esc(m.title)}${m.speaker ? `<div style="font-size:12px;color:var(--muted)">${esc(m.speaker)}</div>` : ''}</td><td>${esc(audLabel(m))}${m.audience === 'students' ? ` (${m.invitee_count ?? 0})` : ''}</td><td>${m.start_at ? fmtIST(m.start_at) : '—'}</td><td><span class="tag ${m.status === 'live' ? 'r' : m.status === 'scheduled' ? 'o' : ''}">${m.status}</span></td>
-    <td style="white-space:nowrap">${m.status === 'live' ? `<button class="btn sm" data-j="${m.id}">Join</button> ` : m.status === 'scheduled' && mine ? `<button class="btn green sm" data-l="${m.id}">Start now</button> <button class="btn ghost sm" data-rs="${m.id}">Reschedule</button> ` : ''}${mine && ['live', 'scheduled'].includes(m.status) ? `<button class="btn ghost sm" data-e="${m.id}">${m.status === 'live' ? 'End' : 'Cancel'}</button> ` : ''}<button class="btn ghost sm" data-w="${m.id}">Who joined (${m.participant_count ?? 0})</button></td></tr>`; }).join('')}</tbody></table></div>`
+        ? `<div class="table-wrap"><table class="t"><thead><tr><th>Type</th><th>Title</th><th>Invited</th><th>Starts (IST)</th><th>Status</th><th></th></tr></thead><tbody>${data.map(m => { const mine = m.canManage;
+    return `<tr><td>${KINDS[m.kind]}</td><td>${esc(m.title)}${m.speaker ? `<div style="font-size:12px;color:var(--muted)">${esc(m.speaker)}</div>` : ''}</td><td>${esc(audLabel(m))}${m.audience === 'students' && m.invitee_count != null ? ` (${m.invitee_count})` : ''}</td><td>${m.start_at ? fmtIST(m.start_at) : '—'}</td><td><span class="tag ${m.status === 'live' ? 'r' : m.status === 'scheduled' ? 'o' : ''}">${m.status}</span></td>
+    <td style="white-space:nowrap">${m.status === 'live' ? `<button class="btn sm" data-j="${m.id}">Join</button> ` : m.status === 'scheduled' && mine ? `<button class="btn green sm" data-l="${m.id}">Start now</button> <button class="btn ghost sm" data-rs="${m.id}">Reschedule</button> ` : ''}${mine && ['live', 'scheduled'].includes(m.status) ? `<button class="btn ghost sm" data-e="${m.id}">${m.status === 'live' ? 'End' : 'Cancel'}</button> ` : ''}${m.canRoster ? `<button class="btn ghost sm" data-w="${m.id}">Who joined (${m.participant_count ?? 0})</button>` : `<span>${m.participant_count ?? 0} joined</span>`}${isAdmin ? ` <button class="btn ghost sm" data-staff="${m.id}">Staff access</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
         : empty('fa-video', tab === 'now' ? 'Nothing live or scheduled.' : 'No past meetings.');
+    if (next) {
+        $('#list').insertAdjacentHTML('beforeend', '<button class="btn sm ghost" id="meeting-next">Next page</button>');
+        $('#meeting-next').onclick = () => load(next).catch(e => toast(e.message, 'err'));
+    }
+    $$('[data-staff]').forEach(button => button.onclick = async () => {
+        try {
+            const teachers = (await listTeachers()).filter(t => t.is_active);
+            formModal({
+                title: 'Set meeting staff access',
+                fields: [
+                    { id: 'teacher_id', label: 'Teacher', type: 'select', options: teachers.map(t => [t.id, t.full_name]), required: true },
+                    { id: 'grant', label: 'Permission', type: 'select', options: [
+                        ['none', 'Remove access'], ['join', 'Join'], ['roster', 'Join and view roster'], ['manage', 'Manage meeting and roster']
+                    ] }
+                ],
+                onSubmit: async (v, mm) => {
+                    await fn('setMeetingStaff', { id: button.dataset.staff, teacher_id: v.teacher_id,
+                        join: v.grant === 'join', roster: v.grant === 'roster', manage: v.grant === 'manage' });
+                    mm.remove();
+                    toast('Meeting staff access updated.', 'ok');
+                }
+            });
+        } catch (e) { toast(e.message, 'err'); }
+    });
     const by = id => data.find(x => x.id === id),
           rpc = (name, args, ok) => fn
               (name, args)
@@ -82,7 +98,8 @@ async function load() {
                   `<h3>Who joined</h3><p style="color:var(--muted);font-size:13px;margin:4px 0 10px">${esc(m.title)}</p><div id="pl">Loading…</div><button class="btn ghost" data-x style="margin-top:12px">Close</button>`
               );
         md.querySelector('[data-x]').onclick = () => md.remove();
-        md.querySelector('#pl').innerHTML = await participantsHtml(m.id);
+        try { md.querySelector('#pl').innerHTML = await participantsHtml(m.id); }
+        catch (e) { md.querySelector('#pl').textContent = e.message; }
     });
     $$('[data-j]').forEach(b => b.onclick = () => openMeeting({ id: b.dataset.j, host: $('#stage'), name: me.full_name, onClose: load }));
 }

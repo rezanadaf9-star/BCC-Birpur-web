@@ -18,11 +18,12 @@
     <link rel="stylesheet" href="../css/quiz-frozen/base.css">
     <link rel="stylesheet" href="../css/quiz-frozen/components.css">
     <link rel="stylesheet" href="../css/theme.css"><!-- BCC palette tokens override the frozen purple ones -->
-    <link rel="stylesheet" href="../css/dark-navy.css">
     <link rel="stylesheet" href="../css/quiz.css">
+    <link rel="stylesheet" href="../css/loading.css">
 </head>
 <body>
-    <p style="padding:40px;text-align:center">Loading…</p>
+    <div class="bcc-loading bcc-loading--page" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div>
     <script type="module" src="../js/pages/quiz-player.js"></script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

@@ -1,0 +1,205 @@
+[
+ {
+  "group": "Messages",
+  "scenario": "Exact wording of the three required messages",
+  "expected": "A, B, C match the specification word for word",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Wrong password (auth/invalid-credential)",
+  "expected": "credentials",
+  "actual": "Incorrect Login ID or Password. Please check your credentials and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Wrong password (auth/wrong-password)",
+  "expected": "credentials",
+  "actual": "Incorrect Login ID or Password. Please check your credentials and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Unknown account (auth/user-not-found)",
+  "expected": "credentials",
+  "actual": "Incorrect Login ID or Password. Please check your credentials and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Auth user exists but BCC profile missing",
+  "expected": "not_found",
+  "actual": "No account found. Please check your Login ID and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Paused account, Auth user disabled",
+  "expected": "credentials",
+  "actual": "Incorrect Login ID or Password. Please check your credentials and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Paused account, server refuses",
+  "expected": "inactive",
+  "actual": "This account is inactive. Please contact the administrator.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Wrong portal",
+  "expected": "wrong_portal",
+  "actual": "This account is not registered for this login portal. Please choose the correct portal and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Too many attempts",
+  "expected": "too_many",
+  "actual": "Too many attempts. Please wait a few minutes and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Browser offline",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function unavailable (token signing)",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function internal error",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function deadline exceeded",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "fetch TypeError, no code",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Unknown error object",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "null / undefined thrown",
+  "expected": "network",
+  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "No internal text can leak",
+  "expected": "message never contains the raw error text, code or \"firebase\"",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Server failures are never called a wrong password",
+  "expected": "network/internal/unavailable/unknown never map to \"credentials\"",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "A LoginError passes through unchanged",
+  "expected": "same object",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Student on the Student portal",
+  "expected": "token + profile, role student, session id claim",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Teacher on the Teacher portal",
+  "expected": "role teacher",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Administrator session uses the Teacher portal",
+  "expected": "role admin",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Student account on the Teacher portal",
+  "expected": "permission-denied / wrong_portal",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Teacher account on the Student portal",
+  "expected": "permission-denied / wrong_portal",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Admin account on the Student portal",
+  "expected": "permission-denied / wrong_portal",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Inactive account",
+  "expected": "permission-denied / inactive, and NO session written",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "No BCC profile",
+  "expected": "not-found / no_profile",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Unsupported portal value (e.g. \"admin\")",
+  "expected": "invalid-argument",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "registerSession",
+  "scenario": "Token signing fails (IAM)",
+  "expected": "unavailable / token_signing, friendly text, other devices stay signed in, no orphan session",
+  "actual": "ok",
+  "pass": true
+ }
+]

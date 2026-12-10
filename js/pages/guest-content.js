@@ -96,25 +96,13 @@ if (location.hash === '#session-ended')
 // ---- 2a. toppers: rank = marks (highest first); ties broken by newer batch
 async function toppers() {
     try {
-        const rows = await Promise.all(
-            ['matric', 'intermediate'].map(l => run(
-                'site_toppers',
-                [eq('level', l), eq('is_published', true)],
-                [['marks', 'DESCENDING'], ['batch_year', 'DESCENDING']],
-                10
-            ))
-        );
+        const response = await fetch('/api/public-results');
+        if (!response.ok) throw new Error('Results unavailable');
+        const rows = await response.json();
         clearTimeout(window.bccToppersTimer);
-        const shape = r => r.map(t => [
-            t.name,
-            Number(t.marks),
-            t.bseb_roll || '—',
-            t.batch_year || '',
-            pub(t.photo_path),
-            t.school_note || ''
-        ]);
-        window.renderToppers('matricToppers', shape(rows[0]));
-        window.renderToppers('interToppers', shape(rows[1]));
+        const shape = items => items.map(item => ({ ...item, photo_path: pub(item.photo_path) }));
+        window.renderToppers('matricToppers', shape(rows.matric));
+        window.renderToppers('interToppers', shape(rows.intermediate));
     } catch {
         clearTimeout(window.bccToppersTimer);
         window.bccToppersFallback?.();
@@ -124,9 +112,16 @@ async function toppers() {
 async function hero() {
     try {
         const rows = (await get('site_hero')).filter(r => r.is_active !== false).sort((a, b) => a.slot - b.slot);
+        const images = document.querySelectorAll('.hero-slide img');
         rows.forEach(r => {
-            const img = document.querySelectorAll('.hero-slide img')[r.slot - 1];
-            if (img) img.src = pub(r.image_path);
+            const img = images[r.slot - 1];
+            const url = pub(r.image_path);
+            if (!img || !url) return;
+            // Keep responsive delivery when a published slot points to its bundled photo.
+            if (url === `assets/hero/hero-${r.slot}.png`) return;
+            img.removeAttribute('srcset');
+            img.removeAttribute('sizes');
+            img.src = url;
         });
     } catch {
         /* keep default images */
@@ -153,7 +148,7 @@ function eventCard(ev) {
         : `<div class="event-slide placeholder"><i class="fa-solid ${esc(ev.icon || 'fa-images')}" aria-hidden="true"></i></div>`;
     const sub = esc(ev.description || (imgs.length ? '' : 'Photos coming soon'));
     return `<article class="event-card${imgs.length ? '' : ' no-photo'}" aria-label="${esc(ev.title)}">
-    <div class="event-slider" tabindex="0">${slides}</div>
+    <div class="event-slider" tabindex="0"><div class="event-track">${slides}</div></div>
     ${imgs.length > 1 ? `<div class="ev-dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
     <button class="ev-nav prev" type="button" aria-label="Previous photo" disabled><i class="fa-solid fa-chevron-left"></i></button>
     <button class="ev-nav next" type="button" aria-label="Next photo"><i class="fa-solid fa-chevron-right"></i></button>` : ''}
@@ -161,55 +156,71 @@ function eventCard(ev) {
   </article>`;
 }
 function wireSlider(card) {
-    const sl = card.querySelector('.event-slider'),
-          n = card.querySelectorAll('.event-slide').length;
-    if (!sl || n < 2) return;
-    const dots = [...card.querySelectorAll('.ev-dots i')],
-          prev = card.querySelector('.ev-nav.prev'),
-          next = card.querySelector('.ev-nav.next'),
-          count = card.querySelector('.event-count');
-    const idx = () => Math.max(0, Math.min(n - 1, Math.round(sl.scrollLeft / sl.clientWidth)));
-    const sync = () => {
-        const i = idx();
-        dots.forEach((d, k) => d.classList.toggle('on', k === i));
-        prev.disabled = i === 0;
-        next.disabled = i === n - 1;
-        if (count) count.textContent = `${i + 1} / ${n}`;
+    const slider = card.querySelector('.event-slider');
+    const track = slider.querySelector('.event-track');
+    const dots = [...card.querySelectorAll('.ev-dots i')];
+    const total = track.childElementCount;
+    if (total < 2) return;
+
+    const previous = card.querySelector('.ev-nav.prev');
+    const next = card.querySelector('.ev-nav.next');
+    const count = card.querySelector('.event-count');
+    let active = 0;
+    const move = (offset = 0) => {
+        track.style.transform = `translateX(calc(${-active * 100}% + ${offset}px))`;
     };
-    const go = i => sl.scrollTo({ left: i * sl.clientWidth, behavior: 'smooth' });
-    sl.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
-    prev.addEventListener('click', () => go(idx() - 1));
-    next.addEventListener('click', () => go(idx() + 1));
-    sl.addEventListener('keydown', e => {
-        if (e.key === 'ArrowRight') {
-            e.preventDefault();
-            go(idx() + 1);
-        }
-        if (e.key === 'ArrowLeft') {
-            e.preventDefault();
-            go(idx() - 1);
-        }
-    });
-    // mouse drag (touch screens already swipe natively)
-    let down = null;
-    sl.addEventListener('pointerdown', e => {
-        if (e.pointerType !== 'mouse' || e.button !== 0) return;
-        down = { x: e.clientX, left: sl.scrollLeft };
-        sl.classList.add('grabbing');
-        sl.setPointerCapture(e.pointerId);
-    });
-    sl.addEventListener('pointermove', e => {
-        if (down) sl.scrollLeft = down.left - (e.clientX - down.x);
-    });
-    const end = () => {
-        if (!down) return;
-        down = null;
-        sl.classList.remove('grabbing');
-        go(idx());
+    const go = index => {
+        active = Math.max(0, Math.min(total - 1, index));
+        move();
+        dots.forEach((dot, i) => dot.classList.toggle('on', i === active));
+        previous.disabled = active === 0;
+        next.disabled = active === total - 1;
+        count.textContent = `${active + 1} / ${total}`;
     };
-    sl.addEventListener('pointerup', end);
-    sl.addEventListener('pointercancel', end);
+    previous.addEventListener('click', () => go(active - 1));
+    next.addEventListener('click', () => go(active + 1));
+    slider.addEventListener('keydown', event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        go(active + (event.key === 'ArrowRight' ? 1 : -1));
+    });
+
+    // Keep vertical touch gestures native. There is no nested scroll container to consume them.
+    let drag = null;
+    slider.addEventListener('pointerdown', event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        drag = { id: event.pointerId, x: event.clientX, y: event.clientY, offset: 0 };
+    });
+    slider.addEventListener('pointermove', event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const dx = event.clientX - drag.x;
+        const dy = event.clientY - drag.y;
+        if (!drag.horizontal) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+            if (Math.abs(dy) >= Math.abs(dx)) { drag = null; return; }
+            drag.horizontal = true;
+            slider.classList.add('grabbing');
+            slider.setPointerCapture(event.pointerId);
+        }
+        drag.offset = dx;
+        const atEdge = (active === 0 && dx > 0) || (active === total - 1 && dx < 0);
+        move(atEdge ? dx * .2 : dx);
+    });
+    const end = event => {
+        if (!drag || event.pointerId !== drag.id) return;
+        const { horizontal, offset } = drag;
+        drag = null;
+        if (!horizontal) return;
+        slider.classList.remove('grabbing');
+        go(event.type === 'pointerup' && Math.abs(offset) >= 35 ? active + (offset < 0 ? 1 : -1) : active);
+    };
+    slider.addEventListener('pointerup', end);
+    slider.addEventListener('pointercancel', end);
+    slider.addEventListener('lostpointercapture', event => {
+        if (event.target === slider) end(event);
+    });
 }
+
 async function events() {
     const host = document.getElementById('eventRows');
     if (!host) return;

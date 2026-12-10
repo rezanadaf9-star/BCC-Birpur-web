@@ -6,7 +6,12 @@ const P = new URLSearchParams(location.search),
       $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const show = m => {
-    $('loading').textContent = m;
+    const loading = $('loading');
+    const message = loading.querySelector('p');
+    loading.removeAttribute('aria-label');
+    message.removeAttribute('data-loading-label');
+    message.dataset.loadingNotice = '';
+    message.textContent = m;
 };
 try {
     const me = await requireRole(['teacher', 'admin']);

@@ -69,5 +69,5 @@ $('#go').onclick = () => {
     const q = new URLSearchParams({ class: $('#cls').value });
     if ($('#stu').value) q.set('student', $('#stu').value);
     if (!$('#mrow').classList.contains('hidden')) q.set('month', $('#month').value);
-    window.open(`${ROOT}print/${$('#doc').value}.html?${q}`, '_blank');
+    window.open(`${ROOT}print/${$('#doc').value}.html?${q}`, '_blank', 'noopener,noreferrer');
 };

@@ -106,10 +106,15 @@ body {
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 185mm;
+    width: min(250px, 75%);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    border-radius: 50%;
     transform: translate(-50%, -50%);
-    opacity: .085;
+    opacity: .135;
     pointer-events: none;
+    z-index: 0;
 }
 
 .gs .inner {
@@ -239,28 +244,75 @@ body {
 
 .gs .sign {
     display: flex;
-    justify-content: space-between;
-    margin-top: auto;
-    padding: 0 0 6mm;
+    justify-content: center;
+    flex: 0 0 auto;
 }
 
-.gs .sign div {
-    width: 62mm;
+.gs .principal-signature {
+    width: min(62mm, 95%);
     text-align: center;
-    border-top: .3mm solid var(--navy);
     font: 700 2.8mm Arial;
     color: var(--navy);
-    padding-top: 1mm;
-    position: relative;
 }
 
-.gs .sign img {
-    position: absolute;
-    left: 50%;
-    bottom: 7mm;
-    height: 14mm;
-    transform: translateX(-50%);
-    mix-blend-mode: multiply;
+.gs .signature-space {
+    height: 80px;
+    display: flex;
+    align-items: end;
+    justify-content: center;
+}
+
+.gs .signature-space img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+}
+
+.gs .signature-label {
+    border-top: .3mm solid var(--navy);
+    padding-top: 1mm;
+}
+
+.gs-exam-results {
+    margin: 1mm 0 2mm;
+}
+
+.gs .gs-exam-results th,
+.gs .gs-exam-results td {
+    height: 5mm;
+    overflow-wrap: anywhere;
+}
+.gs .gs-exam-results thead th {
+    background: var(--navy);
+    color: #fff;
+}
+.gs-exam-results thead th:first-child {
+    width: 47%;
+}
+.gs-exam-results thead th:nth-child(2) {
+    width: 14%;
+}
+
+.gs-editor {
+    width: min(297mm, 96vw);
+    margin: 8px auto;
+    background: #fff;
+    padding: 8px 12px;
+}
+.gs-editor form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 8px;
+    padding-top: 8px;
+}
+.gs-editor label {
+    display: grid;
+    gap: 3px;
+}
+@media print {
+    .gs-editor { display: none; }
 }
 
 .gs .side {
@@ -324,9 +376,13 @@ body {
 .cv .f {
     position: absolute;
     color: #0d0a3a;
+    font-family: 'Great Vibes', 'URW Chancery L', 'Segoe Script', cursive;
+    font-weight: 400;
     white-space: nowrap;
     overflow: hidden;
-    line-height: 1;
+    line-height: 1.18;
+    padding-bottom: 1px;
+    -webkit-text-stroke: .2px currentColor;
 }
 
 .cv .ses {
@@ -334,7 +390,7 @@ body {
     right: 0;
     top: 42.0%;
     text-align: center;
-    font: 700 3.3mm Georgia, serif;
+    font-size: 4.3mm;
     letter-spacing: .2mm;
     color: #1b1464;
 }
@@ -342,22 +398,22 @@ body {
 .cv .nm {
     left: 32.3%;
     width: 58%;
-    top: 78.6%;
-    font-size: 9.6mm;
+    top: 79.8%;
+    font-size: 8.4mm;
 }
 
 .cv .rl {
     left: 24%;
     width: 28%;
-    top: 85.4%;
-    font-size: 9mm;
+    top: 86.5%;
+    font-size: 8.4mm;
 }
 
 .cv .cl {
     left: 76.5%;
     width: 15%;
-    top: 85.4%;
-    font-size: 9mm;
+    top: 86.5%;
+    font-size: 8.4mm;
 }
 
 /* ---- fee receipts (black & white, 4 per page) ---- */
@@ -557,12 +613,12 @@ body {
 }
 
 
-.gs .sign img.missing { display: none; }
 
-/* few subjects: the marks table grows to use the page (rows share the free height); many subjects: rows keep --rh and the table is simply shorter */
-.gs .tw { flex: 1 1 auto; min-height: 0; display: flex; margin-bottom: 3mm; }
-.gs .tw > table { height: 100%; }
+/* Size the marks table by its rows so it cannot overlap the grade summary. */
+.gs .tw { position: relative; isolation: isolate; flex: 0 0 auto; display: flex; margin-bottom: 2mm; }
+.gs .tw > table { position: relative; z-index: 1; }
+.gs .tw :is(.exn, .sbj, td.v) { font-size: min(4.3mm, calc(var(--rh) * .66)) !important; overflow-wrap: anywhere; }
 .gs .big { height: 11mm !important; }
 .gs .side table { margin-bottom: 3.5mm; }
 .gs .legend { margin-bottom: 3.5mm; }
-.gs .sign { margin-top: 5mm; padding-bottom: 3mm; }
+.gs .sign { margin-top: auto; padding-top: 2mm; }

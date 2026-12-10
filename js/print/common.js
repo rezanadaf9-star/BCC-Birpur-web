@@ -13,11 +13,13 @@ export const ddmmyyyy = d => {
 };
 export const monthName = ym => new Date(ym + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 /** Shell for every print page: toolbar + pages. Any signed-in role may open it; the database decides what each role can load. */
-export async function start(titleText, build) {
+export async function start(titleText, build, roles = ['student', 'teacher', 'admin']) {
     document.title = titleText + ' · BCC';
-    document.body.innerHTML = `<div class="toolbar"><span>${esc(titleText)}</span><button onclick="print()">Print</button></div><div id="out"><p class="msg">Preparing…</p></div>`;
+    const loading = document.querySelector('.bcc-loading--page');
+    document.body.innerHTML = `<div class="toolbar"><span>${esc(titleText)}</span><button onclick="print()">Print</button></div><div id="out"></div>`;
+    if (loading) document.getElementById('out').append(loading);
     try {
-        const me = await requireRole(['student', 'teacher', 'admin']);
+        const me = await requireRole(roles);
         const html = await build(me);
         document.getElementById('out').innerHTML = html || '<p class="msg">Nothing to print for this selection.</p>';
     } catch (e) {

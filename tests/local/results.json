@@ -185,8 +185,8 @@
   "feature": "Attendance",
   "scenario": "Percentage and low-attendance list",
   "expected": "B 100%, others 0%; threshold works",
-  "actual": "FAILED: Expected values to be loosely deep-equal:\n\n[\n  206,\n  1,\n  0.5\n]\n\nshould loosely deep-equal\n\n[\n  1,\n  1,\n  100\n]",
-  "pass": false
+  "actual": "ok",
+  "pass": true
  },
  {
   "feature": "Attendance",
@@ -260,6 +260,13 @@
  },
  {
   "feature": "Fees",
+  "scenario": "One line per invoice category",
+  "expected": "duplicate categories are refused before any balance changes",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "feature": "Fees",
   "scenario": "Second payment gets the next receipt number",
   "expected": "R-1002",
   "actual": "ok",
@@ -276,8 +283,8 @@
   "feature": "Fees",
   "scenario": "Running totals",
   "expected": "billed and paid totals match the ledger",
-  "actual": "FAILED: {\n  operand: 600\n} == 1000",
-  "pass": false
+  "actual": "ok",
+  "pass": true
  },
  {
   "feature": "Fees",
@@ -360,6 +367,13 @@
   "feature": "Quizzes",
   "scenario": "Student result with explanations after submission",
   "expected": "correct answers revealed only now",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "feature": "Quizzes",
+  "scenario": "Scheduled quiz releases answer review after closing",
+  "expected": "summary available first; detailed answers become available after close",
   "actual": "ok",
   "pass": true
  },

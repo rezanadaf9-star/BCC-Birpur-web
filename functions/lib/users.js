@@ -3,6 +3,7 @@
 // admin pages keep working: { type:'student'|'teacher'|'parent', ... } or { action:'set-status'|... }.
 const { onCall } = require('./safe-call');
 const {
+    admin,
     db,
     auth,
     HttpsError,
@@ -17,10 +18,14 @@ const {
     bad,
     claimsFromUser,
     requireSession,
+    validSessionId,
     audit,
     revokeAllSessions,
     currentSession
 } = require('./common');
+
+const { jpegBytes } = require('./media-readers');
+const { pendingPushCleanup } = require('./push-delivery');
 
 const classCode = c => (c > 0 ? pad2(c) : ({ '-3': 'NU', '-2': 'LK', '-1': 'UK' })[String(c)]);
 const ALREADY_EXISTS = 6;
@@ -195,7 +200,8 @@ async function createTeacher(actor, b) {
                 qualification: str(b.qualification, 'Qualification', { max: 200 }),
                 subjects: str(b.subjects, 'Subjects', { max: 200 }),
                 address: str(b.address, 'Address', { max: 300 }),
-                assignments
+                assignments,
+                assigned_class_nos: assignments.map(a => a.class_no)
             }
         };
         const batch = db.batch();
@@ -266,12 +272,13 @@ async function setStatus(actor, b) {
     const s = await ref.get();
     if (!s.exists || s.get('role') === 'admin') throw new HttpsError('not-found', 'Account not found.');
     const status = b.is_active ? 'active' : (b.status === 'left' ? 'left' : 'paused');
-    const patch = { is_active: b.is_active };
+    const patch = { is_active: b.is_active, push_cleanup_version: pendingPushCleanup() };
     if (s.get('role') === 'student') {
         patch['student.status'] = status;
         patch['student.left_on'] = b.is_active ? null : nowIso().slice(0, 10);
     }
-    await ref.update(patch);
+    if (b.is_active) await ref.update(patch);
+    else await revokeAllSessions(id, patch);
     if (s.get('role') === 'student') {
         const en = await db
             .collection(`users/${id}/enrollments`)
@@ -282,7 +289,6 @@ async function setStatus(actor, b) {
         if (!en.empty) await batch.commit();
     }
     await auth.updateUser(id, { disabled: !b.is_active });
-    if (!b.is_active) await revokeAllSessions(id); // paused = signed out everywhere, history kept
     await audit(actor, b.is_active ? 'account_reactivated' : 'account_paused', id, { status });
     return { ok: true, is_active: b.is_active };
 }
@@ -319,7 +325,11 @@ async function setTeacherClasses(actor, b) {
     const ref = db.doc(`users/${id}`);
     const s = await ref.get();
     if (!s.exists || s.get('role') !== 'teacher') throw new HttpsError('not-found', 'Teacher account not found.');
-    await ref.update({ 'teacher.assignments': assignments });
+    await ref.update({
+        'teacher.assignments': assignments,
+        'teacher.assigned_class_nos': assignments.map(a => a.class_no),
+        push_cleanup_version: pendingPushCleanup()
+    });
     const u = { ...s.data(), teacher: { ...s.get('teacher'), assignments } };
     await auth.setCustomUserClaims(id, claimsFromUser(u));
     await revokeAllSessions(id); // new class list lives in the token: teacher signs in again
@@ -333,6 +343,17 @@ exports.adminUsers = onCall(callOpts, async request => {
     if (b.action === 'set-status') return setStatus(me.uid, b);
     if (b.action === 'reset-student-password') return resetPassword(me.uid, me.uid, b, 'student');
     if (b.action === 'reset-password') return resetPassword(me.uid, me.uid, b, 'teacher');
+    if (b.action === 'set-super15-grants') {
+        const id = str(b.user_id, 'Teacher', { min: 1, max: 128 });
+        if (!/^[A-Za-z0-9_-]+$/.test(id)) throw bad('Invalid teacher.');
+        const ref = db.doc(`users/${id}`);
+        if ((await ref.get()).get('role') !== 'teacher') throw new HttpsError('not-found', 'Teacher account not found.');
+        const fields = ['roster', 'read_chat', 'post_chat', 'read_materials', 'publish', 'meetings', 'manage_meetings'];
+        const grants = Object.fromEntries(fields.map(key => [key, b.grants?.[key] === true]));
+        await ref.update({ 'teacher.super15': grants });
+        await audit(me.uid, 'super15_teacher_grants_set', id, grants);
+        return { ok: true };
+    }
     if (b.action === 'set-teacher-classes') return setTeacherClasses(me.uid, b);
     if (b.type === 'teacher') return createTeacher(me.uid, b);
     if (b.type === 'student') return createStudent(me.uid, b);
@@ -401,6 +422,25 @@ exports.setProfilePhoto = onCall(callOpts, async request => {
     const s = await ref.get();
     if (!s.exists) throw new HttpsError('not-found', 'Account not found.');
     const path = `${target}.jpg`;
+    await ref.update({ photo_path: path, photo_version: Date.now() });
+    return { ok: true, photo_path: path };
+});
+
+/** Web photo updates use a server write so the browser never creates a download token. */
+exports.uploadWebProfilePhoto = onCall(callOpts, async request => {
+    const me = await requireSession(request);
+    const b = request.data || {};
+    const target = b.user_id ?? me.uid;
+    if (!validSessionId(target)) throw bad('Invalid photo owner.');
+    if (target !== me.uid && me.role !== 'admin') throw new HttpsError('permission-denied', 'You cannot change this photo.');
+    const ref = db.doc(`users/${target}`);
+    if (!(await ref.get()).exists) throw new HttpsError('not-found', 'Account not found.');
+    const bytes = jpegBytes(b.image_b64);
+    const path = `${target}.jpg`;
+    await admin.storage().bucket().file(`student-photos/${path}`).save(bytes, {
+        resumable: false,
+        metadata: { contentType: 'image/jpeg', cacheControl: 'private, no-store' }
+    });
     await ref.update({ photo_path: path, photo_version: Date.now() });
     return { ok: true, photo_path: path };
 });

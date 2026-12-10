@@ -190,7 +190,7 @@ if (!classNo) {
                         }
                     ],
                     onSubmit: async (v, mm) => {
-                        await uploadProfilePhoto(s.user_id, await compressImage(v.f), s.user_id);
+                        await uploadProfilePhoto(s.user_id, await compressImage(v.f));
                         mm.remove();
                         toast('Photo updated.', 'ok');
                         load(true);

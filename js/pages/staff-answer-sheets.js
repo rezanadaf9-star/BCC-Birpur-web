@@ -38,7 +38,7 @@ else if (!stuId) {
         $$('[data-o]').forEach(b => b.onclick = async () => {
             const a = data.find(x => x.id === b.dataset.o);
             try {
-                window.open(await fileBlobUrl(a.file_path, 'answer-sheets'), '_blank');
+                window.open(await fileBlobUrl(a.file_path, 'answer-sheets'), '_blank', 'noopener,noreferrer');
             } catch {
                 toast('Could not open.', 'err');
             }

@@ -5,13 +5,15 @@
 //   lectures/{id}/comments/{id}    discussion under a lecture
 const { onCall } = require('./safe-call');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
+const { convertDocx } = require('./bcc-enotes-docx');
+const { validateBlocks } = require('./bcc-enotes');
 const {
     admin,
     db,
     HttpsError,
     REGION,
     callOpts,
-    throttle,
+    createRateLimited,
     nowIso,
     int,
     str,
@@ -24,7 +26,8 @@ const {
 } = require('./common');
 
 const TYPES = ['lectures', 'notes', 'homework'];
-const FILE_EXT = ['pdf', 'jpg', 'jpeg', 'png'],
+const FILE_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'docx'],
+      MAX_WORD_BYTES = 6 * 1024 * 1024,
       MAX_BYTES = 15 * 1024 * 1024;
 const LINK_OK = {
     gdrive: /(drive|docs)\.google\.com/i,
@@ -43,22 +46,50 @@ const istText = iso => new Date(iso).toLocaleString('en-IN', {
 const istTime = iso => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
 
 const bucket = () => admin.storage().bucket();
-/** The file must exist, be inside this class's folder, and be a PDF/JPG/PNG under 15 MB. Anything else is deleted. */
+/** Files stay in their class folder. Word documents are parsed before the content is published. */
 async function checkFile(path, type, classNo) {
     const prefix = `${type}/${classNo}/`;
     if (typeof path !== 'string' || !path.startsWith(prefix) || path.includes('..')) throw bad('Invalid file.');
     const ext = path.split('.').pop().toLowerCase();
+    if (!FILE_EXT.includes(ext)) throw bad('Files must be PDF, JPG, PNG or DOCX.');
     const f = bucket().file(`bcc-content/${path}`);
     const [exists] = await f.exists();
     if (!exists) throw bad('The file was not uploaded. Please try again.');
     const [m] = await f.getMetadata();
-    if (!FILE_EXT.includes(ext) || Number(m.size) > MAX_BYTES) {
+    if (Number(m.size) > (ext === 'docx' ? MAX_WORD_BYTES : MAX_BYTES)) {
         await f.delete().catch(() => {});
-        throw bad('Files must be PDF, JPG or PNG, up to 15 MB.');
+        throw bad(ext === 'docx' ? 'Word documents may be up to 6 MB.' : 'Files may be up to 15 MB.');
+    }
+    if (ext === 'docx') {
+        let document;
+        try {
+            const [source] = await f.download();
+            const { blocks, images, warnings } = convertDocx(source);
+            const imageBytes = images.reduce((sum, image) => sum + image.data.length, 0);
+            if (imageBytes > MAX_WORD_BYTES) throw bad('Embedded images exceed 6 MB. Reduce their size in Word.');
+            document = {
+                blocks: validateBlocks(blocks, { privateImages: true }),
+                images: images.map(img => ({
+                    type: img.ext === 'jpg' ? 'jpeg' : img.ext,
+                    data: img.data.toString('base64')
+                })),
+                warnings
+            };
+        } catch (error) {
+            if (error instanceof HttpsError) throw error;
+            throw bad('This file could not be read as a Word document.');
+        }
+        await bucket().file(`bcc-content/${path}.json`).save(JSON.stringify(document), {
+            contentType: 'application/json', resumable: false, metadata: { cacheControl: 'private, no-store' }
+        });
     }
     return { ext, size: Number(m.size) };
 }
-const dropFile = p => (p ? bucket().file(`bcc-content/${p}`).delete().catch(() => {}) : null);
+async function dropFile(path) {
+    if (!path) return;
+    const names = /\.docx$/i.test(path) ? [path, path + '.json'] : [path];
+    await Promise.allSettled(names.map(p => bucket().file(`bcc-content/${p}`).delete()));
+}
 const typeOf = v => {
     if (!TYPES.includes(v)) throw bad('Unknown content type.');
     return v;
@@ -108,7 +139,7 @@ exports.saveContent = onCall(callOpts, async request => {
         }
     } else {
         if (!['upload', 'gdrive', 'onedrive'].includes(src))
-            throw bad('Upload a PDF, JPG or PNG file, or paste a Google Drive / OneDrive share link.');
+            throw bad('Upload a PDF, JPG, PNG or DOCX file, or paste a Google Drive / OneDrive share link.');
         if (src === 'upload') {
             const f = await checkFile(b.file_path, type, classNo);
             Object.assign(row, { file_path: b.file_path, file_type: f.ext, file_size: f.size, source_type: 'upload' });
@@ -269,9 +300,8 @@ exports.lectureReschedule = onCall(callOpts, async request => {
 /** A comment or reply under a lecture. Name and role come from the server, never from the browser. */
 exports.postLectureComment = onCall(callOpts, async request => {
     const me = await requireSession(request, ['student', 'teacher', 'admin']);
-    throttle(me.uid, 'comment', 8, 30000);
     const b = request.data || {};
-    const body = String(b.body || '').trim();
+    const body = typeof b.body === 'string' ? b.body.trim() : '';
     if (body.length < 1 || body.length > 500) throw bad('A comment must be 1 to 500 characters.');
     const l = await db.doc(`lectures/${String(b.lecture_id || '')}`).get();
     if (!l.exists) throw new HttpsError('not-found', 'Lecture not found.');
@@ -279,7 +309,7 @@ exports.postLectureComment = onCall(callOpts, async request => {
     if (me.role === 'student' ? me.token.classNo !== classNo : !classAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to comment here.');
     const u = await db.doc(`users/${me.uid}`).get();
-    const ref = await db.collection(`lectures/${l.id}/comments`).add({
+    const ref = await createRateLimited(me.uid, 'comment', 8, `lectures/${l.id}/comments`, {
         lecture_id: l.id,
         class_no: classNo,
         user_id: me.uid,

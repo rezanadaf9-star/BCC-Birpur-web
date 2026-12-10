@@ -112,17 +112,17 @@ const ICON = {
 };
 
 export async function mountShell({ role, active, title, subtitle = '' }) {
-    const [me, attOn] = await Promise.all([requireRole([role]), attendanceEnabled()]);
-    if (!attOn && ATTENDANCE_PAGES.includes(active)) {
-        location.replace('dashboard.html');
-        await new Promise(() => {});
-    } // attendance is switched off
+    const [me, attOn] = await Promise.all([requireRole([role]), attendanceEnabled({ fresh: ATTENDANCE_PAGES.includes(active) })]);
     const [feats, isS15, unread, avatarUrl] = await Promise.all([
         role === 'student' ? myFeatures() : null,
         role === 'student' ? isSuper15Member() : false,
         role === 'student' ? unreadCount() : 0,
         photo(me.student?.photo_path || me.photo_path)
     ]);
+    if (ATTENDANCE_PAGES.includes(active) && (!attOn || (role === 'student' && !feats.has('attendance')))) {
+        location.replace('dashboard.html');
+        await new Promise(() => {});
+    }
     const allowed = NAVS[role].filter(item => (!item.feature || !feats || feats.has(item.feature))
         && (!item.super15 || isS15)
         && (attOn || !ATTENDANCE_PAGES.includes(item.href)));
@@ -145,12 +145,22 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
         ${center === 'learn' && connectItems.length ? `<li class="nav-sep"></li><li><a href="${connectItems[0].href}"><i class="fa-solid fa-user-group"></i>Connect</a></li>` : ''}
         ${center === 'connect' && learnItems.length ? `<li class="nav-sep"></li><li><a href="${learnItems[0].href}"><i class="fa-solid fa-graduation-cap"></i>Learn (Classroom)</a></li>` : ''}
         ${center === 'main' ? '<li><a href="#" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i>Logout</a></li>' : '<li class="nav-sep"></li><li><a href="dashboard.html" class="nav-back"><i class="fa-solid fa-arrow-left"></i>Back to Dashboard</a></li>'}</ul>
-      ${center === 'main' ? `<div class="trophy-card"><div><img src="${ROOT}bcc-assets/trophy.png" alt=""><h4>Keep learning, keep growing.</h4><p>You are capable of amazing things.</p></div></div>` : ''}
+      <div class="motivation">
+
+        <img src="${ROOT}bcc-assets/trophy.png" alt="">
+
+        <h3>Keep Learning,<br>Keep Growing!</h3>
+
+        <p>
+          You are capable of amazing things!
+        </p>
+
+      </div>
     </aside>
     <div class="main">
       <header class="topbar">
         <div class="top-left">
-          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu">${ICON.menu}</button>
+          <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">${ICON.menu}</button>
           <h1>${role === 'student' && active === 'dashboard.html' ? `${greet()}, ${esc(first)}` : esc(title)}<small>${role === 'student' && active === 'dashboard.html' ? fmtDate() : esc(subtitle)}</small></h1>
         </div>
         <div class="top-actions">
@@ -236,10 +246,23 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
             event.preventDefault();
             logout();
         };
+    const narrow = matchMedia('(max-width: 860px)');
+    const sidebar = $('#sidebar');
+    const menuButton = $('#menuBtn');
     const nav = open => {
-        $('#sidebar').classList.toggle('open', open);
+        const wasOpen = sidebar.classList.contains('open');
+        sidebar.classList.toggle('open', open);
+        sidebar.inert = narrow.matches && !open;
         $('#navScrim').classList.toggle('show', open);
+        menuButton.setAttribute('aria-expanded', String(open));
+        $('.app .main').inert = open;
+        document.body.classList.toggle('nav-open', open);
+        if ($('#fab')) $('#fab').inert = open;
+        if (open) $('#navClose').focus();
+        else if (wasOpen && narrow.matches) menuButton.focus();
     };
+    nav(false);
+    narrow.addEventListener('change', () => nav(false));
     $('#menuBtn').onclick = () => nav(!$('#sidebar').classList.contains('open'));
     $('#navScrim').onclick = $('#navClose').onclick = () => nav(false);
     document.addEventListener('keydown', e => {

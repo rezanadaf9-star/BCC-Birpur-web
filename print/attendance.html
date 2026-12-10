@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
+    <script id="bcc-prepaint">try{document.documentElement.dataset.theme=localStorage.getItem("bcc-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Attendance notice · BCC</title>
     <link rel="icon" href="../bcc-assets/favicon-32x32.png">
@@ -22,12 +23,13 @@
             }
         }
     </style>
+    <link rel="stylesheet" href="../css/loading.css">
 </head>
 <body>
     <div class="toolbar">
         <button onclick="window.print()">Print / Save as PDF</button><span style="margin-left:12px;font:12px Arial;color:#555">Tip: click the remark or the parent request text to edit it before printing.</span>
     </div>
-    <p class="msg" id="loading">Preparing the notice…</p>
+    <div class="bcc-loading bcc-loading--page" id="loading" role="status" aria-label="Page loading"><span class="bcc-pulse" aria-hidden="true"><i></i><i></i><i></i></span><p data-loading-label>Brilliant Coaching Centre</p></div>
     <main class="sheet" id="report" hidden>
         <header class="masthead">
             <img class="logo" id="logo" alt="BCC logo">
@@ -110,5 +112,6 @@
         </footer>
     </main>
     <script type="module" src="../js/print/attendance.js"></script>
+    <script src="../js/page-loading.js" defer></script>
 </body>
 </html>

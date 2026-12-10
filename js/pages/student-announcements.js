@@ -11,15 +11,8 @@ const { me, content } = await mountShell({
     subtitle: 'Notices and notifications'
 });
 let tab = 'ann';
-content.innerHTML = `<div style="display:flex;gap:8px"><button class="btn sm" data-t="ann">Announcements</button><button class="btn sm ghost" data-t="not">Notifications</button></div><section class="card" id="v">${skeleton(4)}</section>`;
-const COL = {
-    navy: 'var(--navy)',
-    yellow: 'var(--yellow)',
-    green: 'var(--green)',
-    red: 'var(--red)',
-    blue: 'var(--blue)',
-    orange: 'var(--orange)'
-};
+content.classList.add('notices-reference');
+content.innerHTML = `<div class="notice-switcher"><button class="btn sm" data-t="ann">Announcements</button><button class="btn sm ghost" data-t="not">Notifications</button></div><section id="v">${skeleton(4)}</section>`;
 const ICON = {
     lecture: 'fa-circle-play',
     note: 'fa-book-open',
@@ -45,13 +38,23 @@ async function ann() {
             )
         ))
     );
+    if (tab !== 'ann') return;
     const data = parts
         .flat()
         .filter(a => a.publish_at <= nowIso)
         .sort((a, b) => b.publish_at.localeCompare(a.publish_at));
     $('#v').innerHTML = (data || []).length
         ? data.map(
-            a => `<div style="padding:14px 16px;margin-bottom:12px;border-radius:14px;border-left:6px solid ${COL[a.accent] || COL.navy};background:var(--yellow-wash)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(a.title)}</b><small style="color:var(--muted)">${new Date(a.publish_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</small></div>${a.headline ? `<div style="font-weight:500;margin-top:2px">${esc(a.headline)}</div>` : ''}<div style="white-space:pre-wrap;margin-top:6px">${esc(a.body)}</div></div>`
+            a => `<article class="notice-card${['yellow', 'red', 'orange'].includes(a.accent) ? ' important' : ''}">
+                <div class="notice-icon" aria-hidden="true"><i class="fa-solid fa-bullhorn"></i></div>
+                <div class="notice-content"><h2>${esc(a.title)}</h2>
+                    ${a.headline ? `<p><strong>${esc(a.headline)}</strong></p>` : ''}
+                    <p class="notice-message">${esc(a.body)}</p>
+                    <time class="date" datetime="${esc(a.publish_at)}"><i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                        ${new Date(a.publish_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </time>
+                </div>
+            </article>`
         ).join('')
         : empty('fa-bullhorn', 'No announcements right now.');
 }
@@ -68,6 +71,7 @@ async function notes() {
         ),
         qrows(query(col('users', me.id, 'notif_reads'), where('notif_created_at', '>', seen)))
     ]);
+    if (tab !== 'not') return;
     const read = new Set(rd.map(x => x.id));
     n.forEach(x => {
         if (x.created_at <= seen) read.add(x.id);
@@ -75,7 +79,7 @@ async function notes() {
     const unread = (n || []).filter(x => !read.has(x.id)).length;
     $('#v').innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${unread} unread</b><button class="btn ghost sm" id="all" ${unread ? '' : 'disabled'}>Mark all as read</button></div>` + ((n || []).length
         ? n.map(
-            x => `<a href="#" data-i="${x.id}" style="display:flex;gap:12px;padding:12px;border-radius:12px;margin-bottom:6px;background:${read.has(x.id) ? 'transparent' : 'var(--yellow-wash)'}"><span class="stat"><span class="ico ${read.has(x.id) ? '' : 'y'}" style="width:38px;height:38px;font-size:15px"><i class="fa-solid ${ICON[x.kind] || 'fa-bell'}"></i></span></span><div><b style="font-weight:${read.has(x.id) ? 500 : 600}">${esc(x.title)}</b><div style="font-size:13px;color:var(--muted)">${esc(x.body || '')}</div><small style="color:var(--muted)">${new Date(x.created_at).toLocaleString('en-IN')}</small></div></a>`
+            x => `<a href="#" data-i="${esc(x.id)}" style="display:flex;gap:12px;padding:12px;border-radius:12px;margin-bottom:6px;background:${read.has(x.id) ? 'transparent' : 'var(--yellow-wash)'}"><span class="stat"><span class="ico ${read.has(x.id) ? '' : 'y'}" style="width:38px;height:38px;font-size:15px"><i class="fa-solid ${ICON[x.kind] || 'fa-bell'}"></i></span></span><div><b style="font-weight:${read.has(x.id) ? 500 : 600}">${esc(x.title)}</b><div style="font-size:13px;color:var(--muted)">${esc(x.body || '')}</div><small style="color:var(--muted)">${new Date(x.created_at).toLocaleString('en-IN')}</small></div></a>`
         ).join('')
         : empty('fa-bell', 'No notifications yet.'));
     const mark = async ids => {
@@ -107,11 +111,18 @@ async function notes() {
         else notes();
     });
 }
+const showTab = async t => {
+    try {
+        await (t === 'ann' ? ann() : notes());
+    } catch {
+        if (tab === t) $('#v').innerHTML = empty('fa-wifi', 'Could not load this section. Switch tabs or refresh to try again.');
+    }
+};
 const go = t => {
     tab = t;
     $$('[data-t]').forEach(b => b.classList.toggle('ghost', b.dataset.t !== t));
     $('#v').innerHTML = skeleton(3);
-    t === 'ann' ? ann() : notes();
+    showTab(t);
 };
 $$('[data-t]').forEach(b => b.onclick = () => go(b.dataset.t));
 go(new URLSearchParams(location.search).get('tab') === 'notifications' ? 'not' : 'ann');
@@ -128,7 +139,7 @@ onSnapshot(
             first = false;
             return;
         }
-        if (tab === 'not') notes();
+        if (tab === 'not') showTab('not');
     },
     () => {}
 );

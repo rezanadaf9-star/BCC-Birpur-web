@@ -35,8 +35,8 @@ content.innerHTML = `<div class="cs-page">
       <a href="profile.html" class="my-goal"><i class="fa-solid fa-pen"></i> Edit My Goal</a></div></div>
     <div class="table-scroll"><table><thead><tr><th>Rank</th><th>Student</th><th>Roll No.</th><th>Marks</th><th>Percentage</th><th>Profile</th></tr></thead><tbody id="studentRows"></tbody></table></div>
     <p id="emptyStudents" class="empty" hidden>No students found.</p></section>
-  <div id="studentModal" class="csm-modal" hidden><div class="modal-backdrop" data-close="true"></div>
-    <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalName"><button class="modal-close" id="closeModal" aria-label="Close profile"><i class="fa-solid fa-xmark"></i></button><div id="modalContent"></div></section></div>
+  <dialog id="studentModal" class="csm-modal" aria-labelledby="modalName">
+    <section class="modal-card"><button class="modal-close" id="closeModal" aria-label="Close profile"><i class="fa-solid fa-xmark"></i></button><div id="modalContent"></div></section></dialog>
 </div>`;
 const rows = $('#studentRows'), sortSel = $('#sortStudents'), modal = $('#studentModal'), mc = $('#modalContent');
 const dash = (v, f = x => x) => (v == null ? 'Not available' : esc(f(v)));
@@ -62,14 +62,13 @@ function open(id) {
       <div class="quiz-box"><div><span>Quiz marks</span><strong>${q ? esc(num(q.score) + ' / ' + num(q.total)) : 'Not available'}</strong></div><div><span>Quiz rank</span><strong>${q ? '#' + esc(q.rank) : 'Not available'}</strong></div></div>
       <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-bullseye"></i></span><div><h3>Dedication &amp; goal</h3><p>In their own words</p></div></div>
       <div class="goal-box"><i class="fa-solid fa-quote-left" aria-hidden="true"></i><span>${s.goal ? esc(s.goal) : 'This student has not shared a dedication message yet.'}</span></div></div>`;
-    modal.hidden = false;
+    modal.showModal();
     document.body.classList.add('cs-open');
     $('#closeModal').focus();
 }
-const close = () => { modal.hidden = true; document.body.classList.remove('cs-open'); };
+modal.addEventListener('close', () => document.body.classList.remove('cs-open'));
 rows.addEventListener('click', e => { const el = e.target.closest('[data-id]'); if (el) open(el.dataset.id); });
 rows.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-id]')) { e.preventDefault(); open(e.target.dataset.id); } });
-modal.addEventListener('click', e => { if (e.target.closest('#closeModal') || e.target.dataset.close) close(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) close(); });
+modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('#closeModal')) modal.close(); });
 sortSel.addEventListener('change', render);
 render();

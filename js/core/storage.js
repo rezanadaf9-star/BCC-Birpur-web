@@ -1,24 +1,25 @@
 import * as FB from './firebase-client.js';
-import { ref, getBlob, getDownloadURL, uploadBytes, uploadBytesResumable, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+import { ref, getBlob, uploadBytes, uploadBytesResumable, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 const urls = new Map();
 const pendingUrls = new Map();
 
-/** Small private images (photos) are shown through download URLs. Bucket names are folders inside Firebase Storage. */
+/** Private images use authenticated byte downloads. */
 export async function signed(path, seconds = 3600, bucket = 'bcc-content') {
     if (!path) return null;
-    const k = bucket + '/' + path,
-          hit = urls.get(k);
+    const key = FB.slot + ':' + bucket + '/' + path;
+    const hit = urls.get(key);
     if (hit && hit.exp > Date.now()) return hit.url;
-    if (pendingUrls.has(k)) return pendingUrls.get(k);
-    const request = getDownloadURL
-        (ref(FB.storage, k))
-        .then(url => {
-            urls.set(k, { url, exp: Date.now() + Math.max(60, seconds - 60) * 1000 });
+    if (hit) URL.revokeObjectURL(hit.url);
+    if (pendingUrls.has(key)) return pendingUrls.get(key);
+    const request = getBlob(ref(FB.storage, bucket + '/' + path))
+        .then(blob => {
+            const url = URL.createObjectURL(blob);
+            urls.set(key, { url, exp: Date.now() + seconds * 1000 });
             return url;
         })
         .catch(() => null)
-        .finally(() => pendingUrls.delete(k));
-    pendingUrls.set(k, request);
+        .finally(() => pendingUrls.delete(key));
+    pendingUrls.set(key, request);
     return request;
 }
 
@@ -39,7 +40,17 @@ export function compressImage(file, max = 800, quality = .82) {
     });
 }
 /** Student / teacher profile photos. */
-export const photo = path => signed(path, 3600, 'student-photos');
+export async function photo(path) {
+    if (!path) return null;
+    const key = FB.slot + ':student-photos/' + path;
+    if (pendingUrls.has(key)) return pendingUrls.get(key);
+    const request = FB.call('readStudentPhoto', { photoPath: path })
+        .then(image => image ? `data:${image.contentType};base64,${image.base64}` : null)
+        .catch(() => null)
+        .finally(() => pendingUrls.delete(key));
+    pendingUrls.set(key, request);
+    return request;
+}
 const extOf = f => (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
 /** Upload a file; returns { path, ext }. Folder example: "answer-sheets/10". */
 export async function upload(bucket, file, folder) {
@@ -54,7 +65,10 @@ export async function uploadWithProgress(bucket, file, folder, onProgress) {
     const ext = extOf(file),
           path = `${folder}/${crypto.randomUUID()}.${ext}`;
     await new Promise((res, rej) => {
-        const t = uploadBytesResumable(ref(FB.storage, `${bucket}/${path}`), file, { contentType: file.type || undefined });
+        const contentType = ext === 'docx' && bucket === 'bcc-content'
+            ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+            : file.type || undefined;
+        const t = uploadBytesResumable(ref(FB.storage, `${bucket}/${path}`), file, { contentType });
         t.on(
             'state_changed',
             s => onProgress?.(Math.round(s.bytesTransferred * 100 / s.totalBytes)),
@@ -64,29 +78,22 @@ export async function uploadWithProgress(bucket, file, folder, onProgress) {
     });
     return { path, ext };
 }
-/** Upload a profile photo as "<uid>.jpg" (the only name the storage rules accept) and tell the server. */
-export async function uploadProfilePhoto(uid, blob, forUserId) {
-    await uploadBytes(ref(FB.storage, `student-photos/${uid}.jpg`), blob, { contentType: 'image/jpeg' });
-    return FB.call('setProfilePhoto', forUserId ? { user_id: forUserId } : {});
+export function encodePhoto(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+    });
+}
+/** Upload a compressed JPEG through the private, server-managed photo writer. */
+export async function uploadProfilePhoto(uid, blob) {
+    return FB.call('uploadWebProfilePhoto', { user_id: uid, image_b64: await encodePhoto(blob) });
 }
 /** Private files (notes, homework): fetched through the SDK so the storage rules are checked every time. No shareable link is ever created. */
-const blobs = new Map();
+export function readStoredFile(path, bucket = 'bcc-content') {
+    return getBlob(ref(FB.storage, bucket + '/' + path));
+}
 export async function fileBlobUrl(path, bucket = 'bcc-content') {
-    const k = bucket + '/' + path;
-    if (blobs.has(k)) return blobs.get(k);
-    const r = ref(FB.storage, k);
-    let url;
-    try {
-        url = URL.createObjectURL(await getBlob(r));
-    } catch (e) {
-        // Real access problems are reported as they are. Anything else is almost always the bucket's CORS setting (see cors.json),
-        // which blocks getBlob() in the browser: then the file is shown straight from Storage (the storage rules are still checked by getDownloadURL).
-        if (e && (e.code === 'storage/unauthorized' || e.code === 'storage/unauthenticated' || e.code === 'storage/object-not-found')) throw e;
-        const direct = await getDownloadURL(r);
-        const out = { direct: true, url: direct };
-        blobs.set(k, out);
-        return out;
-    }
-    blobs.set(k, url);
-    return url;
+    return URL.createObjectURL(await readStoredFile(path, bucket));
 }

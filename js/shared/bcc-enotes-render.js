@@ -1,15 +1,63 @@
 // eNotes article renderer. Input is the stored block list (never HTML); every piece of text is escaped here, every URL is rebuilt from a
 // validated id or path, so an article can not carry a script, an event handler or an arbitrary iframe.
-import { CONFIG } from '../config.js';
+import { call } from '../core/firebase-client.js';
 import { VIDEO_ID } from './bcc-enotes-youtube.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const IMG_PATH = /^bcc-enotes\/images\/[0-9a-f-]{36}\.(png|jpg|gif|webp)$/;
-export const imageUrl = path => (IMG_PATH.test(path) ? `https://firebasestorage.googleapis.com/v0/b/${CONFIG.FIREBASE.storageBucket}/o/${encodeURIComponent(path)}?alt=media` : '');
+const IMG_PATH = /^bcc-enotes\/(?:images|private-images\/[0-9a-f-]{36})\/[0-9a-f-]{36}\.(png|jpg|gif|webp)$/;
+const requestedImages = new WeakSet();
+export function hydrateEnoteImages(root, id, preview = false) {
+    for (const img of root.querySelectorAll('[data-enote-image]')) {
+        const path = img.dataset.enoteImage;
+        if (!IMG_PATH.test(path) || requestedImages.has(img)) continue;
+        requestedImages.add(img);
+        call('readEnoteImage', { id: id || null, path, preview }).then(photo => {
+            if (img.isConnected && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(photo?.contentType)
+                && /^[A-Za-z0-9+/=]+$/.test(photo.base64 || ''))
+                img.src = `data:${photo.contentType};base64,${photo.base64}`;
+        }).catch(() => {});
+    }
+}
+const metric = (n, min, max) => typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+const hex = value => typeof value === 'string' && /^[0-9a-f]{6}$/i.test(value) ? '#' + value : '';
+const tagSet = new Set(['mrow', 'mi', 'mn', 'mo', 'mtext', 'mfrac', 'msqrt', 'mroot', 'msub', 'msup', 'msubsup']);
+const attrs = properties => properties.length ? ` style="${properties.join(';')}"` : '';
+function layoutAttrs(p = {}, defaults = []) {
+    const rules = [...defaults];
+    if (['left', 'center', 'right', 'justify', 'start', 'end'].includes(p.align)) rules.push('text-align:' + p.align);
+    for (const [name, rule, min, max] of [
+        ['before', 'margin-block-start', 0, 160], ['after', 'margin-block-end', 0, 160],
+        ['left', 'margin-left', 0, 220], ['right', 'margin-right', 0, 220], ['first', 'text-indent', -100, 180]
+    ]) {
+        const n = metric(p[name], min, max);
+        if (n !== null) rules.push(`${rule}:${['left', 'right', 'first'].includes(name) ? `clamp(${Math.min(0, n)}pt,${n}pt,${n < 0 ? 0 : 35}%)` : n + 'pt'}`);
+    }
+    const linePt = metric(p.linePt, 6, 100);
+    const line = metric(p.line, .65, 5);
+    if (linePt !== null) rules.push(`line-height:${linePt}pt`);
+    else if (line !== null) rules.push(`line-height:${line}`);
+    return (p.rtl === true ? ' dir="rtl"' : p.rtl === false ? ' dir="ltr"' : '') + attrs(rules);
+}
+function renderMath(nodes, depth = 0) {
+    if (depth > 20 || !Array.isArray(nodes)) return '';
+    return nodes.slice(0, 500).map(n => tagSet.has(n?.tag)
+        ? `<${n.tag}>${n.children ? renderMath(n.children, depth + 1) : esc(n.text)}</${n.tag}>` : '').join('');
+}
+const math = (nodes, display = 'inline') => `<math display="${display}"><mrow>${renderMath(nodes)}</mrow></math>`;
 const runs = rs => (rs || []).map(r => {
+    if (r.math) return math(r.math);
     let h = esc(r.t).replace(/\n/g, '<br>');
     if (r.b) h = `<strong>${h}</strong>`;
     if (r.i) h = `<em>${h}</em>`;
     if (r.u) h = `<u>${h}</u>`;
+    if (r.strike) h = `<s>${h}</s>`;
+    if (r.script === 'sub' || r.script === 'sup') h = `<${r.script}>${h}</${r.script}>`;
+    const styles = [];
+    if (hex(r.color)) styles.push('color:' + hex(r.color));
+    if (hex(r.highlight)) styles.push('background-color:' + hex(r.highlight));
+    const size = metric(r.size, 5, 120);
+    if (size !== null) styles.push(`font-size:${size}pt`);
+    if (typeof r.font === 'string' && /^[A-Za-z][A-Za-z0-9 -]{0,47}$/.test(r.font)) styles.push(`font-family:${r.font}, Arial, sans-serif`);
+    if (styles.length || r.rtl) h = `<span${r.rtl ? ' dir="rtl"' : ''}${attrs(styles)}>${h}</span>`;
     if (r.href && /^(https?:|mailto:)/i.test(r.href)) h = `<a href="${esc(r.href)}" target="_blank" rel="noopener noreferrer">${h}</a>`;
     return h;
 }).join('');
@@ -24,15 +72,44 @@ function video(b) {
         <figcaption>${b.caption ? esc(b.caption) + ' · ' : ''}<a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener noreferrer">Open on YouTube</a></figcaption>
     </figure>`;
 }
-export function renderBlocks(blocks) {
+export function renderBlocks(blocks, resolveImage = null) {
     return (blocks || []).map(b => {
         switch (b.type) {
-            case 'heading': { const l = Math.min(4, Math.max(1, b.level | 0)) + 1; return `<h${l} class="bcc-en-h${l}">${esc(b.text)}</h${l}>`; }
-            case 'paragraph': return `<p>${runs(b.runs)}</p>`;
+            case 'heading': {
+                const l = Math.min(4, Math.max(1, b.level | 0)) + 1;
+                return `<h${l} class="bcc-en-h${l}"${layoutAttrs(b.layout)}>${Array.isArray(b.runs) ? runs(b.runs) : esc(b.text)}</h${l}>`;
+            }
+            case 'paragraph': return `<p${layoutAttrs(b.layout)}>${runs(b.runs) || '<br>'}</p>`;
             case 'callout': return `<aside class="bcc-en-callout"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><div>${runs(b.runs)}</div></aside>`;
             case 'list': return `<${b.ordered ? 'ol' : 'ul'}>${(b.items || []).map(i => `<li>${runs(i)}</li>`).join('')}</${b.ordered ? 'ol' : 'ul'}>`;
+            case 'wordList': {
+                const tag = b.marker === 'bullet' ? 'ul' : 'ol';
+                const marker = ({ upperLetter: 'A', lowerLetter: 'a', upperRoman: 'I', lowerRoman: 'i' })[b.marker];
+                const level = metric(b.level, 0, 8) || 0;
+                return `<${tag}${tag === 'ol' ? ` start="${Math.trunc(metric(b.start, 1, 9999) || 1)}"${marker ? ` type="${marker}"` : ''}` : ''} style="padding-inline-start:${28 + level * 16}px">${(b.items || []).map(item => `<li${layoutAttrs(item.layout)}>${runs(item.runs)}</li>`).join('')}</${tag}>`;
+            }
             case 'table': return `<div class="bcc-en-table"><table><tbody>${(b.rows || []).map((r, n) => `<tr>${r.map(c => (n === 0 ? `<th>${esc(c)}</th>` : `<td>${esc(c).replace(/\n/g, '<br>')}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
-            case 'image': { const u = imageUrl(b.path); return u ? `<figure class="bcc-en-img"><img src="${esc(u)}" alt="${esc(b.alt)}" loading="lazy">${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>` : ''; }
+            case 'wordTable': {
+                const cols = (b.columns || []).map(n => metric(n, 0, 1000) || 0);
+                const sum = cols.reduce((a, n) => a + n, 0);
+                const colgroup = sum ? `<colgroup>${cols.map(n => `<col style="width:${n / sum * 100}%">`).join('')}</colgroup>` : '';
+                const rows = b.rows.map(row => `<tr>${row.cells.map(c => {
+                    const tag = row.header ? 'th' : 'td';
+                    const fill = hex(c.fill);
+                    const align = ({ top: 'top', center: 'middle', bottom: 'bottom' })[c.valign];
+                    const styles = [...(fill ? ['background-color:' + fill] : []), ...(align ? ['vertical-align:' + align] : [])];
+                    return `<${tag} colspan="${Math.trunc(metric(c.colspan, 1, 24) || 1)}" rowspan="${Math.trunc(metric(c.rowspan, 1, 120) || 1)}"${attrs(styles)}>${renderBlocks(c.blocks, resolveImage)}</${tag}>`;
+                }).join('')}</tr>`).join('');
+                return `<div class="bcc-en-table bcc-word-table"><table>${colgroup}<tbody>${rows}</tbody></table></div>`;
+            }
+            case 'image': {
+                const src = resolveImage?.(b);
+                const width = metric(b.width, 1, 900);
+                const source = src ? `src="${esc(src)}"` : IMG_PATH.test(b.path) ? `data-enote-image="${esc(b.path)}"` : '';
+                return source ? `<figure class="bcc-en-img"${layoutAttrs(b.layout)}><img ${source} alt="${esc(b.alt)}" loading="lazy"${width ? ` style="width:${width}pt"` : ''}>${b.caption ? `<figcaption>${esc(b.caption)}</figcaption>` : ''}</figure>` : '';
+            }
+            case 'equation': return `<div class="bcc-word-equation"${layoutAttrs(b.layout)}>${math(b.math, 'block')}</div>`;
+            case 'pageBreak': return '<div class="bcc-word-page-break" role="separator" aria-label="Page break"></div>';
             case 'youtube': return video(b);
             case 'divider': return '<hr>';
             default: return '';
@@ -57,4 +134,7 @@ export function wireVideos(root) {
         btn.replaceWith(wrap);
     }));
 }
-export const articleHtml = a => `<article class="bcc-en-article"><header><div class="bcc-en-meta">${a.class_no != null ? `Class ${esc(a.class_no)} · ` : ''}${esc(a.subject_name || '')}${a.chapter ? ' · ' + esc(a.chapter) : ''}</div><h1>${esc(a.title)}</h1>${a.intro ? `<p class="bcc-en-intro">${esc(a.intro)}</p>` : ''}</header><div class="bcc-en-body">${renderBlocks(a.blocks)}</div></article>`;
+export const articleHtml = (article, resolveImage) => {
+    const fromWord = article.blocks?.some(b => b.layout || /^word/.test(b.type) || ['pageBreak', 'equation'].includes(b.type));
+    return `<article class="bcc-en-article${fromWord ? ' bcc-word-article' : ''}" aria-label="${esc(article.title || 'Study Notes')}"><div class="bcc-en-body" dir="auto">${renderBlocks(article.blocks, resolveImage)}</div></article>`;
+};

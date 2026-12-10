@@ -2,8 +2,9 @@
 // Dashboards. Numbers are precomputed where possible and cached for a few minutes so that opening the app never scans collections.
 //   stats_cache/{key}                       { at, data }   server-only cache of the staff dashboard (5 min)
 //   users/{uid}/cache/dashboard             { at, data }   a student's own dashboard (10 min)
+const { createHash } = require('node:crypto');
 const { onCall } = require('./safe-call');
-const { db, callOpts, nowIso, requireSession, currentSession, hotOpts } = require('./common');
+const { db, callOpts, nowIso, requireSession, assignedClasses, currentSession, hotOpts } = require('./common');
 const { attendanceToday, summaryFor } = require('./attendance');
 const { feeTotals } = require('./fees');
 const istNow = () => new Date(Date.now() + 5.5 * 3600e3).toISOString();
@@ -12,11 +13,11 @@ const count = async q => (await q.count().get()).data().count;
 /** Admin: whole centre. Teacher: only their classes. */
 exports.dashboardStats = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin', 'teacher']);
-    const key = me.role === 'admin' ? 'admin' : `teacher_${me.uid}`;
+    const classes = me.role === 'admin' ? null : assignedClasses(me.profile).sort((a, b) => a - b);
+    const key = classes === null ? 'admin' : `teacher_${createHash('sha256').update(JSON.stringify([me.uid, classes])).digest('hex')}`;
     const cref = db.doc(`stats_cache/${key}`),
           c = await cref.get();
     if (c.exists && Date.now() - Date.parse(c.get('at')) < 5 * 60e3) return c.get('data');
-    const classes = me.role === 'admin' ? null : (me.token.classes || []);
     const stuQ = () => db.collection('users').where('role', '==', 'student');
     let active,
         other;
