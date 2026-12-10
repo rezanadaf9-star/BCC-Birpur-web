@@ -1,7 +1,7 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as qrows, col, query, where, orderBy } from '../core/db.js';
 import { call } from '../core/firebase-client.js';
-import { esc, empty, skeleton } from '../shared/ui.js';
+import { esc, empty, skeleton, whenNearViewport } from '../shared/ui.js';
 import { ALUMNI_ORDER, ALUMNI_TYPES, typeKey, typeOf } from '../data/alumni-types.js';
 const { content } = await mountShell({
     role: 'student',
@@ -17,23 +17,12 @@ try {
     content.innerHTML = `<section class="card">${empty('fa-triangle-exclamation', 'Could not load alumni. Check your connection and refresh.')}</section>`;
     throw error;
 }
-const urls = {};
-await Promise.all((data || []).filter(a => a.photo_path).map(async a => {
-    try {
-        const image = await call('readAlumniPhoto', { id: a.id });
-        if (['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'].includes(image?.contentType)
-            && /^[A-Za-z0-9+/=]+$/.test(image.base64 || ''))
-            urls[a.photo_path] = `data:${image.contentType};base64,${image.base64}`;
-    } catch { /* photo stays a placeholder */ }
-}));
 // Fixed category priority (CA, IITian, AIIMS, NEET, NITian, UPSC, Legal, AMU, JMI, Founder, Engineer last). Within a category: newest batch first.
 const rank = a => ALUMNI_ORDER.indexOf(typeKey(a));
 const list = [...(data || [])].sort((a, b) => rank(a) - rank(b) || String(b.batch_year || '').localeCompare(String(a.batch_year || '')) || String(a.name).localeCompare(String(b.name)));
 const card = a => {
     const t = typeOf(a);
-    const photo = urls[a.photo_path]
-        ? `<img src="${esc(urls[a.photo_path])}" alt="${esc(a.name)}" loading="lazy">`
-        : `<div class="photo-ph"><span>${esc((a.name || '?').trim()[0] || '?')}</span></div>`;
+    const photo = `<div class="photo-ph"${a.photo_path ? ` data-alumni-photo="${esc(a.id)}" data-photo-alt="${esc(a.name)}"` : ''}><span>${esc((a.name || '?').trim()[0] || '?')}</span></div>`;
     const spec = a.qualification || a.speciality || t.quals[0];
     const hasStory = a.story || a.journey || a.personal_message || a.message;
     return `<article class="alumni-card ${t.cls}">
@@ -71,6 +60,21 @@ content.innerHTML = `<div class="alumni-page">
       <span class="section-kicker">ALUMNI STORY</span><h2 id="modalTitle">Alumni Story</h2>
       <div class="modal-story-content" id="modalStoryContent"></div></div></div>
 </div>`;
+
+for (const placeholder of content.querySelectorAll('[data-alumni-photo]')) {
+    whenNearViewport(placeholder, async () => {
+        try {
+            const image = await call('readAlumniPhoto', { id: placeholder.dataset.alumniPhoto });
+            if (!placeholder.isConnected || !['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'].includes(image?.contentType)
+                || !/^[A-Za-z0-9+/=]+$/.test(image.base64 || '')) return;
+            const img = new Image();
+            img.alt = placeholder.dataset.photoAlt;
+            img.decoding = 'async';
+            img.src = `data:${image.contentType};base64,${image.base64}`;
+            placeholder.replaceWith(img);
+        } catch { /* Keep the initials when an image is unavailable. */ }
+    });
+}
 
 // Read Story popup (original zip1 behaviour): story paragraphs, then the highlighted personal message. Text only, always escaped.
 const modal = content.querySelector('#storyModal');

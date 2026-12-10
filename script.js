@@ -429,7 +429,7 @@ function openLoginModal(event) {
         loginModalPosition.style.top = "50%";
         loginModalPosition.style.transform = "translate(-50%, -50%)";
     }
-    userIdInput.focus();
+    loginModalPosition.focus({ preventScroll: true });
 }
 
 function closeLoginModal() {
@@ -451,7 +451,7 @@ document.addEventListener("keydown", event => {
     if (event.key !== "Tab") return;
     const focusable = [...loginModal.querySelectorAll("button:not(:disabled), input:not(:disabled)")];
     const edge = event.shiftKey ? focusable[0] : focusable.at(-1);
-    if (document.activeElement === edge) {
+    if (document.activeElement === edge || !focusable.includes(document.activeElement)) {
         event.preventDefault();
         (event.shiftKey ? focusable.at(-1) : focusable[0]).focus();
     }

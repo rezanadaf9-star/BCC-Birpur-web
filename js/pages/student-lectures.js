@@ -2,13 +2,13 @@ import { mountShell } from '../shared/shell.js';
 import { rows as qrows, one, col, query, where, orderBy, limit } from '../core/db.js';
 import { fn } from '../shared/api.js';
 import { openViewer, classify } from '../shared/viewer.js';
-import { $, $$, esc, toast, empty, skeleton, fmtDate, fmtIST } from '../shared/ui.js';
+import { $, $$, esc, toast, empty, skeleton, fmtDate, fmtIST, whenNearViewport } from '../shared/ui.js';
 import { subjectGrid, hubCard } from '../shared/subject-ui.js';
 const { me, content } = await mountShell({ role: 'student', active: 'lectures.html', title: 'Lectures', subtitle: 'Learning Center' });
 const P = new URLSearchParams(location.search),
       subjectId = P.get('subject'),
       lectureId = P.get('lecture');
-const subs = await qrows(query(col('subjects'), where('class_no', '==', me.student.class_no), orderBy('name')));
+
 const badge = l => l.live_status === 'live'
     ? '<span class="tag r">LIVE</span>'
     : l.live_status === 'scheduled'
@@ -28,7 +28,7 @@ if (lectureId) {
     : `<div style="aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;position:relative">${info.kind === 'youtube' || info.kind === 'embed' ? `<iframe src="${esc(info.url)}" style="width:100%;height:100%;border:0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>` : info.kind === 'video' ? `<video src="${esc(info.url)}" controls playsinline ${l.downloadable ? '' : 'controlsList="nodownload"'} style="width:100%;height:100%"></video>` : `<div class="empty" style="color:#fff;padding-top:12%">${esc(info.note || 'Open this lecture to watch it.')}</div>`}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn y" id="fs"><i class="fa-solid fa-expand"></i>${playable ? 'Full screen' : 'Open'}</button>${l.downloadable && info.dl ? `<a class="btn ghost" href="${esc(info.dl)}" target="_blank" rel="noopener" download><i class="fa-solid fa-download"></i>Download</a>` : ''}<button class="btn ghost" id="sh"><i class="fa-solid fa-share-nodes"></i>Share</button><button class="btn ghost" id="sv"><i class="fa-regular fa-bookmark"></i><span>Save</span></button></div>`}
     <p style="margin:14px 0;white-space:pre-wrap">${esc(l.description || '')}</p></section>
-    <section class="card"><div class="card-head"><h3>Discussion</h3></div><div style="display:flex;gap:8px;margin-bottom:12px"><input class="input" id="nc" maxlength="500" placeholder="Ask a doubt or write a comment…"><button class="btn y" id="pc">Post</button></div><div id="cm">${skeleton(2)}</div></section>`;
+    <section class="card" id="lectureDiscussion"><div class="card-head"><h3>Discussion</h3></div><div style="display:flex;gap:8px;margin-bottom:12px"><input class="input" id="nc" maxlength="500" placeholder="Ask a doubt or write a comment…"><button class="btn y" id="pc">Post</button></div><div id="cm">${skeleton(2)}</div></section>`;
     const saved = () => JSON.parse(localStorage.getItem('bcc-saved-lectures') || '[]');
     const paintSave = () => {
         const on = saved().includes(lectureId);
@@ -76,10 +76,16 @@ if (lectureId) {
             if (t?.trim()) post(t.trim(), a.dataset.r);
         });
     };
+    const stopWatchingDiscussion = whenNearViewport($('#lectureDiscussion'), () => {
+        load().catch(() => {
+            $('#cm').innerHTML = empty('fa-comments', 'Could not load comments. Refresh to try again.');
+        });
+    });
     const post = async (body, parent) => {
         try {
             await fn('postLectureComment', { lecture_id: lectureId, body, parent_id: parent || null });
-            load();
+            stopWatchingDiscussion();
+            await load();
         } catch (error) {
             toast(error.message, 'err');
         }
@@ -91,8 +97,8 @@ if (lectureId) {
             post(b);
         }
     };
-    load();
 } else {
+    const subs = await qrows(query(col('subjects'), where('class_no', '==', me.student.class_no), orderBy('name')));
     const view = P.get('view');
     const savedIds = () => JSON.parse(localStorage.getItem('bcc-saved-lectures') || '[]');
     const lectureCard = (l, i) => `<a class="card lecture-item" href="?lecture=${l.id}">${i === 0 && l.live_status === 'recorded' ? '<span class="tag y">Latest</span> ' : ''}${badge(l)}<h4>${esc(l.title)}</h4><small>${l.live_status === 'scheduled' ? fmtIST(l.scheduled_at) : fmtDate(l.created_at)}</small></a>`;

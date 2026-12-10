@@ -1,3 +1,14 @@
+const studentPath = new URL('../student/', document.currentScript.src).pathname;
+if (location.pathname.startsWith(studentPath)) {
+    const loader = document.querySelector('.bcc-loading--page');
+    if (loader) {
+        loader.hidden = true;
+        setTimeout(() => {
+            if (loader.isConnected) loader.hidden = false;
+        }, 350);
+    }
+}
+
 // Module startup can fail before the page has a chance to show its own error.
 setTimeout(() => {
     const label = document.querySelector('.bcc-loading--page [data-loading-label]');

@@ -2020,7 +2020,7 @@ table.t tr:last-child td {
 }
 
 #quick .btn.ghost i {
-    color: var(--navy);
+    color: inherit;
 }
 
 @media (max-width: 860.98px) {
@@ -2245,7 +2245,12 @@ video {
 }
 
 [data-theme="dark"] #quick .btn.ghost {
-    background: #253745;
+    background: var(--dk-raised);
+    color: var(--text);
+}
+
+[data-theme="dark"] #quick .btn.ghost:hover {
+    background: var(--dk-surface);
 }
 
 [data-theme="dark"] .toast {

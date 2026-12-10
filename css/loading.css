@@ -30,6 +30,8 @@
     color: var(--bcc-loading-ink);
 }
 
+.bcc-loading--page[hidden] { display: none; }
+
 .bcc-loading--page p {
     max-width: 40ch;
     margin: 0;
@@ -55,7 +57,7 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: currentColor;
+    background: #fff;
     animation: bcc-pulse 1.2s ease-in-out infinite;
 }
 
@@ -93,13 +95,22 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
 
 /* The modal's scrim tints the page. Only the glass card blurs it. */
 .login-modal .login-card:not(.solid-mode) {
-    background: linear-gradient(145deg, rgb(255 255 255 / .15), rgb(23 18 34 / .15) 48%, rgb(255 255 255 / .08));
-    -webkit-backdrop-filter: blur(28px) saturate(138%);
-    backdrop-filter: blur(28px) saturate(138%);
+    background: rgb(54 49 66 / .73);
+    border-color: rgb(255 255 255 / .36);
+    box-shadow: 0 18px 48px rgb(20 17 30 / .30);
+    -webkit-backdrop-filter: blur(36px) saturate(115%);
+    backdrop-filter: blur(36px) saturate(115%);
+}
+
+.login-modal .login-card:not(.solid-mode) .glass-shine { display: none; }
+
+.login-modal .login-card:not(.solid-mode) :is(.security, .status-text span, .status-text strong, .selector-label),
+.login-modal .login-card:not(.solid-mode) .portal-button:not(.active):not(:hover) {
+    color: #fff;
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .login-modal .login-card:not(.solid-mode) { background: #333a50; }
+    .login-modal .login-card:not(.solid-mode) { background: rgb(54 49 66 / .88); }
 }
 
 .login-card:not(.solid-mode) :is(.login-header p, .input-group label, .status-text, .selector-label) {
@@ -155,6 +166,7 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
 }
 
 body.login-modal-open { overflow: hidden; }
+.login-modal-position:focus { outline: none; }
 .login-style-toggle:focus-visible, .login-button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {

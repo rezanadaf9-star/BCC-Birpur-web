@@ -81,3 +81,10 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
 [data-theme="dark"] .bcc-en-menu button { color: #CCD0CF; }
 [data-theme="dark"] .bcc-en-menu button:hover { background: #11212D; }
 [data-theme="dark"] .bcc-en-editor .ins button:hover { color: #CCD0CF; border-color: #CCD0CF; }
+
+/* Keep deferred Study Notes images observable and reserve room before any bytes arrive. */
+.bcc-en-deferred-img:not([src]) {
+    display: block;
+    min-inline-size: min(100%, 12rem);
+    min-block-size: 9rem;
+}

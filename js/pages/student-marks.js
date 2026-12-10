@@ -2,7 +2,7 @@ import { mountShell } from '../shared/shell.js';
 import { fn } from '../shared/api.js';
 import { one } from '../core/db.js';
 import { photo } from '../core/storage.js';
-import { $, $$, esc, empty, skeleton, initials } from '../shared/ui.js';
+import { $, $$, esc, empty, skeleton, initials, whenNearViewport } from '../shared/ui.js';
 import { podium } from '../shared/podium.js';
 const openTab = new URLSearchParams(location.search).get('tab');
 const { me, content } = await mountShell({
@@ -32,6 +32,12 @@ async function results() {
   ${ex.map(e => `<section class="card"><div class="card-head"><h3>${esc(e.name)}</h3><span class="tag y">${num(e.pct)}% · Rank ${e.rank}</span></div><div class="table-wrap"><table class="t"><thead><tr><th>Subject</th><th>Full marks</th><th>Obtained</th><th>%</th></tr></thead><tbody>${s.subjects.map(sub => { const c = sub.cells.find(x => x.n === e.n); return c ? `<tr><td>${esc(sub.name)}</td><td>${num(c.fm)}</td><td>${num(c.om)}</td><td>${c.fm ? Math.round(c.om * 100 / c.fm) : 0}%</td></tr>` : ''; }).join('')}<tr style="font-weight:600"><td>Total</td><td>${num(e.fm)}</td><td>${num(e.om)}</td><td>${num(e.pct)}%</td></tr></tbody></table></div></section>`).join('')}`;
 }
 let exN = null;
+const boardPhotos = new Map();
+let boardPhotoObservers = [];
+function stopBoardPhotos() {
+    boardPhotoObservers.forEach(stop => stop());
+    boardPhotoObservers = [];
+}
 async function board(cum) {
     let data = null,
         error = null,
@@ -53,12 +59,7 @@ async function board(cum) {
         return;
     }
     exN = data.n;
-    const av = async (x, size) => {
-        const u = x.photo_path ? await photo(x.photo_path) : null;
-        return u
-            ? `<img src="${u}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover">`
-            : `<span class="avatar" style="width:${size}px;height:${size}px;font-size:${size / 2.6}px">${esc(initials(x.name))}</span>`;
-    };
+    const av = (x, size) => `<span class="avatar"${x.photo_path ? ` data-board-photo="${esc(x.photo_path)}"` : ''} style="width:${size}px;height:${size}px;font-size:${size / 2.6}px">${esc(initials(x.name))}</span>`;
     const items = [];
     for (const x of L.slice(0, 3))
         items.push({
@@ -66,7 +67,7 @@ async function board(cum) {
             pct: x.pct,
             score: `${num(x.om)} / ${num(x.fm)}`,
             me: x.is_me,
-            avatar: await av(x, Number(x.rank) === 1 ? 80 : 60),
+            avatar: av(x, Number(x.rank) === 1 ? 80 : 60),
             rank: Number(x.rank)
         });
     const top = L.slice(0, 10),
@@ -75,17 +76,32 @@ async function board(cum) {
           rows = [];
     for (const x of [...top, ...(below ? [mine] : [])])
         rows.push(
-            `${x === mine && below ? '<tr><td colspan="6" style="text-align:center;color:var(--muted)">⋮</td></tr>' : ''}<tr style="${x.is_me ? 'background:var(--yellow-wash);font-weight:600' : ''}"><td>#${x.rank}</td><td><div style="display:flex;gap:10px;align-items:center">${await av(x, 34)}${esc(x.name)} ${x.is_me ? '<span class="tag y">YOU</span>' : ''}</div></td><td>Class ${x.class_no > 0 ? x.class_no : ''}</td><td>${num(x.om)}</td><td>${num(x.fm)}</td><td>${num(x.pct)}%</td></tr>`
+            `${x === mine && below ? '<tr><td colspan="6" style="text-align:center;color:var(--muted)">⋮</td></tr>' : ''}<tr style="${x.is_me ? 'background:var(--yellow-wash);font-weight:600' : ''}"><td>#${x.rank}</td><td><div style="display:flex;gap:10px;align-items:center">${av(x, 34)}${esc(x.name)} ${x.is_me ? '<span class="tag y">YOU</span>' : ''}</div></td><td>Class ${x.class_no > 0 ? x.class_no : ''}</td><td>${num(x.om)}</td><td>${num(x.fm)}</td><td>${num(x.pct)}%</td></tr>`
         );
     $('#v').innerHTML = `<section class="card"><div class="card-head"><div><h3>${cum ? 'Cumulative academic leaderboard' : 'Exam leaderboard (this exam only)'}</h3></div><select class="input" id="exsel" style="width:auto;min-height:38px">${data.exams.map(e => `<option value="${e.n}" ${e.n === data.n ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select></div>${podium(items)}
     <div class="table-wrap"><table class="t"><thead><tr><th>Rank</th><th>Student</th><th>Class</th><th>Marks obtained</th><th>Full marks</th><th>%</th></tr></thead><tbody>${rows.join('')}</tbody></table></div></section>`;
+    stopBoardPhotos();
+    boardPhotoObservers = Array.from($('#v').querySelectorAll('[data-board-photo]'), avatar =>
+        whenNearViewport(avatar, async () => {
+            const path = avatar.dataset.boardPhoto;
+            if (!boardPhotos.has(path)) boardPhotos.set(path, photo(path).catch(() => null));
+            const url = await boardPhotos.get(path);
+            if (!url || !avatar.isConnected) return;
+            const image = new Image();
+            image.alt = '';
+            image.src = url;
+            image.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover';
+            avatar.replaceChildren(image);
+        }));
     $('#exsel').onchange = e => {
+        stopBoardPhotos();
         exN = Number(e.target.value);
         $('#v').innerHTML = skeleton(4);
         board(cum);
     };
 }
 const go = t => {
+    stopBoardPhotos();
     tab = t;
     $$('[data-t]').forEach(b => b.classList.toggle('ghost', b.dataset.t !== t));
     $('#v').innerHTML = skeleton(4);

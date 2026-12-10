@@ -61,3 +61,29 @@ export const fmtIST = iso => {
 };
 export const istInputToIso = v => v ? new Date(v + ':00+05:30').toISOString() : null; // value of <input type="datetime-local"> read as IST
 export const isoToIstInput = iso => iso ? new Date(new Date(iso).getTime() + 330 * 60000).toISOString().slice(0, 16) : '';
+
+// Run viewport work once per element. Call the returned cleanup before replacing an observed list.
+const viewportJobs = new WeakMap();
+let viewportObserver;
+export function whenNearViewport(element, load) {
+    if (typeof IntersectionObserver !== 'function') {
+        let cancelled = false;
+        queueMicrotask(() => { if (!cancelled && element.isConnected) load(); });
+        return () => { cancelled = true; };
+    }
+    viewportObserver ||= new IntersectionObserver(entries => {
+        entries.forEach(({ target, isIntersecting }) => {
+            if (!isIntersecting) return;
+            const run = viewportJobs.get(target);
+            viewportObserver.unobserve(target);
+            viewportJobs.delete(target);
+            if (target.isConnected) run?.();
+        });
+    }, { rootMargin: '160px 0px' });
+    viewportJobs.set(element, load);
+    viewportObserver.observe(element);
+    return () => {
+        viewportObserver.unobserve(element);
+        viewportJobs.delete(element);
+    };
+}

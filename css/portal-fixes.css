@@ -20,6 +20,8 @@
 
 .dashboard-metrics:empty { display: none; }
 .dashboard-learning { margin-top: 12px; }
+.dashboard-learning .card { min-block-size: 7rem; }
+.dashboard-deferred { min-block-size: 4.25rem; }
 .dashboard-learning .card h3 { font-size: 1rem; }
 .dashboard-learning .card p { margin-top: 8px; overflow-wrap: anywhere; }
 .dashboard-learning .card small { color: var(--muted); }

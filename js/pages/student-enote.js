@@ -7,10 +7,10 @@ content.innerHTML = skeleton(3);
 const id = new URLSearchParams(location.search).get('id') || '';
 let a = null, body = null;
 try { [a, body] = await Promise.all([one('bcc_enotes_articles', id), one('bcc_enotes_articles', id, 'content', 'body')]); } catch (e) { a = null; }
-if (!a || !body) content.innerHTML = `<section class="card">${empty('fa-book-open-reader', 'This eNote is not available.')}<p style="text-align:center"><a class="btn ghost" href="enotes.html">All Study Notes</a></p></section>`;
+if (!a || !body) content.innerHTML = `<section class="card">${empty('fa-book-open-reader', 'This study note is not available.')}<p style="text-align:center"><a class="btn ghost" href="enotes.html">All Study Notes</a></p></section>`;
 else {
     document.title = `${a.title} · BCC Study Notes`;
     content.innerHTML = `<section class="card">${articleHtml({ ...a, blocks: body.blocks })}<p style="text-align:center"><a class="btn ghost" href="enotes.html"><i class="fa-solid fa-arrow-left"></i> All Study Notes</a></p></section>`;
-    hydrateEnoteImages(content, id);
+    hydrateEnoteImages(content, id, false, true);
     wireVideos(content);
 }

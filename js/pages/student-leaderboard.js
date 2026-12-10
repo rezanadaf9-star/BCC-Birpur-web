@@ -1,6 +1,6 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as queryRows, one, col, query, where, orderBy } from '../core/db.js';
-import { $, $$, esc, empty, skeleton, initials } from '../shared/ui.js';
+import { $, $$, esc, empty, skeleton, initials, whenNearViewport } from '../shared/ui.js';
 import { podium } from '../shared/podium.js';
 import { lineChart } from '../shared/perf-chart.js';
 
@@ -36,13 +36,26 @@ content.innerHTML = `
     </div>
     <div class="split">
         <section class="card" id="v">${skeleton(4)}</section>
-        <section class="card" id="perf">${skeleton(3)}</section>
+        <section class="card" id="perf" style="min-height:12rem"><div class="card-head"><h3>Quiz performance</h3></div></section>
     </div>`;
+
+const quizBoards = new Map();
+function quizBoard(id) {
+    if (!quizBoards.has(id)) quizBoards.set(id, one('quiz_boards', id).catch(error => {
+        quizBoards.delete(id);
+        throw error;
+    }));
+    return quizBoards.get(id);
+}
+let currentRank;
+let performanceVisible = false;
+let pointRequest;
+let boardRequest = 0;
 
 /** The student's own percentage in each of the last eight quizzes, oldest first. */
 async function loadPerformance() {
     const recent = (quizzes || []).slice(0, 8).reverse();
-    const boards = await Promise.all(recent.map(quiz => one('quiz_boards', quiz.id).catch(() => null)));
+    const boards = await Promise.all(recent.map(quiz => quizBoard(quiz.id).catch(() => null)));
     const points = [];
     boards.forEach((board, index) => {
         const row = board?.rows?.find(r => r.student_id === me.id);
@@ -55,8 +68,10 @@ async function loadPerformance() {
     return points;
 }
 
-async function drawPerformance(currentRank) {
-    const points = await loadPerformance();
+async function drawPerformance() {
+    if (!performanceVisible) return;
+    pointRequest ||= loadPerformance();
+    const points = await pointRequest;
     const average = points.length ? points.reduce((sum, p) => sum + p.pct, 0) / points.length : 0;
     $('#perf').innerHTML = `
         <div class="perf-head">
@@ -72,7 +87,13 @@ async function drawPerformance(currentRank) {
         ${points.length ? lineChart(points) : empty('fa-chart-line', 'Take a quiz to see your trend.')}`;
 }
 
+whenNearViewport($('#perf'), () => {
+    performanceVisible = true;
+    drawPerformance();
+});
+
 async function draw() {
+    const request = ++boardRequest;
     $$('[data-m]').forEach(button => button.classList.toggle('ghost', button.dataset.m !== mode));
     $('#qs').classList.toggle('hidden', mode !== 'quiz');
 
@@ -80,13 +101,14 @@ async function draw() {
     let error = null;
     try {
         const board = mode === 'quiz'
-            ? (selectedQuiz ? await one('quiz_boards', selectedQuiz) : null)
+            ? (selectedQuiz ? await quizBoard(selectedQuiz) : null)
             : await one('class_boards', String(me.student.class_no));
         rowsData = board?.rows || [];
     } catch (e) {
         error = e;
     }
 
+    if (request !== boardRequest) return;
     const list = rowsData.map(x => ({
         id: x.student_id,
         name: x.full_name,
@@ -99,7 +121,8 @@ async function draw() {
     }));
 
     const mine = list.find(x => x.me);
-    drawPerformance(mine?.rank);
+    currentRank = mine?.rank;
+    drawPerformance();
 
     if (error || !list.length) {
         $('#v').innerHTML = empty('fa-trophy', 'No results yet for this selection.');

@@ -1,9 +1,8 @@
 import { mountShell } from '../shared/shell.js';
 import { rows as qrows, col, query, where } from '../core/db.js';
-import { photo } from '../core/storage.js';
 import { label } from '../core/classes.js';
 import { esc, empty, initials, skeleton } from '../shared/ui.js';
-const { me, content } = await mountShell({
+const { me, content, studentAvatar } = await mountShell({
     role: 'student',
     active: 'timetable.html',
     title: 'Class Schedule',
@@ -16,9 +15,8 @@ const data = await qrows(query(col('class_timetable'), where('class_no', '==', m
     .catch(() => null);
 const today = (new Date().getDay() + 6) % 7 + 1;
 const student = me.student;
-const avatar = await photo(student.photo_path).catch(() => '');
 const identity = `<section class="student-card">
-    ${avatar ? `<img src="${esc(avatar)}" alt="">` : `<span class="schedule-avatar">${esc(initials(me.full_name))}</span>`}
+    <span id="studentPageAvatar" class="schedule-avatar">${esc(initials(me.full_name))}</span>
     <div class="student-info"><h2>${esc(me.full_name)}</h2>
         <p>${esc(label(student.class_no))}</p>
         ${student.roll_number ? `<p><strong>Roll No.</strong> ${esc(student.roll_number)}</p>` : ''}
@@ -42,3 +40,11 @@ const schedule = data === null
         : empty('fa-clock', 'Your class schedule has not been added yet.');
 content.classList.add('timetable-reference');
 content.innerHTML = identity + schedule;
+
+studentAvatar.then(url => {
+    if (!url) return;
+    const image = new Image();
+    image.alt = '';
+    image.src = url;
+    content.querySelector('#studentPageAvatar')?.replaceWith(image);
+});

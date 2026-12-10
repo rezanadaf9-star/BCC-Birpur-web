@@ -1,7 +1,7 @@
 import { mountShell } from '../shared/shell.js';
 import { fn } from '../shared/api.js';
 import { photo } from '../core/storage.js';
-import { $, $$, esc, empty, skeleton } from '../shared/ui.js';
+import { $, $$, esc, empty, skeleton, whenNearViewport } from '../shared/ui.js';
 
 const { me, content } = await mountShell({
     role: 'student',
@@ -18,12 +18,24 @@ try {
     content.innerHTML = `<section class="card">${empty('fa-triangle-exclamation', error.message)}</section>`;
     throw error;
 }
-const photos = {};
-await Promise.all(students.filter(s => s.photo_path).map(async s => { try { photos[s.id] = await photo(s.photo_path); } catch (e) { /* initial letter stays */ } }));
+const photos = new Map();
+let rowPhotoObservers = [];
+async function hydrateAvatar(placeholder) {
+    const path = placeholder?.dataset.classPhoto;
+    if (!path) return;
+    if (!photos.has(path)) photos.set(path, photo(path).catch(() => null));
+    const url = await photos.get(path);
+    if (!url || !placeholder.isConnected) return;
+    const img = new Image();
+    img.src = url;
+    img.alt = '';
+    img.decoding = 'async';
+    placeholder.replaceWith(img);
+}
 const num = v => (v == null ? null : Math.round(Number(v) * 100) / 100);
 const best = Math.max(0, ...students.map(s => Number(s.pct) || 0));
 const cls = me?.student?.class_no ?? me_class();
-const av = (s, big) => photos[s.id] ? `<img src="${esc(photos[s.id])}" alt="">` : `<span class="ph">${esc((s.name || '?').trim()[0] || '?')}</span>`;
+const av = s => `<span class="ph"${s.photo_path ? ` data-class-photo="${esc(s.photo_path)}"` : ''}>${esc((s.name || '?').trim()[0] || '?')}</span>`;
 content.innerHTML = `<div class="cs-page">
   <section class="intro"><div><span class="eyebrow"><i class="fa-solid fa-users"></i> CLASS DIRECTORY</span><h2>Meet your classmates</h2>
     <p>Explore class performance, celebrate achievements and discover what motivates each student.</p></div>
@@ -47,7 +59,10 @@ function render() {
     else if (v === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
     else if (v === 'percentage') list.sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0));
     else list.sort((a, b) => (a.rank ?? 1e6) - (b.rank ?? 1e6) || a.name.localeCompare(b.name));
+    rowPhotoObservers.forEach(stop => stop());
     rows.innerHTML = list.map(s => `<tr tabindex="0" data-id="${esc(s.id)}" aria-label="View ${esc(s.name)} profile"><td><span class="rank">${s.rank ? '#' + s.rank : '—'}</span></td><td><div class="person">${av(s)}<span>${esc(s.name)}${s.me ? '<span class="me-tag">YOU</span>' : ''}</span></div></td><td>${dash(s.roll)}</td><td>${s.om == null ? 'Not available' : esc(num(s.om) + ' / ' + num(s.fm))}</td><td><span class="percent">${s.pct == null ? '—' : esc(num(s.pct)) + '%'}</span></td><td><button class="view-btn" data-id="${esc(s.id)}">View Profile <i class="fa-solid fa-arrow-right"></i></button></td></tr>`).join('');
+    rowPhotoObservers = Array.from(rows.querySelectorAll('[data-class-photo]'), placeholder =>
+        whenNearViewport(placeholder, () => hydrateAvatar(placeholder)));
     $('#emptyStudents').hidden = list.length > 0;
 }
 function open(id) {
@@ -63,6 +78,7 @@ function open(id) {
       <div class="modal-section-title"><span class="section-symbol"><i class="fa-solid fa-bullseye"></i></span><div><h3>Dedication &amp; goal</h3><p>In their own words</p></div></div>
       <div class="goal-box"><i class="fa-solid fa-quote-left" aria-hidden="true"></i><span>${s.goal ? esc(s.goal) : 'This student has not shared a dedication message yet.'}</span></div></div>`;
     modal.showModal();
+    hydrateAvatar(mc.querySelector('[data-class-photo]'));
     document.body.classList.add('cs-open');
     $('#closeModal').focus();
 }

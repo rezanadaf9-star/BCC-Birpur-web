@@ -1,9 +1,8 @@
 import { mountShell } from '../shared/shell.js';
 import { fn } from '../shared/api.js';
-import { photo } from '../core/storage.js';
 import { label } from '../core/classes.js';
 import { $, esc, empty, initials, skeleton } from '../shared/ui.js';
-const { me, content } = await mountShell({
+const { me, content, studentAvatar } = await mountShell({
     role: 'student',
     active: 'attendance.html',
     title: 'Attendance',
@@ -11,10 +10,9 @@ const { me, content } = await mountShell({
 });
 let ym = new Date().toISOString().slice(0, 7);
 const student = me.student;
-const avatar = await photo(student.photo_path).catch(() => '');
 content.classList.add('attendance-reference');
 content.innerHTML = `<section class="attendance-card">
-    <div class="student-info">${avatar ? `<img src="${esc(avatar)}" alt="">` : `<span class="attendance-avatar">${esc(initials(me.full_name))}</span>`}
+    <div class="student-info"><span id="studentPageAvatar" class="attendance-avatar">${esc(initials(me.full_name))}</span>
         <div><h2>${esc(me.full_name)}</h2><p>${esc(label(student.class_no))}</p>
         ${student.roll_number ? `<p>Roll No. ${esc(student.roll_number)}</p>` : ''}</div></div>
     <div class="attendance-percentage"><div class="circle"><h2 id="attendanceValue">—</h2></div><p>Overall Attendance</p></div>
@@ -71,3 +69,11 @@ $('#m').onchange = e => {
     load();
 };
 load();
+
+studentAvatar.then(url => {
+    if (!url) return;
+    const image = new Image();
+    image.alt = '';
+    image.src = url;
+    content.querySelector('#studentPageAvatar')?.replaceWith(image);
+});

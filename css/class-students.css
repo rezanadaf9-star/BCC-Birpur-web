@@ -173,3 +173,8 @@ body.cs-open { overflow: hidden; }
 [data-theme="dark"] .spot-wrap .modal-body, [data-theme="dark"] .spot-wrap .modal-body b { color: #CCD0CF; }
 [data-theme="dark"] .spot-wrap .grid.g2 span { color: #9BA8AB; }
 @media (max-width: 520px) { .modal-bg.spot > .modal { width: 100vw; } .spot-wrap .modal-card.spot-card { max-height: 94vh; border-radius: 18px; } .spot-wrap .grid.g2 { grid-template-columns: 1fr; } }
+
+.cs-page .person .ph[data-class-photo] { width:44px; height:44px; }
+@media (max-width: 650px) {
+    .cs-page .modal-identity .ph[data-class-photo] { width:66px; height:66px; }
+}

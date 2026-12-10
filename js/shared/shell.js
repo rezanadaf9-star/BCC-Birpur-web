@@ -33,7 +33,7 @@ const STUDENT_NAV = [
     N('quizzes.html', 'fa-clipboard-question', 'Quizzes', 'learn', { feature: 'quizzes' }),
     N('marks.html?tab=exam', 'fa-trophy', 'Leaderboard', 'learn', { feature: 'marks' }),
     N('leaderboard.html', 'fa-ranking-star', 'Quiz Leaderboard', 'learn', { feature: 'quiz_leaderboard' }),
-    N('enotes.html', 'fa-book-open-reader', 'eNotes', 'learn'),
+    N('enotes.html', 'fa-book-open-reader', 'Study Notes', 'learn'),
     N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn', { feature: 'ai_study_hub' }),
     N('ptm.html', 'fa-people-roof', 'PTM', 'connect', { feature: 'ptm' }),
     N('ai-tutor.html', 'fa-robot', 'AI Tutor', 'connect', { feature: 'ai_tutor' }),
@@ -113,11 +113,12 @@ const ICON = {
 
 export async function mountShell({ role, active, title, subtitle = '' }) {
     const [me, attOn] = await Promise.all([requireRole([role]), attendanceEnabled({ fresh: ATTENDANCE_PAGES.includes(active) })]);
-    const [feats, isS15, unread, avatarUrl] = await Promise.all([
-        role === 'student' ? myFeatures() : null,
-        role === 'student' ? isSuper15Member() : false,
-        role === 'student' ? unreadCount() : 0,
-        photo(me.student?.photo_path || me.photo_path)
+    const student = role === 'student';
+    const photoPath = me.student?.photo_path || me.photo_path;
+    const [feats, isS15, avatarUrl] = await Promise.all([
+        student ? myFeatures({ attendance: attOn }) : null,
+        student ? isSuper15Member() : false,
+        student ? null : photo(photoPath)
     ]);
     if (ATTENDANCE_PAGES.includes(active) && (!attOn || (role === 'student' && !feats.has('attendance')))) {
         location.replace('dashboard.html');
@@ -165,7 +166,7 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
         </div>
         <div class="top-actions">
           <button class="icon-btn" id="themeBtn" aria-label="Switch light or dark mode">${theme === 'dark' ? ICON.sun : ICON.moon}</button>
-          ${role === 'student' ? `<a class="icon-btn" href="announcements.html?tab=notifications" aria-label="Notifications">${ICON.bell}${unread ? `<span class="badge">${unread > 99 ? '99+' : unread}</span>` : ''}</a>` : ''}
+          ${role === 'student' ? `<a class="icon-btn" id="notificationsBtn" href="announcements.html?tab=notifications" aria-label="Notifications">${ICON.bell}</a>` : ''}
           <button class="chip" id="chipBtn" aria-haspopup="menu" aria-label="Accounts and profile">
             ${avatarUrl ? `<img class="avatar" src="${avatarUrl}" alt="">` : `<span class="avatar">${esc(initials(me.full_name))}</span>`}
             <div><b>${esc(me.full_name)}</b><small>${role === 'student' ? esc(me.student?.class_no > 0 ? 'Class ' + me.student.class_no : '') + (me.student?.roll_number ? ' · Roll ' + esc(me.student.roll_number) : '') : role[0].toUpperCase() + role.slice(1)}</small></div></button>
@@ -178,6 +179,28 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
     ${connectItems.length ? `<a class="floating-circle floating-ai" id="fabConnect" href="${connectItems[0].href}" aria-label="Connect"><i class="fa-solid fa-user-group"></i><span>Connect</span></a>` : ''}
     ${learnItems.length ? `<a class="floating-circle floating-learn" id="fabLearn" href="${learnItems[0].href}" aria-label="Learn"><i class="fa-solid fa-graduation-cap"></i><span>Learn</span></a>` : ''}
   </div>` : ''}`;
+
+    const studentAvatar = student ? photo(photoPath).catch(() => null) : null;
+    if (student) {
+        const notifications = $('#notificationsBtn');
+        unreadCount().then(count => {
+            if (!count) return;
+            const badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = count > 99 ? '99+' : String(count);
+            notifications.append(badge);
+        }).catch(() => {});
+
+        const avatar = $('#chipBtn .avatar');
+        studentAvatar.then(url => {
+            if (!url) return;
+            const image = document.createElement('img');
+            image.className = 'avatar';
+            image.alt = '';
+            image.src = url;
+            avatar.replaceWith(image);
+        }).catch(() => {});
+    }
 
     $('#themeBtn').onclick = () => {
         const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -292,5 +315,5 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
     }
     if (role === 'student' && feats?.has('results'))
         import('./result-popup.js').then(m => m.maybeShowResultPopup(me)).catch(() => {});
-    return { me, content: $('#content'), features: feats };
+    return { me, content: $('#content'), features: feats, studentAvatar };
 }

@@ -2,19 +2,32 @@
 // validated id or path, so an article can not carry a script, an event handler or an arbitrary iframe.
 import { call } from '../core/firebase-client.js';
 import { VIDEO_ID } from './bcc-enotes-youtube.js';
+import { whenNearViewport } from './ui.js';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const IMG_PATH = /^bcc-enotes\/(?:images|private-images\/[0-9a-f-]{36})\/[0-9a-f-]{36}\.(png|jpg|gif|webp)$/;
 const requestedImages = new WeakSet();
-export function hydrateEnoteImages(root, id, preview = false) {
+export function hydrateEnoteImages(root, id, preview = false, progressive = false) {
+    const imageRequests = new Map();
     for (const img of root.querySelectorAll('[data-enote-image]')) {
         const path = img.dataset.enoteImage;
         if (!IMG_PATH.test(path) || requestedImages.has(img)) continue;
         requestedImages.add(img);
-        call('readEnoteImage', { id: id || null, path, preview }).then(photo => {
-            if (img.isConnected && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(photo?.contentType)
-                && /^[A-Za-z0-9+/=]+$/.test(photo.base64 || ''))
-                img.src = `data:${photo.contentType};base64,${photo.base64}`;
-        }).catch(() => {});
+        const load = async () => {
+            try {
+                const fetch = () => call('readEnoteImage', { id: id || null, path, preview });
+                if (progressive && !imageRequests.has(path)) imageRequests.set(path, fetch());
+                const photo = await (progressive ? imageRequests.get(path) : fetch());
+                if (img.isConnected && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(photo?.contentType)
+                    && /^[A-Za-z0-9+/=]+$/.test(photo.base64 || ''))
+                    img.src = `data:${photo.contentType};base64,${photo.base64}`;
+            } catch {}
+        };
+        if (progressive) {
+            img.classList.add('bcc-en-deferred-img');
+            whenNearViewport(img, load);
+        } else {
+            load();
+        }
     }
 }
 const metric = (n, min, max) => typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;

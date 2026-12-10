@@ -24,9 +24,9 @@ export const FEATURES = {
     group_discussion: 'Group Discussion'
 };
 /** Returns a Set of enabled feature keys for the signed-in student (cached 5 minutes: one read per class per visit). */
-export async function myFeatures() {
+export async function myFeatures({ attendance } = {}) {
     const set = await classFeatures();
-    if (!(await attendanceEnabled())) set.delete('attendance');
+    if (!(attendance ?? await attendanceEnabled())) set.delete('attendance');
     return set;
 }
 async function classFeatures() {

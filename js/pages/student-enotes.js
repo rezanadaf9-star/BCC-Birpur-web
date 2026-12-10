@@ -15,5 +15,5 @@ try {
     content.innerHTML = '<section class="card" id="lib"></section>';
     mountLibrary(content.querySelector('#lib'), all, r => `enote.html?id=${encodeURIComponent(r.id)}`);
 } catch (error) {
-    content.innerHTML = `<section class="card">${empty('fa-triangle-exclamation', 'Could not load eNotes. Check your connection and refresh.')}</section>`;
+    content.innerHTML = `<section class="card">${empty('fa-triangle-exclamation', 'Could not load Study Notes. Check your connection and refresh.')}</section>`;
 }
