@@ -24,6 +24,31 @@ const {
     revokeSessions
 } = require('./common');
 
+/** Counts on the student's own portal. Use the server Firestore SDK so these
+ * views do not depend on browser support for the aggregation transport. */
+exports.studentPortalCounts = onCall(callOpts, async request => {
+    const me = await requireSession(request, ['student']);
+    const classNo = me.profile.student?.class_no;
+    if (!Number.isInteger(classNo) || classNo !== me.token.classNo)
+        throw new HttpsError('permission-denied', 'Your class has changed. Please sign in again.');
+    const count = async query => (await query.count().get()).data().count;
+    if (request.data?.kind === 'unread') {
+        const seen = me.profile.last_notif_seen_at || '1970-01-01T00:00:00.000Z';
+        const [total, read] = await Promise.all([
+            count(db.collection('notifications').where('audience', 'array-contains-any',
+                ['all', `class_${classNo}`, `user_${me.uid}`]).where('created_at', '>', seen).orderBy('created_at', 'desc')),
+            count(db.collection(`users/${me.uid}/notif_reads`).where('notif_created_at', '>', seen))
+        ]);
+        return { unread: Math.max(0, total - read) };
+    }
+    if (request.data?.kind !== 'library') throw bad('Unknown count type.');
+    const settings = await db.doc(`classes/${classNo}`).get();
+    const features = settings.get('features') || {};
+    const counts = await Promise.all(['lectures', 'notes', 'homework'].filter(key => features[key] === true)
+        .map(async key => [key, await count(db.collection(key).where('class_no', '==', classNo)).catch(() => null)]));
+    return Object.fromEntries(counts);
+});
+
 exports.markNotificationsSeen = onCall(callOpts, async request => {
     const me = await requireSession(request, ['student', 'teacher', 'admin', 'parent']);
     await db.doc(`users/${me.uid}`).update({ last_notif_seen_at: nowIso() });

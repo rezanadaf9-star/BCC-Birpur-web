@@ -4,7 +4,7 @@ import { db, doc, addDoc, setDoc, deleteDoc, rows as qrows, col, query, orderBy 
 import { compressImage, encodePhoto, removeFile, signed } from '../core/storage.js';
 import { formModal } from '../shared/forms.js';
 import { ALUMNI_TYPES, ALUMNI_ORDER, typeKey } from '../data/alumni-types.js';
-import { $, $$, esc, toast, empty, skeleton } from '../shared/ui.js';
+import { $, $$, esc, toast, empty, skeleton, whenNearViewport } from '../shared/ui.js';
 const { content } = await mountShell({
     role: 'admin',
     active: 'alumni.html',
@@ -12,18 +12,36 @@ const { content } = await mountShell({
     subtitle: 'Pick a type, enter the details'
 });
 content.innerHTML = `<section class="card"><div class="card-head"><h3>Alumni</h3><button class="btn y" id="add"><i class="fa-solid fa-plus"></i>Add alumnus</button></div><div id="list">${skeleton(3)}</div></section>`;
-const urls = {};
-const url = p => urls[p] || '';
+let stopPhotos = [];
+let loadVersion = 0;
 async function load() {
-    const data = (await qrows(query(col('alumni'), orderBy('batch_year', 'desc'), orderBy('name')))).sort((x, y) => ALUMNI_ORDER.indexOf(typeKey(x)) - ALUMNI_ORDER.indexOf(typeKey(y)));
-    await Promise.all(
-        data.filter(a => a.photo_path).map(async a => {
-            urls[a.photo_path] = await signed(a.photo_path, 3600, 'alumni-photos');
-        })
-    );
+    const version = ++loadVersion;
+    let data;
+    try {
+        data = (await qrows(query(col('alumni'), orderBy('batch_year', 'desc'), orderBy('name'))))
+            .sort((x, y) => ALUMNI_ORDER.indexOf(typeKey(x)) - ALUMNI_ORDER.indexOf(typeKey(y)));
+    } catch {
+        if (version === loadVersion) {
+            stopPhotos.forEach(stop => stop());
+            $('#list').innerHTML = `${empty('fa-wifi', 'Could not load alumni.')}<button class="btn ghost" id="retryAlumni">Try again</button>`;
+            $('#retryAlumni').onclick = load;
+        }
+        return;
+    }
+    if (version !== loadVersion) return;
+    stopPhotos.forEach(stop => stop());
     $('#list').innerHTML = (data || []).length
-        ? `<div class="table-wrap"><table class="t"><thead><tr><th>Name</th><th>Category</th><th>Batch</th><th>Qualification</th><th>Shown</th><th></th></tr></thead><tbody>${data.map(a => `<tr><td><div style="display:flex;gap:10px;align-items:center">${a.photo_path ? `<img class="avatar" src="${esc(url(a.photo_path))}" alt="">` : `<span class="avatar">${esc(a.name[0])}</span>`}${esc(a.name)}</div></td><td><i class="fa-solid ${esc(a.icon || 'fa-graduation-cap')}"></i> ${esc(a.category)}</td><td>${esc(a.batch_year || '')}</td><td>${esc(a.qualification || a.achievement || '')}</td><td><span class="tag ${a.is_published ? 'g' : 'o'}">${a.is_published ? 'Yes' : 'No'}</span></td><td style="white-space:nowrap"><button class="btn sm ${a.is_published ? 'ghost' : 'green'}" data-pb="${a.id}">${a.is_published ? 'Unpublish' : 'Publish'}</button> <button class="btn ghost sm" data-e="${a.id}">Edit</button> <button class="btn red sm" data-d="${a.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+        ? `<div class="table-wrap"><table class="t"><thead><tr><th>Name</th><th>Category</th><th>Batch</th><th>Qualification</th><th>Shown</th><th></th></tr></thead><tbody>${data.map(a => `<tr><td><div style="display:flex;gap:10px;align-items:center"><span class="avatar"${a.photo_path ? ` data-alumni-avatar="${esc(a.photo_path)}"` : ''}>${esc(a.name?.[0] || '?')}</span>${esc(a.name)}</div></td><td><i class="fa-solid ${esc(a.icon || 'fa-graduation-cap')}"></i> ${esc(a.category)}</td><td>${esc(a.batch_year || '')}</td><td>${esc(a.qualification || a.achievement || '')}</td><td><span class="tag ${a.is_published ? 'g' : 'o'}">${a.is_published ? 'Yes' : 'No'}</span></td><td style="white-space:nowrap"><button class="btn sm ${a.is_published ? 'ghost' : 'green'}" data-pb="${a.id}">${a.is_published ? 'Unpublish' : 'Publish'}</button> <button class="btn ghost sm" data-e="${a.id}">Edit</button> <button class="btn red sm" data-d="${a.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`
         : empty('fa-user-graduate', 'No alumni yet.');
+    stopPhotos = $$('#list [data-alumni-avatar]').map(avatar => whenNearViewport(avatar, async () => {
+        const url = await signed(avatar.dataset.alumniAvatar, 3600, 'alumni-photos').catch(() => null);
+        if (!url || !avatar.isConnected) return;
+        const image = new Image();
+        image.className = 'avatar';
+        image.alt = '';
+        image.src = url;
+        avatar.replaceWith(image);
+    }));
     $$('[data-pb]').forEach(b => b.onclick = async () => {
         const a = data.find(x => x.id === b.dataset.pb);
         try {

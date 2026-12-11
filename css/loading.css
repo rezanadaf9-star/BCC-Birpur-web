@@ -4,6 +4,7 @@
 }
 
 :root[data-theme="dark"] {
+    --bcc-loading-dot: #fff;
     --bcc-loading-ink: #ccd0cf;
     --bcc-loading-accent: #fff9a6;
 }
@@ -20,7 +21,7 @@
     box-sizing: border-box;
     padding: 24px;
     text-align: center;
-    background: var(--bg, #fff9a6);
+    background: var(--yellow-soft, #fff9a6);
     color: var(--bcc-loading-ink);
     font: 600 clamp(18px, 3vw, 24px)/1.35 system-ui, sans-serif;
 }
@@ -31,6 +32,8 @@
 }
 
 .bcc-loading--page[hidden] { display: none; }
+
+.bcc-loading--page [data-loading-label] { display: none; }
 
 .bcc-loading--page p {
     max-width: 40ch;
@@ -57,7 +60,7 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--bcc-loading-dot, var(--bcc-loading-ink));
     animation: bcc-pulse 1.2s ease-in-out infinite;
 }
 
@@ -68,6 +71,9 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
 
 .bcc-pulse i:nth-child(2) {
     background: var(--bcc-loading-accent);
+}
+
+[data-theme="dark"] .bcc-pulse i:nth-child(2) {
     box-shadow: 0 0 0 1px #1b1464;
 }
 

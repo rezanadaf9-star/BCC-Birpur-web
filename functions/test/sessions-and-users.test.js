@@ -706,3 +706,39 @@ describe('Web profile photo writes', () => {
         assert.equal((await db.doc(`users/${owner}`).get()).get('photo_path'), `${owner}.jpg`);
     });
 });
+
+describe('student portal counts', () => {
+    it('returns only enabled library counts for the session’s current class and verifies the unread audience', async function () {
+        this.timeout(30000);
+        const email = 'portal-count-fixture@students.test';
+        const uid = await makeUser('student', email, {
+            student: { class_no: 9, status: 'active' }, last_notif_seen_at: '2098-01-01T00:00:00.000Z'
+        });
+        const { token } = await login(email);
+        const date = '2099-01-01T00:00:00.000Z';
+        const fixtures = {
+            'classes/9': { features: { notes: true, lectures: true, homework: false } },
+            'notes/count-own': { class_no: 9 },
+            'notes/count-other': { class_no: 8 },
+            'homework/count-disabled': { class_no: 9 },
+            'notifications/count-centre': { audience: ['all'], created_at: date },
+            'notifications/count-own-class': { audience: ['class_9'], created_at: date },
+            'notifications/count-other-class': { audience: ['class_8'], created_at: date },
+            [`users/${uid}/notif_reads/count-centre`]: { notif_created_at: date, read_at: date }
+        };
+        try {
+            await Promise.all(Object.entries(fixtures).map(([path, data]) => db.doc(path).set(data)));
+            const library = await call('studentPortalCounts', { kind: 'library' }, token);
+            assert.equal(library.status, 200, JSON.stringify(library.body));
+            assert.deepEqual(library.body.result, { notes: 1, lectures: 0 });
+            const unread = await call('studentPortalCounts', { kind: 'unread' }, token);
+            assert.equal(unread.status, 200, JSON.stringify(unread.body));
+            assert.deepEqual(unread.body.result, { unread: 1 });
+            assert.equal((await call('studentPortalCounts', { kind: 'library' }, null)).status, 401);
+            await db.doc(`users/${uid}`).update({ 'student.class_no': 8 });
+            assert.equal((await call('studentPortalCounts', { kind: 'library' }, token)).status, 403);
+        } finally {
+            await Promise.all(Object.keys(fixtures).map(path => db.doc(path).delete()));
+        }
+    });
+});

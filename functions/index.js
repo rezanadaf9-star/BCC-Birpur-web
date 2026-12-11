@@ -30,6 +30,7 @@ exports.readStudentPhoto = require('./lib/student-photos').readStudentPhoto;
 exports.setMyGoal = users.setMyGoal;
 for (const k of [
     'markNotificationsSeen',
+    'studentPortalCounts',
     'subscribePush',
     'unsubscribePush',
     'saveAnnouncement',

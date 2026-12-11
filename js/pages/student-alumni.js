@@ -78,15 +78,19 @@ for (const placeholder of content.querySelectorAll('[data-alumni-photo]')) {
 
 // Read Story popup (original zip1 behaviour): story paragraphs, then the highlighted personal message. Text only, always escaped.
 const modal = content.querySelector('#storyModal');
+const modalLayer = document.createElement('div');
+modalLayer.className = 'alumni-page';
+modalLayer.append(modal);
+document.body.append(modalLayer);
 const close = () => { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('modal-open'); };
 content.querySelectorAll('[data-story]').forEach(b => b.onclick = () => {
     const a = list.find(x => x.id === b.dataset.story);
     if (!a) return;
     const t = typeOf(a);
     const para = txt => (txt ? `<p>${esc(txt).replace(/\n/g, '<br>')}</p>` : '');
-    content.querySelector('#modalTitle').textContent = `${a.name}`;
-    content.querySelector('#modalIcon').className = `fa-solid ${t.medalIcon}`;
-    content.querySelector('#modalStoryContent').innerHTML = para(a.story) + para(a.journey) + ((a.personal_message || a.message) ? `<p class="story-highlight">${esc(a.personal_message || a.message).replace(/\n/g, '<br>')}</p>` : '');
+    modal.querySelector('#modalTitle').textContent = `${a.name}`;
+    modal.querySelector('#modalIcon').className = `fa-solid ${t.medalIcon}`;
+    modal.querySelector('#modalStoryContent').innerHTML = para(a.story) + para(a.journey) + ((a.personal_message || a.message) ? `<p class="story-highlight">${esc(a.personal_message || a.message).replace(/\n/g, '<br>')}</p>` : '');
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');

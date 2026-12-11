@@ -303,10 +303,11 @@
   display: none;
   z-index: 100;}
 .alumni-page .story-modal.open{display: block;}
-.alumni-page .modal-backdrop{position: absolute;
+.alumni-page .modal-backdrop{position: fixed;
   inset: 0;
-  background: rgba(8, 6, 32, 0.72);
-  backdrop-filter: blur(5px);}
+  background: rgba(8, 6, 32, 0.62);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);}
 .alumni-page .modal-box{position: absolute;
   left: 50%;
   top: 50%;
@@ -386,7 +387,7 @@
 }
 .alumni-page .story-modal{position:fixed;
   inset:0;
-  z-index:2000;
+  z-index:100010;
   display:none;}
 .alumni-page .story-modal.open{display:block}
 .alumni-page .modal-box{position:absolute;
@@ -485,7 +486,9 @@
 body.modal-open { overflow: hidden; }
 [data-theme="dark"] .alumni-page { --navy: #CCD0CF; --yellow: #CCD0CF; --pale: #253745; --white: #11212D; --black: #CCD0CF; --grey: #9BA8AB; --soft: #11212D; --line: rgba(74, 92, 106, .55); --shadow: 0 18px 50px rgba(0, 0, 0, .45); }
 [data-theme="dark"] .alumni-page .alumni-card, [data-theme="dark"] .alumni-page .modal-box, [data-theme="dark"] .alumni-page .section-heading, [data-theme="dark"] .alumni-page .legacy-banner { background: #253745; color: #CCD0CF; }
-[data-theme="dark"] .alumni-page .alumni-intro { background: linear-gradient(135deg, #11212D, #253745); color: #CCD0CF; }
+[data-theme="dark"] .alumni-page :is(.alumni-intro, .section-heading) { background: var(--bg); color: var(--text); }
+[data-theme="dark"] .alumni-page .alumni-intro::before,
+[data-theme="dark"] .alumni-page .alumni-intro::after { display: none; }
 [data-theme="dark"] .alumni-page .story-btn { background: #CCD0CF; color: #06141B; }
 [data-theme="dark"] .alumni-page .story-btn i { color: #06141B; }
 [data-theme="dark"] .alumni-page .photo-ph { background: linear-gradient(145deg, #11212D, #4A5C6A); }

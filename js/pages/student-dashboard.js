@@ -1,6 +1,6 @@
 import { mountShell } from '../shared/shell.js';
 import { photo } from '../core/storage.js';
-import { rows as qrows, col, query, where, orderBy, limit, getCountFromServer } from '../core/db.js';
+import { rows as qrows, col, query, where, orderBy, limit } from '../core/db.js';
 import { fn } from '../shared/api.js';
 import { swr } from '../core/cache.js';
 import { $, $$, esc, empty, retry, toast, fmtIST, whenNearViewport } from '../shared/ui.js';
@@ -194,14 +194,9 @@ if (quiz) whenNearViewport(quiz, async () => {
 
 const library = $('#dashboardLibrary');
 if (library) whenNearViewport(library, async () => {
-    await Promise.all(libraryLinks.map(async ([, , key]) => {
-        const value = $('#library-' + key);
-        try {
-            const count = await getCountFromServer(query(col(key), where('class_no', '==', classNo)));
-            value.textContent = count.data().count;
-        } catch {
-            value.textContent = 'Unavailable';
-        }
-    }));
+    const counts = await fn('studentPortalCounts', { kind: 'library' }).catch(() => ({}));
+    for (const [, , key] of libraryLinks) {
+        $('#library-' + key).textContent = counts[key] ?? 'Unavailable';
+    }
     library.setAttribute('aria-busy', 'false');
 });

@@ -87,3 +87,17 @@ export function whenNearViewport(element, load) {
         viewportJobs.delete(element);
     };
 }
+
+/** Calendar-day boundaries for BCC's Asia/Kolkata schedule. */
+export function bccDay(value = new Date()) {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: IST, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(value);
+    const part = type => parts.find(entry => entry.type === type).value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+export function bccDayRange(value = new Date()) {
+    const start = Date.parse(bccDay(value) + 'T00:00:00+05:30');
+    return [new Date(start).toISOString(), new Date(start + 86400000).toISOString()];
+}

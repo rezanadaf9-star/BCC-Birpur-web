@@ -374,3 +374,17 @@
 [data-theme="dark"] .attendance-reference .circle::before { background: var(--card); }
 [data-theme="dark"] .notices-reference .notice-card.important { border-left-color: var(--yellow); }
 [data-theme="dark"] .timetable-reference .period.break { border-color: var(--yellow); }
+
+.timetable-reference .schedule-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.timetable-reference .schedule-days a[aria-current="date"] {
+    background: #ffe600;
+    color: #1b1464;
+}
+.timetable-reference .day-card { scroll-margin-top: calc(var(--header-h) + 1rem); }
+.timetable-reference .day-card.is-today { outline: 2px solid var(--yellow); outline-offset: -2px; }
+.timetable-reference .schedule-empty { color: var(--muted); padding-block: 6px; }
