@@ -444,7 +444,7 @@ loginModalTriggers.forEach((button) => {
     button.addEventListener("click", openLoginModal);
 });
 
-if (location.hash === "#login" || location.hash === "#login-modal") openLoginModal();
+if (location.hash === "#login" || location.hash === "#login-modal") history.replaceState(null, "", location.pathname + location.search);
 document.addEventListener("keydown", event => {
     if (!loginModal.classList.contains("open")) return;
     if (event.key === "Escape") closeLoginModal();

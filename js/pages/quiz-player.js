@@ -204,3 +204,14 @@ else {
     };
     draw();
 }
+
+if (document.documentElement.requestFullscreen) {
+    const full = Object.assign(document.createElement('button'), { type: 'button', className: 'qz-fs', textContent: '⛶' });
+    full.setAttribute('aria-label', 'Toggle fullscreen');
+    full.onclick = async () => {
+        if (document.fullscreenElement) return document.exitFullscreen();
+        await document.documentElement.requestFullscreen().catch(() => {});
+        screen.orientation?.lock?.('landscape').catch(() => {});
+    };
+    document.body.append(full);
+}

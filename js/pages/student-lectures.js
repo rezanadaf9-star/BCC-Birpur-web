@@ -110,11 +110,18 @@ function attachPlayback(target, info, lecture) {
         const source = new URL(info.url);
         const id = source.pathname.split('/').at(-1);
         target.innerHTML = `<button type="button" class="lecture-play" aria-label="Play lecture">
-            <img src="https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg" alt="">
+            <img src="https://i.ytimg.com/vi/${esc(id)}/maxresdefault.jpg" alt="">
             <span class="lecture-play-icon"><i class="fa-solid fa-play" aria-hidden="true"></i></span></button>`;
+        target.classList.add('bcc-player');
+        const thumb = target.querySelector('img');
+        const fallback = () => { thumb.onload = thumb.onerror = null; thumb.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; };
+        thumb.onerror = fallback;
+        thumb.onload = () => { if (thumb.naturalWidth <= 120) fallback(); };
         target.querySelector('button').addEventListener('click', () => {
             source.searchParams.set('controls', '1');
             source.searchParams.set('fs', '1');
+            for (const key of ['autoplay', 'playsinline']) source.searchParams.set(key, '1');
+            source.searchParams.set('rel', '0');
             const frame = document.createElement('iframe');
             frame.src = source.href;
             frame.title = lecture.title || 'Lecture video';
@@ -318,3 +325,8 @@ if (lectureId) {
         content.innerHTML = `<section class="card">${backBar('Lectures')}${failure('Could not load lectures. Refresh to try again.')}</section>`;
     }
 }
+
+document.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement) screen.orientation?.lock?.('landscape').catch(() => {});
+    else screen.orientation?.unlock?.();
+});

@@ -316,5 +316,6 @@
   "teacher/quizzes.html",
   "teacher/students.html",
   "teacher/super15.html",
-  "teacher/timetable.html"
+  "teacher/timetable.html",
+  "css/ui-refine.css"
 ]

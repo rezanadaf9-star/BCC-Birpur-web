@@ -36,10 +36,10 @@ content.innerHTML = `
   </section>
   <p id="dashboardLoading" role="status" hidden>Loading dashboard…</p>
   <section class="grid g3 dashboard-metrics" id="stats"></section>
-  ${hasLearning ? `<section id="learn"><h2>Continue learning</h2><div class="grid g3 dashboard-learning">
-    ${has('lectures') ? '<a class="card dashboard-link" id="latestLecture" aria-busy="true" href="lectures.html"><h3>Latest lecture</h3><p>View lectures</p><small></small></a>' : ''}
-    ${has('quizzes') ? '<a class="card dashboard-link" id="nextQuiz" aria-busy="true" href="quizzes.html"><h3>Next quiz</h3><p>View quizzes</p><small></small></a>' : ''}
-    ${libraryLinks.length ? `<article class="card" id="dashboardLibrary" aria-busy="true"><h3>Library</h3><div class="dashboard-library">${libraryLinks.map(([label, href, key]) => `<a href="${href}"><b id="library-${key}">—</b><small>${label}</small></a>`).join('')}</div></article>` : ''}
+  ${hasLearning ? `<section id="learn"><div class="grid g3 dashboard-learning">
+    ${has('lectures') ? '<a class="card dashboard-link" id="latestLecture" aria-busy="true" href="lectures.html"><span class="dash-icon"><i class="fa-solid fa-circle-play" aria-hidden="true"></i></span><h3>Latest lecture</h3><p>View lectures</p><small></small></a>' : ''}
+    ${has('quizzes') ? '<a class="card dashboard-link" id="nextQuiz" aria-busy="true" href="quizzes.html"><span class="dash-icon"><i class="fa-solid fa-clipboard-question" aria-hidden="true"></i></span><h3>Next quiz</h3><p>View quizzes</p><small></small></a>' : ''}
+    ${libraryLinks.length ? `<article class="card" id="dashboardLibrary" aria-busy="true"><span class="dash-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><h3>Library</h3><div class="dashboard-library">${libraryLinks.map(([label, href, key]) => `<a href="${href}"><b id="library-${key}">—</b><small>${label}</small></a>`).join('')}</div></article>` : ''}
   </div></section>` : ''}
   <section class="split">
     ${has('marks') ? `<div class="card"><div class="card-head"><h3>Subject-wise marks</h3><small id="examName"></small></div><div id="marksTbl"></div></div>` : '<div></div>'}
