@@ -120,6 +120,8 @@ function attachPlayback(target, info, lecture) {
             frame.title = lecture.title || 'Lecture video';
             frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
             frame.allowFullscreen = true;
+            frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+            frame.referrerPolicy = 'strict-origin-when-cross-origin';
             target.replaceChildren(frame);
             frame.focus();
         }, { once: true });
@@ -230,11 +232,24 @@ function wireDiscussion(root, me, lecture) {
 }
 
 async function immersive() {
-    const me = await requireRole(['student']);
-    document.body.classList.add('lecture-immersive');
-    document.body.innerHTML = '<main class="lecture-detail" id="lectureDetail"></main>';
-    const content = document.querySelector('#lectureDetail');
-    const back = '<a class="btn ghost sm" href="lectures.html">Back to lectures</a>';
+    let me, content;
+
+    if (matchMedia('(min-width: 861px)').matches) {
+        const shell = await mountShell({
+            role: 'student',
+            active: 'lectures.html',
+            title: 'Lectures',
+            subtitle: 'Learning Center'
+        });
+        me = shell.me;
+        content = shell.content;
+        content.classList.add('lecture-detail');
+    } else {
+        me = await requireRole(['student']);
+        document.body.classList.add('lecture-immersive');
+        document.body.innerHTML = '<main class="lecture-detail" id="lectureDetail"></main>';
+        content = document.querySelector('#lectureDetail');
+    }const back = '<a class="btn ghost sm" href="lectures.html">Back to lectures</a>';
     let lecture;
     try { lecture = await one('lectures', lectureId); } catch {}
     if (!lecture || lecture.class_no !== me.student.class_no) {

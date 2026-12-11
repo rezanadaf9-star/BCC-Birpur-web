@@ -72,7 +72,16 @@
     .dashboard-learning, .dashboard-metrics { grid-template-columns: minmax(0, 1fr); }
 }
 
-.alumni-page .intro-copy .alumni-heading-badge { display: inline-block; background: var(--yellow); color: #1b1464; padding: 5px 9px; }
+.alumni-page .intro-copy .alumni-heading-badge {
+    display: inline-block;
+    background: none;
+    color: #e2c400;
+    padding: 0;
+    font-weight: 700;
+}
+[data-theme="dark"] .alumni-page .intro-copy .alumni-heading-badge {
+    color: #d7dce2;
+}
 
 /* Motivation card from the reference dashboard, used in each portal sidebar. */
 .motivation {
@@ -121,8 +130,31 @@
 
 /* Use the portal palette for the open mobile navigation and dark theme icon. */
 [data-theme="dark"] #themeBtn .ico-svg { color: var(--dk-text); }
+[data-theme="dark"] #notificationsBtn .ico-svg { color: #d7dce2; }
 @media (max-width: 860px) {
     [data-theme="dark"] .app .nav-scrim { background: rgb(6 20 27 / .64); }
+}
+
+
+@media (min-width: 861px) {
+    .app .content.lecture-detail {
+        gap: 0;
+        padding: 24px clamp(24px, 4vw, 56px) 64px;
+    }
+    .app .content.lecture-detail > .lecture-playback {
+        width: 100%;
+        max-width: 68rem;
+        margin: 0 auto;
+        border-radius: 18px;
+    }
+    .app .content.lecture-detail > .lecture-details {
+        width: 100%;
+        max-width: 68rem;
+        margin-inline: auto;
+    }
+    .app .content.lecture-detail > .lecture-discussion {
+        padding-top: 1.5rem;
+    }
 }
 
 /* Immersive student lecture and threaded discussion. */
@@ -146,19 +178,57 @@
 .lecture-comment-form { padding: .75rem; margin: 1rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 18px; }
 .lecture-composer { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .lecture-composer input { flex: 1; min-width: 8rem; }
-.lecture-comment { margin-block: .7rem; min-width: 0; }
+.lecture-comment {
+    position: relative;
+    min-width: 0;
+    margin-block: .7rem;
+    padding: .75rem;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / .035);
+}
 .lecture-comment-body { display: flex; align-items: start; gap: .65rem; }
-.lecture-comment-copy { min-width: 0; flex: 1; }
+.lecture-comment-body > .avatar { flex: 0 0 auto; }
+.lecture-comment-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .lecture-comment-meta { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-.lecture-comment-copy p { margin: .4rem 0; }
+.lecture-comment-copy p { margin: .4rem 0; overflow-wrap: anywhere; }
 .lecture-comment-copy mark { background: var(--yellow-soft); color: #1b1464; }
 .lecture-comment-action { border: 0; padding: .25rem 0; background: transparent; color: var(--text); font: inherit; font-weight: 650; cursor: pointer; }
 .lecture-thread-toggle { margin: .35rem 0 0 1rem; color: var(--muted); }
-.lecture-thread { margin-inline-start: .9rem; padding-inline-start: .9rem; border-inline-start: 2px solid var(--line); }
+.lecture-thread {
+    position: relative;
+    margin-inline-start: .9rem;
+    padding-inline-start: .9rem;
+    border: 0;
+}
+.lecture-thread::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 0 1.1rem;
+    border-inline-start: 2px solid var(--line);
+    border-end-start-radius: 14px;
+}
 .lecture-thread.compact { margin-inline-start: 0; padding-inline-start: .35rem; }
 .lecture-thread > .lecture-comment { position: relative; }
-.lecture-thread > .lecture-comment::before { content: ''; position: absolute; inset-inline-start: -.9rem; inset-block-start: 1.1rem; width: .85rem; border-top: 2px solid var(--line); }
-.lecture-thread.compact > .lecture-comment::before { inset-inline-start: -.35rem; width: .3rem; }
+.lecture-thread > .lecture-comment::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -.9rem;
+    inset-block-start: 1.1rem;
+    width: .85rem;
+    height: .7rem;
+    border-inline-start: 2px solid var(--line);
+    border-block-end: 2px solid var(--line);
+    border-end-start-radius: 12px;
+}
+.lecture-thread.compact > .lecture-comment::before {
+    inset-inline-start: -.35rem;
+    width: .3rem;
+    height: .65rem;
+    border-end-start-radius: 9px;
+}
 .lecture-thread[hidden], .lecture-details [hidden] { display: none; }
 [data-theme="dark"] .lecture-hub .hub-action { color: var(--dk-text); }
 .lecture-hub .hub-action { min-inline-size: 5.5rem; justify-content: center; }
