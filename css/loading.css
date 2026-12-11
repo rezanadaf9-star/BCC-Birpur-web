@@ -95,11 +95,11 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
 
 /* The modal's scrim tints the page. Only the glass card blurs it. */
 .login-modal .login-card:not(.solid-mode) {
-    background: rgb(54 49 66 / .73);
+    background: transparent;
     border-color: rgb(255 255 255 / .36);
     box-shadow: 0 18px 48px rgb(20 17 30 / .30);
-    -webkit-backdrop-filter: blur(36px) saturate(115%);
-    backdrop-filter: blur(36px) saturate(115%);
+    -webkit-backdrop-filter: blur(36px) saturate(100%);
+    backdrop-filter: blur(36px) saturate(100%);
 }
 
 .login-modal .login-card:not(.solid-mode) .glass-shine { display: none; }
@@ -110,7 +110,7 @@ body:has(.bcc-loading--page) > :is(.toolbar, .bcc-en-bar) {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .login-modal .login-card:not(.solid-mode) { background: rgb(54 49 66 / .88); }
+    .login-modal .login-card:not(.solid-mode) { background: transparent; }
 }
 
 .login-card:not(.solid-mode) :is(.login-header p, .input-group label, .status-text, .selector-label) {
