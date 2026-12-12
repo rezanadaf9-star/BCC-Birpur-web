@@ -394,7 +394,7 @@
 :root[data-theme="dark"][data-role="admin"],
 :root[data-theme="dark"][data-role="teacher"]{--bcc-loading-dot: #fff;
     --bcc-loading-ink: #e4e6e7;
-    --bcc-loading-accent: #fff9a6;}
+    --bcc-loading-accent: #ffe600;}
 [data-theme="dark"][data-role="admin"] .bcc-loading--page,
 [data-theme="dark"][data-role="teacher"] .bcc-loading--page{background: var(--bg, #121416);
     color: var(--bcc-loading-ink);}
@@ -406,6 +406,6 @@
 :root[data-theme="dark"][data-role="admin"] .ev-thumb button,:root[data-theme="dark"][data-role="teacher"] .ev-thumb button{background:rgba(26,29,32,.85)}
 
 /* Loading dots (all portals): light = blue / deep yellow / blue, dark = white / pale yellow / white */
-.bcc-pulse i:nth-child(2){background:#e0a800!important;box-shadow:none!important}
+.bcc-pulse i:nth-child(2){background:#ffe600!important;box-shadow:none!important}
 :root[data-theme="dark"] .bcc-pulse i:nth-child(odd){background:#fff!important}
-:root[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#fff9a6!important}
+:root[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#ffe600!important}

@@ -109,9 +109,11 @@ function stageMessage(stage, icon, text, action) {
     return stage.querySelector('button');
 }
 
-function mountFrame(stage, src, title, allow) {
+function mountFrame(stage, src, title, allow, sandbox) {
     const frame = document.createElement('iframe');
     frame.className = 'lp-frame';
+    // The sandbox must be set BEFORE src / insertion: changing it after the frame has started loading does not apply to that first load.
+    if (sandbox) frame.setAttribute('sandbox', sandbox);
     frame.src = src;
     frame.title = title;
     frame.allow = allow;
@@ -158,8 +160,8 @@ function attachPlayback(stage, info, lecture) {
             source.searchParams.set('fs', '1');
             for (const key of ['autoplay', 'playsinline']) source.searchParams.set(key, '1');
             source.searchParams.set('rel', '0');
-            const frame = mountFrame(stage, source.href, lecture.title || 'Lecture video', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
-            frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
+            const frame = mountFrame(stage, source.href, lecture.title || 'Lecture video', 'autoplay; fullscreen; picture-in-picture; encrypted-media',
+                'allow-scripts allow-same-origin allow-presentation');
             frame.focus();
         }, { once: true });
     } else if (info.kind === 'embed') {
@@ -299,11 +301,9 @@ async function immersive() {
       <button class="tag y lecture-save lecture-meta-end" id="saveLecture" type="button" aria-pressed="false">Save</button></div>
       <p class="lecture-date">${esc(date)}</p></section></div>
       <div class="lecture-scroll">
-      ${lecture.description ? `<section class="lecture-details lecture-about"><p class="lecture-description">${esc(lecture.description)}</p></section>` : ''}
       <div class="lecture-details lecture-ask"><div class="card-head">
       <h2><i class="fa-regular fa-message" aria-hidden="true"></i> Ask Your Doubt</h2><span class="tag y" id="lectureCommentCount" aria-label="Comment count">—</span>
-      <a class="lecture-back-mob" href="lectures.html" aria-label="Back to lectures"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a></div>
-      <p class="lecture-date">Everyone in your class can see these comments. Teachers will reply to doubts.</p></div>
+      <a class="lecture-back-mob" href="lectures.html" aria-label="Back to lectures">Back</a></div></div>
       <form class="lecture-comment-form lecture-details"><div id="lectureReply" hidden><span></span> <button class="lecture-comment-action" type="button">Cancel reply</button></div>
       <div class="lecture-composer"><span class="avatar" aria-hidden="true">${esc(initials(me.full_name))}</span>
       <input class="input" name="comment" aria-label="Write a comment" maxlength="500" placeholder="Write a comment…" required>

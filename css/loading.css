@@ -6,7 +6,7 @@
 :root[data-theme="dark"] {
     --bcc-loading-dot: #fff;
     --bcc-loading-ink: #ccd0cf;
-    --bcc-loading-accent: #fff9a6;
+    --bcc-loading-accent: #ffe600;
 }
 
 /* Full-page waits render before the page module and inherit the saved theme. */
