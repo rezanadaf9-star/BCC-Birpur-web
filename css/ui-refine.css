@@ -12,9 +12,6 @@
 
 .bcc-pulse i:nth-child(odd){background:#1b1464!important}.bcc-pulse i:nth-child(2){background:#e0a800!important;box-shadow:none!important}
 [data-theme="dark"] .bcc-pulse i:nth-child(odd){background:#fff!important}[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#fff9a6!important}
-.bcc-player{position:relative;width:100%;aspect-ratio:16/9;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;overflow:hidden;background:#000}
-.bcc-player>iframe,.bcc-player>.lecture-play{position:absolute;inset:0;width:100%!important;height:100%!important;border:0;padding:0;margin:0}
-.bcc-player .lecture-play img{width:100%;height:100%;object-fit:cover}
 .lecture-comment,.lecture-comment .lecture-comment{background:none!important;border:0!important;box-shadow:none!important;padding:10px 0!important}
 .lecture-comment-action{border-radius:0;padding:4px 0;color:#1b1464;font-weight:700}
 .dash-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:14px;border-radius:12px;background:#1b1464;color:#fff;font-size:20px}
@@ -43,12 +40,10 @@ body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
 .lecture-info .lecture-date{margin:8px 0 0;font-size:.9rem}
 .lecture-ask .card-head{display:flex;align-items:center;gap:10px;margin:0}
 .lecture-ask h2{margin:0;display:flex;align-items:center;gap:8px}
-.lecture-playback.bcc-player{display:block}
 @media (max-width:860px){
   .lecture-immersive .lecture-detail{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0;overflow:hidden}
   .lecture-back-desk{display:none}
   .lecture-top{flex:none;position:relative;z-index:3;background:var(--bg);box-shadow:0 8px 12px -10px rgb(0 0 0/.35)}
-  .lecture-top .lecture-playback{margin:0;padding:0;border-radius:0;width:100%}
   .lecture-info{padding:14px 16px 12px;margin:0;max-width:none}
   .lecture-info h1{font-size:1.25rem}
   .lecture-scroll{flex:1;min-height:0;position:relative;z-index:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(2rem,env(safe-area-inset-bottom))}
@@ -63,7 +58,6 @@ body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
   .app .content.lecture-detail{padding-bottom:0;gap:0}
   .lecture-top{display:flex;flex-direction:column;gap:14px;width:100%;max-width:78rem;margin:0 auto}
   .lecture-back-desk{align-self:flex-start}
-  .lecture-top .lecture-playback{max-width:none;margin:0;border-radius:18px}
   .lecture-info{max-width:none;margin:0;padding:6px 4px 14px}
   .lecture-info h1{font-size:1.6rem}
   .lecture-scroll{display:contents}
@@ -75,17 +69,52 @@ body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
   .lecture-composer .btn{min-width:7rem}
 }
 
-/* Lecture comment thread (reference look): bigger avatars, connector lines, dash before Hide replies */
-.lecture-comment-body>.avatar{width:2.6rem;height:2.6rem;font-size:.85rem}
-.lecture-comment-meta b{color:#1b1464;font-weight:700}
-.lecture-thread{margin-inline-start:1.3rem;padding-inline-start:1.1rem}
-.lecture-thread::before{border-inline-start:3px solid rgba(27,20,100,.14);inset-block:0 1.6rem;border-end-start-radius:18px}
-.lecture-thread>.lecture-comment::before{inset-inline-start:-1.1rem;inset-block-start:1.2rem;width:1rem;border-color:rgba(27,20,100,.14);border-inline-start-width:3px;border-block-end-width:3px}
-.lecture-thread-toggle{display:flex;align-items:center;gap:.6rem;margin:.1rem 0 .2rem 2.9rem;color:var(--muted);font-weight:650}
-.lecture-thread-toggle::before{content:"";display:inline-block;width:1.6rem;height:3px;border-radius:2px;background:rgba(27,20,100,.14)}
-:root[data-theme="dark"] .lecture-comment-action,:root[data-theme="dark"] .lecture-comment-meta b{color:var(--text)}
-:root[data-theme="dark"] .lecture-thread::before,:root[data-theme="dark"] .lecture-thread>.lecture-comment::before,:root[data-theme="dark"] .lecture-thread-toggle::before{border-color:rgba(155,168,171,.28)}
-:root[data-theme="dark"] .lecture-thread-toggle::before{background:rgba(155,168,171,.28)}
-:root[data-theme="dark"] .lecture-thread-toggle{color:var(--muted)}
 /* Post button text: soft light grey on a dark slate button (dark mode) */
 :root[data-theme="dark"] .lecture-composer .btn,:root[data-theme="dark"] .lecture-composer .btn:disabled{background:#253745;color:#e4e7e7;border:1px solid #4a5c6a;opacity:1}
+
+/* ===== Lecture player: one full-width 16:9 stage (no side / top margin) ===== */
+.lp{width:100%;margin:0;padding:0;background:#000;line-height:0}
+.lp-stage{position:relative;width:100%;height:0;padding-top:56.25%;background:#000;overflow:hidden;color:#fff;line-height:normal}
+.lp-stage>.lp-frame,.lp-stage>.lp-poster,.lp-stage>.lp-msg{position:absolute;inset:0;width:100%;height:100%;margin:0;border:0}
+.lp-frame{display:block;background:#000}
+.lp-poster{display:block;padding:0;cursor:pointer;background:#000;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.lp-poster img{display:block;width:100%;height:100%;object-fit:cover}
+.lp-poster::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.35),rgba(0,0,0,0) 45%)}
+.lp-play{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(3.6rem,16vw,5.2rem);aspect-ratio:1;border-radius:50%;background:#ffd400;color:#1b1464;font-size:clamp(1.3rem,6vw,2rem);box-shadow:0 0 0 6px rgba(255,212,0,.28),0 10px 26px rgba(0,0,0,.45);transition:transform .15s ease}
+.lp-play i{margin-inline-start:.12em}
+.lp-poster:hover .lp-play,.lp-poster:focus-visible .lp-play{transform:translate(-50%,-50%) scale(1.07)}
+.lp-poster:active .lp-play{transform:translate(-50%,-50%) scale(.96)}
+.lp-poster:focus-visible{outline:3px solid #ffd400;outline-offset:-3px}
+.lp-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;padding:1rem;text-align:center;background:#0b1016}
+.lp-msg i{font-size:2.2rem;color:#ffd400}
+.lp-msg p{margin:0;color:#e4e7e7;font-size:.95rem}
+
+/* Subject (left) | lecture type (centre) | Save (right) on one row */
+.lecture-info .lecture-meta{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.lecture-meta-start{grid-column:1;justify-self:start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lecture-meta-mid{grid-column:2;justify-self:center;white-space:nowrap}
+.lecture-meta-end{grid-column:3;justify-self:end;white-space:nowrap}
+.lecture-meta .lecture-meta-start[hidden]{display:none}
+
+/* ===== Comment threads: one straight rounded line from the avatar down to the replies ===== */
+.lecture-comment-body>.avatar{width:2.6rem;height:2.6rem;font-size:.85rem}
+.lecture-comment-meta b{color:#1b1464;font-weight:700}
+.lecture-comment{--thread-line:rgba(27,20,100,.22)}
+.lecture-thread{margin-inline-start:1.3rem;padding-inline-start:1.1rem}
+.lecture-thread::before,.lecture-thread>.lecture-comment::before,.lecture-thread.compact>.lecture-comment::before{content:none!important;display:none!important}
+.lecture-comment:has(>.lecture-thread:not(.compact))::after{content:"";position:absolute;inset-inline-start:calc(1.3rem - 1.5px);top:calc(10px + 2.6rem + 6px);bottom:6px;width:3px;border-radius:3px;background:var(--thread-line);pointer-events:none}
+.lecture-thread-toggle{display:flex;align-items:center;gap:.6rem;margin:.1rem 0 .2rem 2.9rem;color:var(--muted);font-weight:650}
+.lecture-thread-toggle::before{content:"";display:inline-block;width:1.6rem;height:3px;border-radius:3px;background:var(--thread-line)}
+:root[data-theme="dark"] .lecture-comment{--thread-line:rgba(155,168,171,.34)}
+:root[data-theme="dark"] .lecture-comment-action,:root[data-theme="dark"] .lecture-comment-meta b{color:var(--text)}
+:root[data-theme="dark"] .lecture-thread-toggle{color:var(--muted)}
+
+/* Light mode: Post / Reply / tag buttons = light background, dark text */
+:root:not([data-theme="dark"]) .lecture-composer .btn{background:#ffe600;color:#1b1464;border:1px solid #e6cf00;opacity:1}
+:root:not([data-theme="dark"]) .lecture-composer .btn:disabled{background:#fff3a0;color:#1b1464;opacity:.7}
+:root:not([data-theme="dark"]) .lecture-meta .tag.y{background:#ffe600;color:#1b1464}
+:root:not([data-theme="dark"]) .lecture-comment-copy mark{background:#ffe600;color:#1b1464;border-radius:3px}
+:root:not([data-theme="dark"]) .lecture-composer .input{background:#fff;color:#1b1464}
+
+@media (min-width:861px){.lecture-top .lp{border-radius:18px;overflow:hidden}}
+.lecture-meta .lecture-save{font-size:12px;font-weight:600;line-height:inherit}

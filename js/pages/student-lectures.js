@@ -101,57 +101,72 @@ async function lectureHub(content, classNo) {
         }).catch(() => { upcomingPanel.innerHTML = failure('Could not load upcoming lectures.'); });
 }
 
-function attachPlayback(target, info, lecture) {
+/* ---------- Lecture player (rebuilt) ----------
+   One 16:9 stage (.lp-stage) that fills the full width of the page. States inside it:
+   message (cancelled / scheduled / no video), poster (thumbnail + centre play button), live player (iframe). */
+function stageMessage(stage, icon, text, action) {
+    stage.innerHTML = `<div class="lp-msg"><i class="fa-solid ${esc(icon)}" aria-hidden="true"></i><p>${esc(text)}</p>${action ? '<button class="btn y sm" type="button">Open lecture</button>' : ''}</div>`;
+    return stage.querySelector('button');
+}
+
+function mountFrame(stage, src, title, allow) {
+    const frame = document.createElement('iframe');
+    frame.className = 'lp-frame';
+    frame.src = src;
+    frame.title = title;
+    frame.allow = allow;
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    // Give the embedded player a definite pixel size from the first paint, and keep it in sync with the stage.
+    const fit = () => {
+        const { clientWidth: w, clientHeight: h } = stage;
+        if (!w || !h) return;
+        frame.setAttribute('width', String(w));
+        frame.setAttribute('height', String(h));
+    };
+    fit();
+    stage.replaceChildren(frame);
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(stage);
+    else addEventListener('resize', fit);
+    // Some mobile embeds keep their first (smaller) measurement; a brief 1px nudge makes them re-measure.
+    frame.addEventListener('load', () => {
+        for (const delay of [250, 1200]) setTimeout(() => {
+            frame.style.setProperty('height', 'calc(100% - 1px)', 'important');
+            requestAnimationFrame(() => requestAnimationFrame(() => frame.style.removeProperty('height')));
+        }, delay);
+    }, { once: true });
+    return frame;
+}
+
+function attachPlayback(stage, info, lecture) {
     if (['cancelled', 'scheduled'].includes(lecture.live_status)) {
-        target.innerHTML = empty('fa-circle-play', lecture.live_status === 'cancelled' ? 'This class was cancelled.' : 'This live class has not started yet.');
+        stageMessage(stage, 'fa-circle-play', lecture.live_status === 'cancelled' ? 'This class was cancelled.' : 'This live class has not started yet.');
         return;
     }
     if (info.kind === 'youtube') {
         const source = new URL(info.url);
         const id = source.pathname.split('/').at(-1);
-        target.innerHTML = `<button type="button" class="lecture-play" aria-label="Play lecture">
+        stage.innerHTML = `<button type="button" class="lp-poster" aria-label="Play lecture">
             <img src="https://i.ytimg.com/vi/${esc(id)}/maxresdefault.jpg" alt="">
-            <span class="lecture-play-icon"><i class="fa-solid fa-play" aria-hidden="true"></i></span></button>`;
-        target.classList.add('bcc-player');
-        const thumb = target.querySelector('img');
-        const fallback = () => { thumb.onload = thumb.onerror = null; thumb.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`; };
+            <span class="lp-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span></button>`;
+        const thumb = stage.querySelector('img');
+        const fallback = () => { thumb.onload = thumb.onerror = null; thumb.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; };
         thumb.onerror = fallback;
         thumb.onload = () => { if (thumb.naturalWidth <= 120) fallback(); };
-        target.querySelector('button').addEventListener('click', () => {
+        stage.querySelector('button').addEventListener('click', () => {
             source.searchParams.set('controls', '1');
             source.searchParams.set('fs', '1');
             for (const key of ['autoplay', 'playsinline']) source.searchParams.set(key, '1');
             source.searchParams.set('rel', '0');
-            const frame = document.createElement('iframe');
-            frame.src = source.href;
-            frame.title = lecture.title || 'Lecture video';
-            frame.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media';
-            frame.allowFullscreen = true;
+            const frame = mountFrame(stage, source.href, lecture.title || 'Lecture video', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
             frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
-            frame.referrerPolicy = 'strict-origin-when-cross-origin';
-            frame.setAttribute('width', '100%');
-            frame.setAttribute('height', '100%');
-            // Make the embedded player measure the final frame size (it can otherwise keep a smaller first measurement).
-            frame.addEventListener('load', () => {
-                frame.style.setProperty('width', 'calc(100% - 2px)', 'important');
-                requestAnimationFrame(() => requestAnimationFrame(() => frame.style.removeProperty('width')));
-            }, { once: true });
-            target.replaceChildren(frame);
             frame.focus();
         }, { once: true });
     } else if (info.kind === 'embed') {
-        const frame = document.createElement('iframe');
-        frame.src = info.url;
-        frame.title = lecture.title || 'Lecture';
-        frame.allow = 'fullscreen; picture-in-picture';
-        frame.allowFullscreen = true;
-        frame.setAttribute('width', '100%');
-        frame.setAttribute('height', '100%');
-        target.classList.add('bcc-player');
-        target.replaceChildren(frame);
+        mountFrame(stage, info.url, lecture.title || 'Lecture', 'fullscreen; picture-in-picture');
     } else {
-        target.innerHTML = `<div class="empty">${esc(info.message || info.note || 'This lecture has no embedded video.')}${info.open ? ' <button class="btn ghost" type="button">Open lecture</button>' : ''}</div>`;
-        target.querySelector('button')?.addEventListener('click', () => openViewer(lecture, { allowDownload: !!lecture.downloadable }));
+        const button = stageMessage(stage, 'fa-circle-play', info.message || info.note || 'This lecture has no embedded video.', !!info.open);
+        button?.addEventListener('click', () => openViewer(lecture, { allowDownload: !!lecture.downloadable }));
     }
 }
 
@@ -277,11 +292,11 @@ async function immersive() {
     const date = dateText(lecture.scheduled_at || lecture.created_at);
     content.innerHTML = `<div class="lecture-top">
       <a class="btn ghost sm lecture-back-desk" href="lectures.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Lectures</a>
-      <section class="lecture-playback" aria-label="Lecture video">${empty('fa-circle-play', 'Preparing lecture…')}</section>
+      <section class="lp" aria-label="Lecture video"><div class="lp-stage" id="lecturePlayer"><div class="lp-msg"><i class="fa-solid fa-circle-play" aria-hidden="true"></i><p>Preparing lecture…</p></div></div></section>
       <section class="lecture-details lecture-info"><h1>${esc(lecture.title)}</h1>
-      <div class="lecture-meta"><span class="tag y" id="lectureSubject" ${lecture.subject_name ? '' : 'hidden'}>${esc(lecture.subject_name || '')}</span>
-      ${isRecorded(lecture) ? '<span class="tag y">Recorded lecture</span>' : badge(lecture)}
-      <button class="tag y lecture-save" id="saveLecture" type="button" aria-pressed="false">Save</button></div>
+      <div class="lecture-meta"><span class="tag y lecture-meta-start" id="lectureSubject" ${lecture.subject_name ? '' : 'hidden'}>${esc(lecture.subject_name || '')}</span>
+      ${isRecorded(lecture) ? '<span class="tag y lecture-meta-mid">Recorded lecture</span>' : badge(lecture).replace('class="tag', 'class="lecture-meta-mid tag')}
+      <button class="tag y lecture-save lecture-meta-end" id="saveLecture" type="button" aria-pressed="false">Save</button></div>
       <p class="lecture-date">${esc(date)}</p></section></div>
       <div class="lecture-scroll">
       ${lecture.description ? `<section class="lecture-details lecture-about"><p class="lecture-description">${esc(lecture.description)}</p></section>` : ''}
@@ -314,7 +329,7 @@ async function immersive() {
         tag.textContent = subject.name;
         tag.hidden = false;
     }).catch(() => {});
-    const target = content.querySelector('.lecture-playback');
+    const target = content.querySelector('#lecturePlayer');
     if (['cancelled', 'scheduled'].includes(lecture.live_status)) attachPlayback(target, {}, lecture);
     else classify(lecture).then(info => attachPlayback(target, info, lecture))
         .catch(() => { target.innerHTML = failure('Could not load the lecture video.'); });
