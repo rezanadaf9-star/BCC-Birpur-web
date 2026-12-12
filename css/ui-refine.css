@@ -3,11 +3,14 @@
 :root[data-theme="dark"] .answer-card button,:root[data-theme="dark"] .answer-card .btn{background:#4a5c6a!important;color:#fff!important}
 :root[data-theme="dark"] .answer-intro i,:root[data-theme="dark"] .answer-intro svg{color:#ccd0cf!important}
 :root[data-theme="dark"] .legacy-icon,:root[data-theme="dark"] .legacy-icon *,:root[data-theme="dark"] .story-modal [class*="icon"],:root[data-theme="dark"] .story-modal [class*="icon"] *{color:#11212d!important}
-:root[data-theme="dark"] .story-modal{background-color:rgba(6,20,27,.65)!important}
+:root[data-theme="dark"] .story-modal{background-color:transparent!important}
+:root[data-theme="dark"] .alumni-page .modal-backdrop{background:rgba(6,20,27,.62)!important;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+:root[data-theme="dark"] .alumni-page .modal-icon{background:#11212d!important;border:1px solid #4a5c6a}
+:root[data-theme="dark"] .alumni-page .modal-icon i,:root[data-theme="dark"] .story-modal .modal-icon *{color:#ccd0cf!important}
 :root[data-theme="dark"] .story-highlight,:root[data-theme="dark"] .story-highlight *{background:#11212d!important;color:#ccd0cf!important}
 :root[data-theme="dark"] .story-modal button{background:#4a5c6a!important;color:#fff!important}
 
-.bcc-pulse i:nth-child(odd){background:#1b1464!important}.bcc-pulse i:nth-child(2){background:#fff!important;box-shadow:none!important}
+.bcc-pulse i:nth-child(odd){background:#1b1464!important}.bcc-pulse i:nth-child(2){background:#e0a800!important;box-shadow:none!important}
 [data-theme="dark"] .bcc-pulse i:nth-child(odd){background:#fff!important}[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#fff9a6!important}
 .bcc-player{position:relative;width:100%;aspect-ratio:16/9;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;overflow:hidden;background:#000}
 .bcc-player>iframe,.bcc-player>.lecture-play{position:absolute;inset:0;width:100%!important;height:100%!important;border:0;padding:0;margin:0}
@@ -25,3 +28,49 @@ body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
 .qz-wrap .qz-main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .qz-wrap .qz-side{min-height:0;overflow-y:auto}
 @media(max-height:500px){.qz-head{padding-block:4px!important}.qz-side{padding:8px!important}.qz-side .legend{display:none}}
+
+/* Dark-mode navy leftovers (shared by Admin, Teacher and Student portals): use the portal dark palette. */
+:root[data-theme="dark"] .modal-bg{background:rgba(6,20,27,.72)}
+:root[data-theme="dark"] .vw{background:#06141b}
+:root[data-theme="dark"] .vw-bar{background:rgba(17,33,45,.96);border-bottom-color:rgba(74,92,106,.55)}
+:root[data-theme="dark"] .ev-thumb button{background:rgba(17,33,45,.85)}
+
+/* Lecture playing page: fixed upper block, scrolling discussion underneath. */
+.lecture-back-mob{margin-inline-start:auto;font-size:.85rem;font-weight:650;color:var(--text);text-decoration:none}
+.lecture-save{border:0;font:inherit;cursor:pointer}
+.lecture-info h1{margin:0 0 10px;font-weight:700}
+.lecture-info .lecture-meta{flex-wrap:wrap;align-items:center;gap:8px}
+.lecture-info .lecture-date{margin:8px 0 0;font-size:.9rem}
+.lecture-ask .card-head{display:flex;align-items:center;gap:10px;margin:0}
+.lecture-ask h2{margin:0;display:flex;align-items:center;gap:8px}
+.lecture-playback.bcc-player{display:block}
+@media (max-width:860px){
+  .lecture-immersive .lecture-detail{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0;overflow:hidden}
+  .lecture-back-desk{display:none}
+  .lecture-top{flex:none;position:relative;z-index:3;background:var(--bg);box-shadow:0 8px 12px -10px rgb(0 0 0/.35)}
+  .lecture-top .lecture-playback{margin:0;padding:0;border-radius:0;width:100%}
+  .lecture-info{padding:14px 16px 12px;margin:0;max-width:none}
+  .lecture-info h1{font-size:1.25rem}
+  .lecture-scroll{flex:1;min-height:0;position:relative;z-index:1;overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(2rem,env(safe-area-inset-bottom))}
+}
+@media (max-width:860px) and (orientation:landscape) and (max-height:520px){
+  .lecture-immersive .lecture-detail{display:block;height:auto;overflow:visible}
+  .lecture-top{box-shadow:none}
+  .lecture-scroll{overflow:visible}
+}
+@media (min-width:861px){
+  .lecture-back-mob{display:none}
+  .app .content.lecture-detail{padding-bottom:0;gap:0}
+  .lecture-top{display:flex;flex-direction:column;gap:14px;width:100%;max-width:78rem;margin:0 auto}
+  .lecture-back-desk{align-self:flex-start}
+  .lecture-top .lecture-playback{max-width:none;margin:0;border-radius:18px}
+  .lecture-info{max-width:none;margin:0;padding:6px 4px 14px}
+  .lecture-info h1{font-size:1.6rem}
+  .lecture-scroll{display:contents}
+  .app .content.lecture-detail .lecture-details{width:100%;max-width:78rem;margin-inline:auto}
+  .lecture-ask{padding-top:1.25rem}
+  .lecture-comments{padding-bottom:1rem}
+  .lecture-comment-form{order:9;position:sticky;bottom:0;z-index:5;margin:auto auto 0;max-width:none;border-radius:18px 18px 0 0;border-width:1px 1px 0;box-shadow:0 -6px 18px rgb(0 0 0/.08)}
+  .app .content.lecture-detail > .lecture-comment-form{width:100%;max-width:78rem}
+  .lecture-composer .btn{min-width:7rem}
+}

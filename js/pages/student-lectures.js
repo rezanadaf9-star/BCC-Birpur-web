@@ -129,6 +129,13 @@ function attachPlayback(target, info, lecture) {
             frame.allowFullscreen = true;
             frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
             frame.referrerPolicy = 'strict-origin-when-cross-origin';
+            frame.setAttribute('width', '100%');
+            frame.setAttribute('height', '100%');
+            // Make the embedded player measure the final frame size (it can otherwise keep a smaller first measurement).
+            frame.addEventListener('load', () => {
+                frame.style.width = 'calc(100% - 1px)';
+                requestAnimationFrame(() => requestAnimationFrame(() => { frame.style.width = ''; }));
+            }, { once: true });
             target.replaceChildren(frame);
             frame.focus();
         }, { once: true });
@@ -138,6 +145,9 @@ function attachPlayback(target, info, lecture) {
         frame.title = lecture.title || 'Lecture';
         frame.allow = 'fullscreen; picture-in-picture';
         frame.allowFullscreen = true;
+        frame.setAttribute('width', '100%');
+        frame.setAttribute('height', '100%');
+        target.classList.add('bcc-player');
         target.replaceChildren(frame);
     } else {
         target.innerHTML = `<div class="empty">${esc(info.message || info.note || 'This lecture has no embedded video.')}${info.open ? ' <button class="btn ghost" type="button">Open lecture</button>' : ''}</div>`;
@@ -265,20 +275,25 @@ async function immersive() {
     }
     document.title = lecture.title + ' · Brilliant Coaching Centre';
     const date = dateText(lecture.scheduled_at || lecture.created_at);
-    content.innerHTML = `<section class="lecture-playback" aria-label="Lecture video">${empty('fa-circle-play', 'Preparing lecture…')}</section>
-      <section class="lecture-details"><h1>${esc(lecture.title)}</h1>
+    content.innerHTML = `<div class="lecture-top">
+      <a class="btn ghost sm lecture-back-desk" href="lectures.html"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Lectures</a>
+      <section class="lecture-playback" aria-label="Lecture video">${empty('fa-circle-play', 'Preparing lecture…')}</section>
+      <section class="lecture-details lecture-info"><h1>${esc(lecture.title)}</h1>
       <div class="lecture-meta"><span class="tag y" id="lectureSubject" ${lecture.subject_name ? '' : 'hidden'}>${esc(lecture.subject_name || '')}</span>
-      ${isRecorded(lecture) ? '<span class="tag y">Recorded lecture</span>' : badge(lecture)}</div>
-      <p class="lecture-date">${[lecture.teacher_name, date].filter(Boolean).map(esc).join(' · ')}</p>
-      ${lecture.description ? `<p class="lecture-description">${esc(lecture.description)}</p>` : ''}
-      <div class="lecture-detail-actions">${back}<button class="btn y sm" id="saveLecture" type="button" aria-pressed="false">Save</button></div></section>
-      <section class="lecture-details lecture-discussion" id="lectureDiscussion"><div class="card-head">
-      <h2><i class="fa-solid fa-comments" aria-hidden="true"></i> Discussion</h2><span class="tag y" id="lectureCommentCount" aria-label="Comment count">—</span></div>
-      <p class="lecture-date">Everyone in your class can see these comments. Teachers will reply to doubts.</p>
-      <form class="lecture-comment-form"><div id="lectureReply" hidden><span></span> <button class="lecture-comment-action" type="button">Cancel reply</button></div>
+      ${isRecorded(lecture) ? '<span class="tag y">Recorded lecture</span>' : badge(lecture)}
+      <button class="tag y lecture-save" id="saveLecture" type="button" aria-pressed="false">Save</button></div>
+      <p class="lecture-date">${esc(date)}</p></section></div>
+      <div class="lecture-scroll">
+      ${lecture.description ? `<section class="lecture-details lecture-about"><p class="lecture-description">${esc(lecture.description)}</p></section>` : ''}
+      <div class="lecture-details lecture-ask"><div class="card-head">
+      <h2><i class="fa-regular fa-message" aria-hidden="true"></i> Ask Your Doubt</h2><span class="tag y" id="lectureCommentCount" aria-label="Comment count">—</span>
+      <a class="lecture-back-mob" href="lectures.html" aria-label="Back to lectures"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a></div>
+      <p class="lecture-date">Everyone in your class can see these comments. Teachers will reply to doubts.</p></div>
+      <form class="lecture-comment-form lecture-details"><div id="lectureReply" hidden><span></span> <button class="lecture-comment-action" type="button">Cancel reply</button></div>
       <div class="lecture-composer"><span class="avatar" aria-hidden="true">${esc(initials(me.full_name))}</span>
       <input class="input" name="comment" aria-label="Write a comment" maxlength="500" placeholder="Write a comment…" required>
-      <button class="btn y sm" type="submit">Post</button></div></form><div id="lectureComments" aria-live="polite"></div></section>`;
+      <button class="btn y sm" type="submit">Post</button></div></form>
+      <div id="lectureComments" class="lecture-details lecture-comments" aria-live="polite"></div></div>`;
     const save = content.querySelector('#saveLecture');
     const paintSaved = () => {
         const on = savedIds().includes(lecture.id);
@@ -303,7 +318,7 @@ async function immersive() {
     if (['cancelled', 'scheduled'].includes(lecture.live_status)) attachPlayback(target, {}, lecture);
     else classify(lecture).then(info => attachPlayback(target, info, lecture))
         .catch(() => { target.innerHTML = failure('Could not load the lecture video.'); });
-    wireDiscussion(content.querySelector('#lectureDiscussion'), me, lecture);
+    wireDiscussion(content, me, lecture);
 
     const orientation = screen.orientation;
     document.addEventListener('fullscreenchange', () => {
