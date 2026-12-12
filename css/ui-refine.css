@@ -16,7 +16,7 @@
 .bcc-player>iframe,.bcc-player>.lecture-play{position:absolute;inset:0;width:100%!important;height:100%!important;border:0;padding:0;margin:0}
 .bcc-player .lecture-play img{width:100%;height:100%;object-fit:cover}
 .lecture-comment,.lecture-comment .lecture-comment{background:none!important;border:0!important;box-shadow:none!important;padding:10px 0!important}
-.lecture-comment-action{border-radius:999px;padding:6px 12px}
+.lecture-comment-action{border-radius:0;padding:4px 0;color:#1b1464;font-weight:700}
 .dash-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:14px;border-radius:12px;background:#1b1464;color:#fff;font-size:20px}
 :root[data-theme="dark"] .dash-icon{background:#4a5c6a}
 .qz-fs{position:fixed;left:8px;bottom:8px;z-index:50;width:40px;height:40px;border:0;border-radius:10px;background:#4a5c6a;color:#fff;font-size:20px;cursor:pointer}
@@ -74,3 +74,18 @@ body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
   .app .content.lecture-detail > .lecture-comment-form{width:100%;max-width:78rem}
   .lecture-composer .btn{min-width:7rem}
 }
+
+/* Lecture comment thread (reference look): bigger avatars, connector lines, dash before Hide replies */
+.lecture-comment-body>.avatar{width:2.6rem;height:2.6rem;font-size:.85rem}
+.lecture-comment-meta b{color:#1b1464;font-weight:700}
+.lecture-thread{margin-inline-start:1.3rem;padding-inline-start:1.1rem}
+.lecture-thread::before{border-inline-start:3px solid rgba(27,20,100,.14);inset-block:0 1.6rem;border-end-start-radius:18px}
+.lecture-thread>.lecture-comment::before{inset-inline-start:-1.1rem;inset-block-start:1.2rem;width:1rem;border-color:rgba(27,20,100,.14);border-inline-start-width:3px;border-block-end-width:3px}
+.lecture-thread-toggle{display:flex;align-items:center;gap:.6rem;margin:.1rem 0 .2rem 2.9rem;color:var(--muted);font-weight:650}
+.lecture-thread-toggle::before{content:"";display:inline-block;width:1.6rem;height:3px;border-radius:2px;background:rgba(27,20,100,.14)}
+:root[data-theme="dark"] .lecture-comment-action,:root[data-theme="dark"] .lecture-comment-meta b{color:var(--text)}
+:root[data-theme="dark"] .lecture-thread::before,:root[data-theme="dark"] .lecture-thread>.lecture-comment::before,:root[data-theme="dark"] .lecture-thread-toggle::before{border-color:rgba(155,168,171,.28)}
+:root[data-theme="dark"] .lecture-thread-toggle::before{background:rgba(155,168,171,.28)}
+:root[data-theme="dark"] .lecture-thread-toggle{color:var(--muted)}
+/* Post button text: soft light grey on a dark slate button (dark mode) */
+:root[data-theme="dark"] .lecture-composer .btn,:root[data-theme="dark"] .lecture-composer .btn:disabled{background:#253745;color:#e4e7e7;border:1px solid #4a5c6a;opacity:1}

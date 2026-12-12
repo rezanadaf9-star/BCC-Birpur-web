@@ -137,6 +137,7 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
 
     const theme = localStorage.getItem('bcc-theme') === 'dark' ? 'dark' : 'light'; // light unless the user switched to dark
     document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.role = role;
     document.body.innerHTML = `
   <div class="app">
     <div class="nav-scrim" id="navScrim"></div>

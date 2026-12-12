@@ -234,3 +234,190 @@
 .lecture-hub .hub-action { min-inline-size: 5.5rem; justify-content: center; }
 .upcoming-row > div { min-width: 0; overflow-wrap: anywhere; }
 .upcoming-row p { color: var(--muted); margin: .2rem 0; }
+
+:root[data-theme="dark"][data-role="admin"],:root[data-theme="dark"][data-role="teacher"]{--dk-bg:#121416;--dk-surface:#1a1d20;--dk-raised:#23272b;--dk-border:#3a4046;--dk-muted:#a3a8ad;--dk-text:#e4e6e7;--bg:#121416;--card:#1a1d20;--text:#e4e6e7;--muted:#a3a8ad;--line:rgba(120,128,136,.28);--ink:#e4e6e7;--navy:#23272b;--navy-700:#1a1d20;--navy-500:#3a4046;--navy-100:#23272b;--yellow-wash:#1a1d20;--grey-100:#1a1d20;--grey-200:rgba(120,128,136,.28);--grey-300:#3a4046;--grey-500:#a3a8ad;--grey-700:#a3a8ad;--grey-900:#e4e6e7;--black:#e4e6e7;--blue:#8cc5b8;--blue-soft:rgba(140,197,184,.14);--shadow-1:0 1px 2px rgba(0,0,0,.4);--shadow-2:0 10px 30px rgba(0,0,0,.5)}
+[data-theme="dark"][data-role="admin"] .sidebar,
+[data-theme="dark"][data-role="teacher"] .sidebar{background: #121416;
+    border-right: 1px solid #23272b;}
+[data-theme="dark"][data-role="admin"] .brand,
+[data-theme="dark"][data-role="teacher"] .brand{border-bottom-color: #23272b;}
+[data-theme="dark"][data-role="admin"] .brand small,
+[data-theme="dark"][data-role="teacher"] .brand small{color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .nav a,
+[data-theme="dark"][data-role="teacher"] .nav a{color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .nav a:hover,
+[data-theme="dark"][data-role="teacher"] .nav a:hover{background: rgba(255, 255, 255, .07);
+    color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .nav a.active,
+[data-theme="dark"][data-role="teacher"] .nav a.active{background: #e4e6e7;
+    color: #121416;}
+[data-theme="dark"][data-role="admin"] .nav a.nav-back,
+[data-theme="dark"][data-role="teacher"] .nav a.nav-back{background: #1a1d20;
+    color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .nav-group,
+[data-theme="dark"][data-role="teacher"] .nav-group{color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .nav-sep,
+[data-theme="dark"][data-role="teacher"] .nav-sep{background: #23272b;}
+[data-theme="dark"][data-role="admin"] .trophy-card h4,
+[data-theme="dark"][data-role="teacher"] .trophy-card h4{color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .topbar,
+[data-theme="dark"][data-role="teacher"] .topbar{background: #121416;
+    border-bottom-color: #23272b;}
+[data-theme="dark"][data-role="admin"] .top-actions .icon-btn,
+[data-theme="dark"][data-role="teacher"] .top-actions .icon-btn,
+[data-theme="dark"][data-role="admin"] .chip,
+[data-theme="dark"][data-role="teacher"] .chip{background: #1a1d20;
+    border-color: rgba(58,64,70,.55);}
+[data-theme="dark"][data-role="admin"] .card,
+[data-theme="dark"][data-role="teacher"] .card{border-color: rgba(58,64,70,.55);}
+[data-theme="dark"][data-role="admin"] .hero,
+[data-theme="dark"][data-role="teacher"] .hero{background: linear-gradient(135deg, #23272b, #23272b);}
+[data-theme="dark"][data-role="admin"] .hero p,
+[data-theme="dark"][data-role="teacher"] .hero p{color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] table.t th,
+[data-theme="dark"][data-role="teacher"] table.t th{background: #23272b;
+    color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] table.t td,
+[data-theme="dark"][data-role="teacher"] table.t td{border-bottom-color: rgba(58,64,70,.55);}
+[data-theme="dark"][data-role="admin"] .stat .ico,
+[data-theme="dark"][data-role="teacher"] .stat .ico,
+[data-theme="dark"][data-role="admin"] .stat .ico.y,
+[data-theme="dark"][data-role="teacher"] .stat .ico.y,
+[data-theme="dark"][data-role="admin"] .stat .ico.g,
+[data-theme="dark"][data-role="teacher"] .stat .ico.g,
+[data-theme="dark"][data-role="admin"] .stat .ico.r,
+[data-theme="dark"][data-role="teacher"] .stat .ico.r,
+[data-theme="dark"][data-role="admin"] .stat .ico.b,
+[data-theme="dark"][data-role="teacher"] .stat .ico.b{background: #23272b;
+    color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .stat .ico i,
+[data-theme="dark"][data-role="teacher"] .stat .ico i{color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .btn,
+[data-theme="dark"][data-role="teacher"] .btn{background: #23272b;
+    color: #fff;}
+[data-theme="dark"][data-role="admin"] .btn.ghost,
+[data-theme="dark"][data-role="teacher"] .btn.ghost{background: #23272b;
+    color: var(--text);}
+[data-theme="dark"][data-role="admin"] .notice,
+[data-theme="dark"][data-role="teacher"] .notice{background: #1a1d20;}
+[data-theme="dark"][data-role="admin"] .progress,
+[data-theme="dark"][data-role="teacher"] .progress{background: #23272b;}
+[data-theme="dark"][data-role="admin"] .progress > i,
+[data-theme="dark"][data-role="teacher"] .progress > i,
+[data-theme="dark"][data-role="admin"] .progress .bar,
+[data-theme="dark"][data-role="teacher"] .progress .bar{background: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .pod-step,
+[data-theme="dark"][data-role="teacher"] .pod-step{background: #23272b;
+    color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .toast,
+[data-theme="dark"][data-role="teacher"] .toast{background: #23272b;}
+[data-theme="dark"][data-role="admin"] .trophy-card p,
+[data-theme="dark"][data-role="teacher"] .trophy-card p{color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .hub-card,
+[data-theme="dark"][data-role="teacher"] .hub-card,
+[data-theme="dark"][data-role="admin"] .subject-card,
+[data-theme="dark"][data-role="teacher"] .subject-card{border-color: rgba(58,64,70,.55);
+    box-shadow: none;}
+[data-theme="dark"][data-role="admin"] .hub-top,
+[data-theme="dark"][data-role="teacher"] .hub-top{background: linear-gradient(135deg, #23272b, #4a4a52);}
+[data-theme="dark"][data-role="admin"] .subject-top,
+[data-theme="dark"][data-role="teacher"] .subject-top{background: linear-gradient(135deg, #23272b, #4a4a52);}
+[data-theme="dark"][data-role="admin"] .performer,
+[data-theme="dark"][data-role="teacher"] .performer,
+[data-theme="dark"][data-role="admin"] .classmate,
+[data-theme="dark"][data-role="teacher"] .classmate{background: #1a1d20;}
+[data-theme="dark"][data-role="admin"] .classmate-rank,
+[data-theme="dark"][data-role="teacher"] .classmate-rank{background: #23272b;}
+[data-theme="dark"][data-role="admin"] .floating-circle,
+[data-theme="dark"][data-role="teacher"] .floating-circle{background: linear-gradient(145deg, #121416, #23272b); border-color: #3a4046; color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .floating-circle i,
+[data-theme="dark"][data-role="teacher"] .floating-circle i,
+[data-theme="dark"][data-role="admin"] .floating-circle span,
+[data-theme="dark"][data-role="teacher"] .floating-circle span{color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .chat,
+[data-theme="dark"][data-role="teacher"] .chat{background: #1a1d20; border-color: rgba(58,64,70, .55);}
+[data-theme="dark"][data-role="admin"] .chat-head,
+[data-theme="dark"][data-role="teacher"] .chat-head{background: #121416;}
+[data-theme="dark"][data-role="admin"] .chat-ava,
+[data-theme="dark"][data-role="teacher"] .chat-ava{background: #e4e6e7; color: #121416;}
+[data-theme="dark"][data-role="admin"] .chat-day span,
+[data-theme="dark"][data-role="teacher"] .chat-day span{background: rgba(228,230,231, .12); color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .chat-row.them .chat-bub,
+[data-theme="dark"][data-role="teacher"] .chat-row.them .chat-bub{background: #23272b; color: #e4e6e7; box-shadow: none;}
+[data-theme="dark"][data-role="admin"] .chat-row.own .chat-bub,
+[data-theme="dark"][data-role="teacher"] .chat-row.own .chat-bub{background: #e4e6e7; color: #121416;}
+[data-theme="dark"][data-role="admin"] .chat-name em,
+[data-theme="dark"][data-role="teacher"] .chat-name em{background: #3a4046; color: #e4e6e7;}
+[data-theme="dark"][data-role="admin"] .chat-input,
+[data-theme="dark"][data-role="teacher"] .chat-input{background: #1a1d20; border-color: rgba(58,64,70, .55);}
+[data-theme="dark"][data-role="admin"] .chat-input textarea,
+[data-theme="dark"][data-role="teacher"] .chat-input textarea{background: #121416; color: #e4e6e7; border-color: #3a4046;}
+[data-theme="dark"][data-role="admin"] .chat-send,
+[data-theme="dark"][data-role="teacher"] .chat-send{background: #e4e6e7; color: #121416;}
+[data-theme="dark"][data-role="admin"] .chat-jump,
+[data-theme="dark"][data-role="teacher"] .chat-jump{background: #23272b; color: #e4e6e7; border-color: #3a4046;}
+[data-theme="dark"][data-role="admin"] .chat-empty,
+[data-theme="dark"][data-role="teacher"] .chat-empty{color: #a3a8ad;}
+[data-theme="dark"][data-role="admin"] .chat-row.them .chat-name,
+[data-theme="dark"][data-role="teacher"] .chat-row.them .chat-name{color: #e4e6e7 !important;}
+[data-theme="dark"][data-role="admin"] .chat-name em,
+[data-theme="dark"][data-role="teacher"] .chat-name em{background: #1a1d20; color: #e4e6e7;}
+#CCD0CF main text. */
+[data-theme="dark"][data-role="admin"],
+#CCD0CF main text. */
+[data-theme="dark"][data-role="teacher"]{--dk-bg: #121416;
+    --dk-surface: #1a1d20;
+    --dk-raised: #23272b;
+    --dk-border: #3a4046;
+    --dk-muted: #a3a8ad;
+    --dk-text: #e4e6e7;
+    --bg: #121416;
+    --card: #1a1d20;
+    --text: #e4e6e7;
+    --muted: #a3a8ad;
+    --line: rgba(58,64,70, .55);
+    --ink: #e4e6e7;
+    --navy: #23272b;
+    --navy-700: #1a1d20;
+    --navy-500: #3a4046;
+    --navy-100: #23272b;
+    --yellow-wash: #1a1d20;
+    --grey-100: #1a1d20;
+    --grey-200: rgba(58,64,70, .55);
+    --grey-300: #3a4046;
+    --grey-500: #a3a8ad;
+    --grey-700: #a3a8ad;
+    --grey-900: #e4e6e7;
+    --black: #e4e6e7;
+    --green: #4CCB8A;
+    --green-soft: rgba(76, 203, 138, .14);
+    --red: #F58A8A;
+    --red-soft: rgba(245, 138, 138, .14);
+    --blue: #7DB2F2;
+    --blue-soft: rgba(125, 178, 242, .14);
+    --orange: #F2B35E;
+    --orange-soft: rgba(242, 179, 94, .14);
+    --gold: #E9C246;
+    --silver: #a3a8ad;
+    --bronze: #C98B52;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+    --shadow-2: 0 10px 30px rgba(0, 0, 0, .45);
+    color-scheme: dark;}
+:root[data-theme="dark"][data-role="admin"],
+:root[data-theme="dark"][data-role="teacher"]{--bcc-loading-dot: #fff;
+    --bcc-loading-ink: #e4e6e7;
+    --bcc-loading-accent: #fff9a6;}
+[data-theme="dark"][data-role="admin"] .bcc-loading--page,
+[data-theme="dark"][data-role="teacher"] .bcc-loading--page{background: var(--bg, #121416);
+    color: var(--bcc-loading-ink);}
+
+/* Admin/Teacher dark: neutral scrims and viewer (replaces the navy ones) */
+:root[data-theme="dark"][data-role="admin"] .modal-bg,:root[data-theme="dark"][data-role="teacher"] .modal-bg{background:rgba(10,11,12,.72)}
+:root[data-theme="dark"][data-role="admin"] .vw,:root[data-theme="dark"][data-role="teacher"] .vw{background:#0e0f10}
+:root[data-theme="dark"][data-role="admin"] .vw-bar,:root[data-theme="dark"][data-role="teacher"] .vw-bar{background:rgba(26,29,32,.96);border-bottom-color:rgba(120,128,136,.28)}
+:root[data-theme="dark"][data-role="admin"] .ev-thumb button,:root[data-theme="dark"][data-role="teacher"] .ev-thumb button{background:rgba(26,29,32,.85)}
+
+/* Loading dots (all portals): light = blue / deep yellow / blue, dark = white / pale yellow / white */
+.bcc-pulse i:nth-child(2){background:#e0a800!important;box-shadow:none!important}
+:root[data-theme="dark"] .bcc-pulse i:nth-child(odd){background:#fff!important}
+:root[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#fff9a6!important}

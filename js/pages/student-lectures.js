@@ -133,8 +133,8 @@ function attachPlayback(target, info, lecture) {
             frame.setAttribute('height', '100%');
             // Make the embedded player measure the final frame size (it can otherwise keep a smaller first measurement).
             frame.addEventListener('load', () => {
-                frame.style.width = 'calc(100% - 1px)';
-                requestAnimationFrame(() => requestAnimationFrame(() => { frame.style.width = ''; }));
+                frame.style.setProperty('width', 'calc(100% - 2px)', 'important');
+                requestAnimationFrame(() => requestAnimationFrame(() => frame.style.removeProperty('width')));
             }, { once: true });
             target.replaceChildren(frame);
             frame.focus();
