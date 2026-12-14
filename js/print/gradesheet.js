@@ -77,7 +77,7 @@ await start('Report card · grade sheets', async me => {
           <table class="scale"><tr><td class="g" rowspan="2" style="width:17%">Grades</td><td>A+ = 90 - 100%</td><td>B = 70 - Below 80%</td><td>D = 45 - Below 60%</td><td class="g" style="background:#fff59d;color:#1b1464" rowspan="2">F = Below 30%</td></tr>
           <tr><td>A &nbsp;= 80 - Below 90%</td><td>C = 60 - Below 70%</td><td>E = 30 - Below 45%</td></tr></table></div>
         <div class="sign"><div class="principal-signature"><div class="signature-space">${signature}</div><div class="signature-label">Signature of Principal</div></div></div>
-        <div class="stu"><small>Student</small>${esc(s.student.name)}<small>Roll number</small>${esc(s.student.roll || '–')}<small>Session</small>${esc(s.session)}</div>
+        <div class="stu"><span>Student</span><span>–</span><span>${esc(s.student.name)}</span><span>Roll Number</span><span>–</span><span>${esc(s.student.roll || '–')}</span><span>Session</span><span>–</span><span>${esc(s.session)}</span></div>
       </div></div>
     </section>`;
     }).join('');

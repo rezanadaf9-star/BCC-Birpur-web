@@ -622,3 +622,8 @@ body {
 .gs .side td.val:not(.big) { font-weight: 700; color: #14124f !important; letter-spacing: .1mm; }
 .gs .gr-rm b { display: block; font-size: var(--mk); color: #14124f; }
 .gs .gr-rm span { display: block; font: 600 2.3mm/1.2 Arial, sans-serif; overflow-wrap: anywhere; }
+
+/* Grade sheet: watermark sits over cell fills; multiply keeps the text on top readable */
+.gs .wm { width: 300px; height: 300px; max-width: none; z-index: 5; opacity: .11; mix-blend-mode: multiply; }
+/* Grade sheet: student block, three aligned rows centred both ways */
+.gs .stu { display: grid; grid-template-columns: auto auto minmax(0, auto); gap: 2mm 2mm; place-content: center; align-items: baseline; text-align: left; font-size: var(--mk); overflow-wrap: anywhere; }

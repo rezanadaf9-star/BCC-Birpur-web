@@ -42,3 +42,15 @@
     .btn:disabled { opacity: .5; }
     :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 }
+
+/* Class cards (Admin and Teacher): no yellow base line, same fill as Quick actions */
+:root:is([data-role="admin"], [data-role="teacher"]) .class-card { border-bottom: 0; background: var(--navy-100); }
+:root:is([data-role="admin"], [data-role="teacher"]) .class-card span { color: var(--navy); }
+:root:is([data-role="admin"], [data-role="teacher"]):not([data-theme="dark"]) .class-card .btn.ghost { background: #fff; }
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card { background: var(--dk-raised); }
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card span { color: #fff; }
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card .btn { background: #354b5e; color: #fff; }
+
+/* Student Quizzes, dark */
+:root[data-theme="dark"][data-role="student"] .btn.y.quiz-go { background: var(--dk-bg); color: #fff; border: 1px solid var(--dk-border); }
+:root[data-theme="dark"][data-role="student"] :is(.quiz-active h3, .quiz-idle h3, .quiz-cat, .quiz-cat i, .quiz-cat b, .quiz-cat small) { color: #fff; }
