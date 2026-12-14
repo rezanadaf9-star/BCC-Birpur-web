@@ -142,7 +142,8 @@ export async function getMe(force = false) {
 /** Signs this browser out the moment the server marks its login session as replaced / revoked. */
 async function watchSession() {
     if (_unwatch) return;
-    const u = FB.auth.currentUser;
+    const auth = FB.auth, // this account's slot, even if the page later switches to another one
+          u = auth.currentUser;
     const sid = (await u.getIdTokenResult()).claims.bsid;
     if (!sid) return;
     _unwatch = onSnapshot(
@@ -152,7 +153,7 @@ async function watchSession() {
             if (!snap.exists() || snap.data().revoked_at) {
                 forget(u.uid);
                 try {
-                    await FB.auth.signOut();
+                    await auth.signOut();
                 } catch {}
                 clearCache();
                 location.replace(ROOT + "index.html#session-ended");
@@ -189,6 +190,12 @@ export async function requireRole(roles) {
 }
 export async function logout() {
     const me = _me;
+    // Stop watching BEFORE the server revokes this session. Otherwise the watcher sees our own logout,
+    // treats it as "used on another device" and leaves the page before we can switch to another account.
+    if (_unwatch) {
+        _unwatch();
+        _unwatch = null;
+    }
     try {
         const { disablePush } = await import("./push.js");
         await disablePush();
@@ -196,18 +203,13 @@ export async function logout() {
     try {
         await FB.call("logoutSession");
     } catch {}
-    if (_unwatch) {
-        _unwatch();
-        _unwatch = null;
-    }
     try {
         await FB.auth.signOut();
     } catch {}
     clearCache();
     _me = null;
     if (me) forget(me.id);
-    const next = accounts()[0]; // another account is still signed in on this device: switch to it
-    if (next) {
+    for (const next of accounts()) { // other accounts are still signed in on this device: switch to the first that works
         try {
             const e = await switchTo(next.id);
             location.replace(HOME[e.role]);

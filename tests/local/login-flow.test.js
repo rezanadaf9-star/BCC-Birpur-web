@@ -33,7 +33,7 @@ const call = (uid, data) => ({ auth: { uid, token: {} }, data });
     // ---------- 1. message mapping ----------
     const A = 'Incorrect Login ID or Password. Please check your credentials and try again.';
     const B = 'No account found. Please check your Login ID and try again.';
-    const C = 'Unable to log in right now. Please check your internet connection and try again.';
+    const C = 'No Sufficient Internet, Try Again....';
     await t('Messages', 'Exact wording of the three required messages', 'A, B, C match the specification word for word', async () => {
         assert.equal(M.LOGIN_MESSAGES.credentials, A); assert.equal(M.LOGIN_MESSAGES.not_found, B); assert.equal(M.LOGIN_MESSAGES.network, C);
     });

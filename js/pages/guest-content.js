@@ -53,7 +53,7 @@ const get = async path => {
 
 // ---- 1. login. The sign-in code (Firebase Auth, Firestore, Functions) is loaded in the background as soon as the visitor
 // shows interest in logging in (opens the login card), so nothing has to be downloaded after the Login button is pressed.
-const NET_MSG = 'Unable to log in right now. Please check your internet connection and try again.';
+const NET_MSG = 'No Sufficient Internet, Try Again....';
 let authModule = null;
 const loadAuth = () => (authModule ||= import('../core/auth.js').catch(e => {
     authModule = null; // allow a retry on the next click

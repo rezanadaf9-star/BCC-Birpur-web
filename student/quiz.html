@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <script id="bcc-prepaint">try{document.documentElement.dataset.theme=localStorage.getItem("bcc-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
+    <script id="bcc-prepaint">try{document.documentElement.dataset.theme=/[?&]attempt=/.test(location.search)&&localStorage.getItem("bcc-theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}</script>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Quiz · Brilliant Coaching Centre</title>
     <link rel="icon" type="image/x-icon" href="../bcc-assets/favicon.ico">

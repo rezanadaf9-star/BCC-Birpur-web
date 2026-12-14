@@ -3,7 +3,7 @@
 // Copy the values from: Firebase console > Project settings > General > Your apps > Web app > SDK setup and configuration.
 export const CONFIG = {
     FIREBASE: {
-        apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+        apiKey: "AIzaSyC79oTlFu6dSL8rHao7Qby-VRAsS9DZEY0",
         authDomain: "brilliant-coaching-centr-ef15b.firebaseapp.com",
         projectId: "brilliant-coaching-centr-ef15b",
         storageBucket: "brilliant-coaching-centr-ef15b.firebasestorage.app",

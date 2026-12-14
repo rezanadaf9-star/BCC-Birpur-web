@@ -185,7 +185,7 @@
             /invalid-credential|wrong-password|user-not-found|invalid-email/.test(err.code || '') ? `Firebase has no account with this e-mail and password. For admin, the account is <code>${CONFIG.ADMIN_EMAIL}</code>: its password is the one used in <code>node scripts/bootstrap.js</code> (or reset it in Firebase console > Authentication > Users).`
             : /operation-not-allowed/.test(err.code || '') ? 'Turn on Email/Password in Firebase console > Authentication > Sign-in method.'
             : /unauthorized-domain/.test(err.code || '') ? `Add <code>${location.hostname}</code> in Firebase console > Authentication > Settings > Authorized domains.`
-            : /too-many-requests/.test(err.code || '') ? 'Too many attempts. Wait a few minutes, then try again.' : /network/.test(err.code || '') ? 'Network problem. Check the internet connection.' : ''); btn.disabled = false; return; }
+            : /too-many-requests/.test(err.code || '') ? 'Too many attempts. Wait a few minutes, then try again.' : /network/.test(err.code || '') ? 'No Sufficient Internet, Try Again....' : ''); btn.disabled = false; return; }
           const uid = FB.auth.currentUser.uid; let me = null;
           try { const s = await getDoc(doc(FB.db, 'users', uid)); me = s.exists() ? s.data() : null; }
           catch (err) { add('Reading the BCC profile', 'bad', err.code || err.message, 'Firestore rules may not be deployed. Run <code>firebase deploy --only firestore</code>.'); }

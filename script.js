@@ -356,7 +356,7 @@ loginForm.addEventListener("submit", function (event) {
     Promise
         .resolve()
         .then(function () {
-            if (!window.bccDoLogin) throw new Error("Unable to log in right now. Please check your internet connection and try again.");
+            if (!window.bccDoLogin) throw new Error("No Sufficient Internet, Try Again....");
             return window.bccDoLogin(currentPortal, userIdInput.value.trim(), passwordInput.value);
         })
         .then(function () {
@@ -364,7 +364,7 @@ loginForm.addEventListener("submit", function (event) {
             loginMessage.classList.add("success");
         })
         .catch(function (err) {
-            loginMessage.textContent = err.message || "Unable to log in right now. Please check your internet connection and try again.";
+            loginMessage.textContent = (navigator.onLine !== false && err.message) || "No Sufficient Internet, Try Again....";
             loginMessage.classList.add("error");
             loginButton.classList.remove("loading");
             loginButton.disabled = false;

@@ -16,15 +16,23 @@
 .lecture-comment-action{border-radius:0;padding:4px 0;color:#1b1464;font-weight:700}
 .dash-icon{display:grid;place-items:center;width:48px;height:48px;margin-bottom:14px;border-radius:12px;background:#1b1464;color:#fff;font-size:20px}
 :root[data-theme="dark"] .dash-icon{background:#4a5c6a}
-.qz-fs{position:fixed;left:8px;bottom:8px;z-index:50;width:40px;height:40px;border:0;border-radius:10px;background:#4a5c6a;color:#fff;font-size:20px;cursor:pointer}
-body:not(:has(.qz-side)) .qz-fs{display:none}
-body:has(.qz-side){height:100vh;height:100dvh;overflow:hidden}
-.qz-wrap:has(.qz-side){height:100vh;height:100dvh;min-height:0!important;display:flex;flex-direction:column;overflow:hidden}
-.qz-wrap:has(.qz-side)>.qz-head{flex:none}
-.qz-wrap:has(.qz-side) :has(>.qz-main){flex:1;min-height:0}
-.qz-wrap .qz-main{min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.qz-wrap .qz-side{min-height:0;overflow-y:auto}
-@media(max-height:500px){.qz-head{padding-block:4px!important}.qz-side{padding:8px!important}.qz-side .legend{display:none}}
+/* quiz player: fixed header, question area scrolls, overview stays on the right */
+body:has(>.qz-wrap){height:100vh;height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+body>.qz-wrap{flex:1;min-height:0;grid-template-columns:minmax(0,1fr) clamp(230px,31vw,360px);grid-template-rows:minmax(0,1fr)}
+.qz-wrap .qz-main{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 auto;padding-bottom:0}
+.qz-wrap .qz-side{position:static;height:auto;min-height:0;overflow-y:auto;border-left:1px solid var(--line);border-top:0}
+.qz-wrap .qz-nav{position:sticky;bottom:0;background:var(--yellow-soft);padding-block:8px}
+.qz-side .legend{margin-top:14px}
+.qz-side .qz-fs{margin-top:auto;flex:none}
+.qz-side .submit{flex:none}
+@media(max-height:520px){.qz-head{padding:4px 14px!important}.qz-brand img{width:36px;height:36px}.qz-brand h1{font-size:16px}.qz-chip{padding:4px 12px}.qz-side{padding:8px 14px!important}.qz-side .legend{display:none}.qz-side .submit{padding:9px;margin-top:8px}.qz-side .qz-fs{margin-top:auto}}
+@media(max-width:600px){body>.qz-wrap{grid-template-columns:minmax(0,1fr) 116px}.qz-head{padding:6px 8px!important;flex-wrap:wrap}.qz-brand img{width:34px;height:34px}.qz-brand h1{font-size:14px}.qz-wrap .qz-main{padding:8px}.qz-wrap .qz-side{padding:8px 6px!important}.qz-side h3{font-size:13px;display:block}.qz-side .grid5{grid-template-columns:repeat(3,1fr);gap:4px}.qz-side .qn{border-radius:8px;font-size:12px}.qz-side .legend{display:none}.qz-side .submit{font-size:12px;padding:9px 4px;border-radius:12px}.qz-top{flex-wrap:wrap;gap:6px}.qz-tools{flex-wrap:wrap}.qz-card{padding:12px}.opt{padding:9px;gap:8px}.opt .l{width:28px;height:28px}.qz-btn{padding:9px 12px;font-size:13px}}
+/* result page in dark portal theme */
+[data-theme="dark"] body:has(>.res){background:#06141b;color:#d8dcdd}
+[data-theme="dark"] body:has(>.res) .qz-head{background:#11212d}
+[data-theme="dark"] body:has(>.res) :is(.qz-head h1,.res h2,.res h3,.rv b){color:#eceeee}
+[data-theme="dark"] body:has(>.res) :is(.qz-head small,.res p,.rv){color:#c3c9cb}
+[data-theme="dark"] body:has(>.res) .res .btn.ghost{color:#e4e6e7;background:#253745}
 
 /* Dark-mode navy leftovers (shared by Admin, Teacher and Student portals): use the portal dark palette. */
 :root[data-theme="dark"] .modal-bg{background:rgba(6,20,27,.72)}

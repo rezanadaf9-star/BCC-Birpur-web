@@ -41,14 +41,7 @@ export async function classify(it, storageBucket) {
         }
         const office = ['1drv.ms', 'onedrive.live.com'].includes(link.hostname) || link.hostname.endsWith('.sharepoint.com');
         if (office && /embed|action=embedview/.test(url)) return { kind: 'embed', url, open: url };
-        return {
-            kind: 'external',
-            url,
-            open: url,
-            note: office
-                ? 'This file opens in OneDrive.'
-                : 'This link opens in a new tab.'
-        };
+        return { kind: 'external', url, open: url };
     }
     if (it.file_path) {
         const ext = String(it.file_type || it.file_path.split('.').pop()).toLowerCase();
@@ -93,10 +86,6 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
     const info = await classify(item, storageBucket);
     if (info.kind === 'error') return toast(info.message, 'err');
     if (info.kind === 'none') return toast('This item has no file or link attached.', 'err');
-    if (info.kind === 'external') {
-        window.open(info.open, '_blank', 'noopener');
-        return;
-    }
     const el = document.createElement('div');
     el.className = 'vw';
     el.setAttribute('role', 'dialog');
@@ -107,6 +96,15 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
     ${dl ? `<a href="${esc(info.dl || info.url)}" download="${esc(info.name || '')}" target="_blank" rel="noopener" aria-label="Download"><i class="fa-solid fa-download"></i></a>` : ''}${navigator.share && info.open ? '<button data-sh aria-label="Share"><i class="fa-solid fa-share-nodes"></i></button>' : ''}
     ${info.kind === 'docx' && allowDownload ? '<button type="button" data-word-download aria-label="Download Word file"><i class="fa-solid fa-download"></i></button>' : ''}${info.open || info.url ? `<a href="${esc(info.open || info.url)}" target="_blank" rel="noopener" aria-label="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}<button data-fs aria-label="Full screen"><i class="fa-solid fa-expand"></i></button><button data-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div></div><div class="vw-body" id="vwb"></div>`;
     document.body.append(el);
+    // Student portal: open below the global header and beside the sidebar, so both stay usable.
+    const topbar = document.documentElement.dataset.role === 'student' && document.querySelector('.app .topbar');
+    const place = () => {
+        if (!topbar) return;
+        el.style.top = Math.max(0, topbar.getBoundingClientRect().bottom) + 'px';
+        el.style.left = document.querySelector('.app .main').getBoundingClientRect().left + 'px';
+    };
+    place();
+    window.addEventListener('resize', place);
     document.body.style.overflow = 'hidden';
     const body = el.querySelector('#vwb');
     const close = () => {
@@ -114,6 +112,7 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
         document.body.style.overflow = '';
         document.removeEventListener('keydown', key);
         window.removeEventListener('popstate', close);
+        window.removeEventListener('resize', place);
         if (document.fullscreenElement) document.exitFullscreen?.();
     };
     const key = e => {
@@ -131,6 +130,8 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
     el.querySelector('[data-sh]')?.addEventListener('click', () => navigator.share({ title: item.title, url: info.open }).catch(() => {}));
     if (info.kind === 'youtube' || info.kind === 'embed')
         body.innerHTML = `<iframe src="${esc(info.url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
+    else if (info.kind === 'external')
+        body.innerHTML = `<div class="vw-msg"><p>This provider does not allow a preview inside BCC.</p><a class="btn y" href="${esc(info.open)}" target="_blank" rel="noopener">Open the link</a></div>`;
     else if (info.kind === 'video')
         body.innerHTML = `<video src="${esc(info.url)}" controls autoplay playsinline ${item.downloadable === false ? 'controlsList="nodownload"' : ''}></video>`;
     else if (info.kind === 'image') {
@@ -190,8 +191,13 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
                 body.append(notice);
             }
             wireVideos(body);
-        } catch {
-            body.innerHTML = `<p class="vw-load">Could not load the Word preview.${allowDownload ? ' You can still download the original file.' : ''}</p>`;
+        } catch (e) {
+            const reason = e?.code === 'storage/unauthorized' || e?.code === 'storage/unauthenticated'
+                ? 'You do not have permission to open this file.'
+                : e?.code === 'storage/object-not-found'
+                    ? 'No preview was saved for this Word file. Please ask your teacher to upload it again.'
+                    : 'Could not load the Word preview.';
+            body.innerHTML = `<p class="vw-load">${reason}</p>`;
         }
     } else if (info.kind === 'pdf') {
         body.innerHTML = '<div class="vw-pdf" id="vwp"><p class="vw-load">Loading document…</p></div>';

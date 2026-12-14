@@ -110,8 +110,9 @@ if (!classNo) {
         }
     };
     if (mode === 'exams') {
-        const done = (mk || []).filter(m => m.status === 'completed').length,
-              draft = (mk || []).filter(m => m.status === 'draft').length;
+        const isDraft = m => !!m.included_subject_ids && m.included_subject_ids.some(k => (m.marks || {})[k] == null);
+        const draft = (mk || []).filter(isDraft).length,
+              done = (mk || []).filter(m => !isDraft(m) && Object.keys(m.marks || {}).length).length;
         content.innerHTML = `<section class="card"><div class="card-head"><div><a class="tag" href="?class=${classNo}">← Exams</a> <h3 style="display:inline;margin-left:8px">${esc(ex.exam_name)}</h3> <span class="tag ${ex.result_declared ? 'g' : 'o'}">${ex.result_declared ? 'Declared' : 'Not declared'}</span> ${ex.is_final ? '<span class="tag y">Final exam</span>' : ''}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn y" href="marks.html?class=${classNo}&exam=${examId}">Enter marks</a><button class="btn ${ex.result_declared ? 'red' : 'green'}" id="decl">${ex.result_declared ? 'Withdraw result' : 'Declare result'}</button><a class="btn ghost" href="../print/gradesheet.html?class=${classNo}" target="_blank"><i class="fa-solid fa-print"></i>Report cards</a>${isAdmin ? '<button class="btn ghost" id="arch"><i class="fa-solid fa-box-archive"></i>Archive exam</button>' : ''}</div></div>
       <section class="grid g4" style="margin-bottom:14px">${stat('fa-users', '', students.length, 'Students')}${stat('fa-check', 'g', done, 'Marks complete')}${stat('fa-pen', 'y', draft, 'Draft')}${stat('fa-hourglass-half', 'r', students.length - done - draft, 'Not entered')}</section>
@@ -154,13 +155,13 @@ if (!classNo) {
             const act = ins.filter(i => !i.disabled || (locked && !(set && !set.has(i.dataset.k))));
             const filled = act.filter(i => i.value !== ''),
                   tot = filled.reduce((t, i) => t + Number(i.value), 0),
-                  full = fullOf(set);
+                  full = filled.reduce((t, i) => t + fullOf(new Set([i.dataset.k])), 0);
             tr.querySelector('[data-t]').textContent = filled.length ? tot : '';
             tr.querySelector('[data-p]').textContent = filled.length && full ? (tot * 100 / full).toFixed(1) + '%' : '';
             const bad = act.some(i => i.value !== '' && (Number(i.value) < 0 || Number(i.value) > Number(i.dataset.max)));
             tr.querySelector('[data-st]').innerHTML = bad
                 ? '<span class="tag r">Invalid</span>'
-                : act.length && filled.length === act.length
+                : filled.length && (!set || filled.length === act.length)
                     ? '<span class="tag g">Complete</span>'
                     : filled.length
                         ? '<span class="tag o">Draft</span>'
@@ -201,13 +202,11 @@ if (!classNo) {
                     tr.querySelectorAll('input').forEach(i => {
                         if (!i.disabled && i.value !== '') marks[i.dataset.k] = Number(i.value);
                     });
-                    const need = es.filter(x => !set || set.has(key(x))).length;
                     return {
                         exam_id: examId,
                         student_id: tr.dataset.s,
                         marks,
                         included_subject_ids: set ? [...set] : null,
-                        status: Object.keys(marks).length === need ? 'completed' : 'draft',
                         updated_at: new Date().toISOString()
                     };
                 });

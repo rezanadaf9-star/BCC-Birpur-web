@@ -274,26 +274,6 @@ body {
     padding-top: 1mm;
 }
 
-.gs-exam-results {
-    margin: 1mm 0 2mm;
-}
-
-.gs .gs-exam-results th,
-.gs .gs-exam-results td {
-    height: 5mm;
-    overflow-wrap: anywhere;
-}
-.gs .gs-exam-results thead th {
-    background: var(--navy);
-    color: #fff;
-}
-.gs-exam-results thead th:first-child {
-    width: 47%;
-}
-.gs-exam-results thead th:nth-child(2) {
-    width: 14%;
-}
-
 .gs-editor {
     width: min(297mm, 96vw);
     margin: 8px auto;
@@ -622,3 +602,23 @@ body {
 .gs .side table { margin-bottom: 3.5mm; }
 .gs .legend { margin-bottom: 3.5mm; }
 .gs .sign { margin-top: auto; padding-top: 2mm; }
+
+/* Grade sheet layout: marks table | yearly and final result, then grading policy | student card (tops aligned), then signature. */
+.gs { --mk: min(4.3mm, calc(var(--rh) * .66)); }
+.gs .inner { z-index: 1; }
+.gs .wm { width: 200px; height: 200px; z-index: 0; }
+.gs .cols { grid-template-columns: 68% 1fr; grid-template-rows: minmax(0, 1fr) auto 19mm; row-gap: 2mm; }
+.gs .cols > div:first-child.tw { grid-area: 1 / 1; margin: 0; display: flex; flex-direction: row; }
+.gs .tw > table { height: 100%; }
+.gs .side { grid-area: 1 / 2; justify-content: space-between; }
+.gs .side table, .gs .legend { margin-bottom: 0; }
+.gs .side td.lb { height: 6.2mm !important; }
+.gs .big { height: 10mm !important; }
+.gs .pol { grid-area: 2 / 1; margin: 0; }
+.gs .sign { grid-area: 3 / 1; margin: 0; padding: 0; align-items: end; }
+.gs .signature-space { height: 14mm; }
+.gs .stu { grid-area: 2 / 2 / 4 / 3; margin: 0; text-align: left; padding-left: 45%; }
+.gs .tw :is(.exn, .sbj, td.v), .gs .side td.val:not(.big) { font-size: var(--mk) !important; }
+.gs .side td.val:not(.big) { font-weight: 700; color: #14124f !important; letter-spacing: .1mm; }
+.gs .gr-rm b { display: block; font-size: var(--mk); color: #14124f; }
+.gs .gr-rm span { display: block; font: 600 2.3mm/1.2 Arial, sans-serif; overflow-wrap: anywhere; }

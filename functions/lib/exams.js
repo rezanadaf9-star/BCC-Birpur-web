@@ -37,6 +37,9 @@ const {
 const MAX_LB_ROWS = 800;
 const r2 = x => Math.round(x * 100) / 100;
 const subjKey = s => String(s.subject_id || s.id);
+/** A blank mark means the student does not take that subject. Only subjects explicitly selected for a student are required. */
+const isDraft = m => Array.isArray(m.included_subject_ids)
+    && m.included_subject_ids.some(k => (m.marks || {})[k] == null);
 
 async function canDeclare(me, classNo) {
     if (me.role === 'admin') return true;
@@ -113,7 +116,7 @@ async function computeGradesheets(classNo, sessionId) {
     for (const e of declared)
         for (const s of students) {
             const m = marksByExam[e.id][s.uid];
-            if (!m || m.status !== 'completed') continue;
+            if (!m || isDraft(m)) continue;
             const inc = m.included_subject_ids ? new Set(m.included_subject_ids.map(String)) : null;
             let fm = 0,
                 om = 0;
@@ -121,12 +124,15 @@ async function computeGradesheets(classNo, sessionId) {
             for (const sub of e.subjects) {
                 const k = subjKey(sub);
                 if (inc && !inc.has(k)) continue;
+                const value = (m.marks || {})[k];
+                if (value == null) continue; // blank = not applicable; 0 is a real mark
                 const f = Number(sub.full_marks),
-                      o = Number((m.marks || {})[k] || 0);
+                      o = Number(value);
                 fm += f;
                 om += o;
                 cells.push({ name: sub.subject_name, n: e.n, fm: f, om: o });
             }
+            if (!cells.length) continue; // every subject blank: no result, percentage or rank
             per[s.uid][e.n] = { fm, om, cells };
         }
     const ranked = {}; // uid -> n -> row
@@ -371,18 +377,18 @@ exports.saveExamMarks = onCall(callOpts, async request => {
         for (const [k, v] of Object.entries(m)) {
             if (!keys.has(k)) throw bad('Unknown subject in marks.');
             if (inc && !inc.includes(k)) continue;
+            if (v === null || (typeof v === 'string' && !v.trim())) continue; // never turn a blank into 0
             const n = Number(v);
             if (!Number.isFinite(n) || n < 0 || n > fmOf[k]) throw bad('Marks must be between 0 and the full marks.');
             marks[k] = n;
         }
         if (!Object.keys(marks).length && !existing.has(r.student_id) && !inc) continue;
-        const need = inc ? inc.length : keys.size;
         batch.set(db.doc(`exams/${exam.id}/marks/${r.student_id}`), {
             student_id: r.student_id,
             class_no: exam.class_no,
             marks,
             included_subject_ids: inc,
-            status: Object.keys(marks).length === need ? 'completed' : 'draft',
+            status: isDraft({ included_subject_ids: inc, marks }) ? 'draft' : 'completed',
             updated_at: nowIso(),
             updated_by: me.uid
         });
@@ -411,9 +417,10 @@ exports.correctMarks = onCall(callOpts, async request => {
     if (!inc.length || inc.some(k => !keys.includes(k))) throw bad('Select at least one valid subject.');
     const marks = b.marks && typeof b.marks === 'object' ? b.marks : null;
     if (!marks) throw bad('Invalid marks.');
-    if (Object.keys(marks).length !== inc.length) throw bad('Every included subject requires a mark.');
-    for (const k of inc) {
-        if (!(k in marks)) throw bad('Missing subject marks.');
+    if (Object.keys(marks).some(k => !inc.includes(k))) throw bad('Unknown subject in marks.');
+    if (Array.isArray(b.included_subject_ids) && inc.some(k => !(k in marks))) throw bad('Every selected subject requires a mark.');
+    for (const k of Object.keys(marks)) {
+        if (marks[k] === null || (typeof marks[k] === 'string' && !marks[k].trim())) throw bad('Marks must be numeric.');
         const n = Number(marks[k]);
         if (!Number.isFinite(n)) throw bad('Marks must be numeric.');
         if (n < 0 || n > fmOf[k]) throw bad('Marks exceed the full marks.');
@@ -457,8 +464,9 @@ exports.declareResult = onCall(callOpts, async request => {
         throw new HttpsError('permission-denied', 'You are not authorised to declare results for this class.');
     if (declared && exam.result_declared) return { ok: true, already: true }; // publishing twice never notifies twice
     if (declared) {
-        const drafts = (await db.collection(`exams/${exam.id}/marks`).where('status', '!=', 'completed').limit(1).get());
-        if (!drafts.empty)
+        // Judged from the saved marks, so rows stored as "draft" by the old rule do not block.
+        const saved = await db.collection(`exams/${exam.id}/marks`).get();
+        if (saved.docs.some(d => isDraft(d.data())))
             throw new HttpsError('failed-precondition', 'Some students still have draft marks. Complete all marks before declaring.');
     }
     await exam.ref.update({ result_declared: declared, declared_at: declared ? nowIso() : null, declared_by: me.uid });

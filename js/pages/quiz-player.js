@@ -7,12 +7,13 @@ const me = await requireRole(['student']);
 const feats = await myFeatures();
 const P = new URLSearchParams(location.search),
       root = document.body;
-try { document.documentElement.dataset.theme = localStorage.getItem('bcc-theme') === 'dark' ? 'dark' : 'light'; } catch (e) { document.documentElement.dataset.theme = 'light'; }
 const fmt = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const num = v => Math.round(Number(v) * 100) / 100;
 const head = (title, right = '') => `<header class="qz-head"><div class="qz-brand"><img src="${ROOT}bcc-assets/logo.png" alt="BCC"><div><small>BRILLIANT COACHING CENTRE</small><h1>${esc(title)}</h1></div></div><div class="qz-chips">${right}</div></header>`;
 
 async function result(attemptId, local = {}, fresh = false) {
+    // The player is always light; the result page follows the portal theme.
+    try { document.documentElement.dataset.theme = localStorage.getItem('bcc-theme') === 'dark' ? 'dark' : 'light'; } catch {}
     const r = await fn('getAttemptResult', { quiz_id: attemptId });
     const a = r.attempt,
           ans = Object.fromEntries(r.answers.map(x => [x.question_id, x]));
@@ -21,6 +22,15 @@ async function result(attemptId, local = {}, fresh = false) {
     const sb = document.getElementById('sndBtn');
     if (sb) sb.onclick = () => { const on = !soundOn(); setSound(on); sb.innerHTML = `<i class="fa-solid ${on ? 'fa-volume-high' : 'fa-volume-xmark'}"></i>`; if (on) playCelebration(true); };
     if (fresh) playCelebration(a.score >= a.total_marks * .6);   // only right after submitting, never when an old result is reopened
+}
+// A function declaration, so the side panel can use it before this line runs.
+async function toggleFullscreen() {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    await document.documentElement.requestFullscreen().catch(() => {});
+    lockLandscape();
+}
+function lockLandscape() {
+    try { screen.orientation?.lock?.('landscape').catch(() => {}); } catch {}
 }
 if (P.get('attempt')) await result(P.get('attempt'));
 else if (!feats.has('quizzes'))
@@ -93,7 +103,8 @@ else {
             }
         };
         side.innerHTML = `<h3>Questions <small>${Object.keys(ans).length} / ${Q.length}</small></h3><div class="grid5">${Q.map((x, i) => `<button class="qn ${ans[x.id] ? 'att' : vis.has(i) ? 'vis' : ''} ${i === cur ? 'cur' : ''}" data-i="${i}">${i + 1}</button>`).join('')}</div>
-      <div class="legend"><span><i></i>Not Visited</span><span><i style="background:var(--yellow);border-color:var(--yellow)"></i>Visited</span><span><i style="background:#5fbf86;border-color:#5fbf86"></i>Attempted</span></div><button class="submit" id="sub">Submit Quiz</button>`;
+      <div class="legend"><span><i></i>Not Visited</span><span><i style="background:var(--yellow);border-color:var(--yellow)"></i>Visited</span><span><i style="background:#5fbf86;border-color:#5fbf86"></i>Attempted</span></div><button class="submit" id="sub">Submit Quiz</button>${document.documentElement.requestFullscreen ? '<button class="submit qz-fs" id="fs" type="button">Full Screen</button>' : ''}`;
+        side.querySelector('#fs')?.addEventListener('click', toggleFullscreen);
         side.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
             cur = Number(b.dataset.i);
             draw();
@@ -164,6 +175,7 @@ else {
         }
     };
     keepAwake();
+    lockLandscape(); // only some browsers allow this; failure is harmless
     document.addEventListener('visibilitychange', () => {
         if (done) return;
         if (document.hidden) {
@@ -203,15 +215,4 @@ else {
         }
     };
     draw();
-}
-
-if (document.documentElement.requestFullscreen) {
-    const full = Object.assign(document.createElement('button'), { type: 'button', className: 'qz-fs', textContent: '⛶' });
-    full.setAttribute('aria-label', 'Toggle fullscreen');
-    full.onclick = async () => {
-        if (document.fullscreenElement) return document.exitFullscreen();
-        await document.documentElement.requestFullscreen().catch(() => {});
-        screen.orientation?.lock?.('landscape').catch(() => {});
-    };
-    document.body.append(full);
 }

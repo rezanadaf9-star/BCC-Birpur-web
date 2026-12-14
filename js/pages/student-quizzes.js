@@ -49,7 +49,7 @@ const quizCard = q => {
     <h4>${esc(q.title)}</h4>
     <small>${esc(q.subject_name || 'All subjects')} · ${q.duration_minutes} min${q.start_at && state === 'soon' ? ' · starts ' + fmtIST(q.start_at) : ''}</small>
     ${attempt ? `<b class="quiz-score">${attempt.score} / ${attempt.total_marks}</b><div class="quiz-actions"><a class="btn sm" href="quiz.html?attempt=${attempt.quiz_id}">View result</a><a class="btn ghost sm" href="leaderboard.html?quiz=${q.id}">Leaderboard</a></div>`
-      : state === 'open' ? `<div class="quiz-actions"><a class="btn y sm" href="quiz.html?id=${q.id}">Start quiz</a></div>` : ''}</div>`;
+      : state === 'open' ? `<div class="quiz-actions"><a class="btn y sm quiz-go" href="quiz.html?id=${q.id}">Start quiz</a></div>` : ''}</div>`;
 };
 
 const left = q => {
@@ -61,7 +61,7 @@ const left = q => {
 const activeBlock = openNow
     ? `<section class="card quiz-active"><span class="tag g"><i class="fa-solid fa-circle"></i> Active now</span>
         <div class="quiz-active-main"><h3>${esc(openNow.title)}</h3><p>Class ${esc(openNow.class_no)} · ${esc(openNow.subject_name || 'All subjects')} · ${openNow.duration_minutes} min${left(openNow) ? ' · ' + esc(left(openNow)) : ''}</p></div>
-        <a class="btn y" href="quiz.html?id=${openNow.id}">Attempt now <i class="fa-solid fa-arrow-right"></i></a></section>`
+        <a class="btn y quiz-go" href="quiz.html?id=${openNow.id}">Attempt Now</a></section>`
     : `<section class="card quiz-idle"><span class="quiz-status-icon"><i class="fa-solid fa-bolt"></i></span>
         <div><h3>No active quiz</h3><p>Your next quiz will appear here when it opens.</p></div></section>`;
 const list = quizzes.filter(q => catOf(q) === selectedType);

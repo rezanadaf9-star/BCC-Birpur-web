@@ -2714,7 +2714,8 @@ video {
 
 /* ===== Quizzes page: active status + compact Daily / Weekly / Monthly tabs ===== */
 .quiz-active, .quiz-idle { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.quiz-active { justify-content: space-between; border-left: 5px solid var(--green); }
+.quiz-active { justify-content: space-between; }
+.btn.y.quiz-go, [data-theme="dark"] .btn.y.quiz-go { background: #1b1464; color: #e4e6ea; }
 .quiz-active .quiz-active-main { flex: 1 1 260px; min-width: 0; }
 .quiz-active h3, .quiz-idle h3 { margin: 6px 0 2px; font-size: 18px; color: var(--navy); }
 .quiz-active p, .quiz-idle p { margin: 0; font-size: 13px; color: var(--muted); }

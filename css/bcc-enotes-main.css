@@ -88,3 +88,6 @@ figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
     min-inline-size: min(100%, 12rem);
     min-block-size: 9rem;
 }
+
+/* public pages: no translucent tap flash; keyboard focus rings are untouched */
+html { -webkit-tap-highlight-color: transparent; }

@@ -82,3 +82,6 @@ Modified (source + hosting-dist copy): `css/ui-refine.css`, `css/portal-fixes.cs
 Not done / uncertain: Delete on comments (backend admin-only, needs approval). Video-in-corner: see report – likely a DevTools DPR artefact; verify on a real phone.
 Tests: node --check on both JS files, CSS brace balance, hosting build. No browser test.
 Deploy (Hosting only): css/ui-refine.css, css/portal-fixes.css, js/pages/student-lectures.js, js/shared/shell.js.
+
+## 2026-12-14
+Bug fixes and UI refinements prepared (not yet deployed). See docs/RELEASE-2026-12-14.md.

@@ -3,7 +3,7 @@
 export const LOGIN_MESSAGES = {
     credentials: 'Incorrect Login ID or Password. Please check your credentials and try again.',
     not_found: 'No account found. Please check your Login ID and try again.',
-    network: 'Unable to log in right now. Please check your internet connection and try again.',
+    network: 'No Sufficient Internet, Try Again....',
     inactive: 'This account is inactive. Please contact the administrator.',
     wrong_portal: 'This account is not registered for this login portal. Please choose the correct portal and try again.',
     too_many: 'Too many attempts. Please wait a few minutes and try again.'
