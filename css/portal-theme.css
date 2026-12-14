@@ -1,0 +1,44 @@
+/* Portal theme refinements. Loaded last by shell.js. Scoped by data-role / data-theme. */
+
+/* Student, light: soft grey instead of navy */
+:root[data-role="student"]:not([data-theme="dark"]) {
+    --navy: #474b53; --navy-700: #3a3d44; --navy-500: #5f646e; --navy-100: #e3e4e8;
+    --sg-strong: #474b53; --sg-mid: #5f646e; --sg-rgb: 71, 75, 83;
+    --ink: #2b2d31; --text: #2b2d31; --black: #1f2023; --muted: #575a62;
+    --grey-900: #2b2d31; --grey-700: #575a62; --grey-500: #6d7079; --grey-300: #c9cbd1; --grey-200: #dfe0e4; --grey-100: #f0f1f3;
+    --bg: #eaebee; --card: #fff; --line: #dfe0e4;
+    --shadow-1: 0 1px 2px rgba(40, 42, 48, .08), 0 2px 8px rgba(40, 42, 48, .06);
+    --shadow-2: 0 8px 28px rgba(40, 42, 48, .16);
+}
+:root[data-role="student"]:not([data-theme="dark"]) body { background: var(--bg); }
+
+/* Side borders */
+:root:is([data-role="admin"], [data-role="teacher"]) .sidebar,
+:root[data-role="student"]:not([data-theme="dark"]) .sidebar { border-inline: 0; }
+:root:is([data-role="admin"], [data-role="teacher"]) .notice,
+:root[data-role="student"]:not([data-theme="dark"]) .notice { border-inline-start: 0; }
+
+/* Admin and Teacher: layout */
+:root:is([data-role="admin"], [data-role="teacher"]) .content { width: 100%; max-width: 1440px; margin-inline: auto; padding: 24px clamp(14px, 2.5vw, 32px) 96px; gap: 20px; }
+:root:is([data-role="admin"], [data-role="teacher"]) .content .grid { gap: 18px; }
+:root:is([data-role="admin"], [data-role="teacher"]) .card { padding: clamp(16px, 1.8vw, 22px); border-radius: 14px; min-width: 0; }
+:root:is([data-role="admin"], [data-role="teacher"]) .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
+/* Admin and Teacher, light: buttons stand apart from cards */
+:root:is([data-role="admin"], [data-role="teacher"]):not([data-theme="dark"]) .card { border-color: #e6e5ee; }
+:root:is([data-role="admin"], [data-role="teacher"]):not([data-theme="dark"]) .btn.ghost { background: var(--navy-100); color: var(--navy); }
+
+/* Admin and Teacher, dark: states and surfaces */
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) {
+    body { background: var(--dk-bg); }
+    .card { border-color: rgba(74, 92, 106, .35); }
+    .modal { background: var(--dk-surface); color: var(--dk-text); }
+    :is(input:not([type="checkbox"], [type="radio"]), select, textarea) { background-color: var(--dk-bg); color: var(--dk-text); border-color: var(--dk-border); }
+    ::placeholder { color: var(--dk-muted); }
+    table th { background: var(--dk-raised); color: var(--dk-text); }
+    .btn:not(.y, .green, .red) { background: var(--dk-raised); color: #e8ebea; border-color: var(--dk-border); }
+    .btn:hover:not(:disabled) { filter: brightness(1.12); }
+    .btn:active:not(:disabled) { filter: brightness(.94); }
+    .btn:disabled { opacity: .5; }
+    :is(a, button, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+}

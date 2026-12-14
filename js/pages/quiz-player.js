@@ -3,6 +3,8 @@ import { fn } from '../shared/api.js';
 import { myFeatures } from '../core/permissions.js';
 import { esc } from '../shared/ui.js';
 import { playCelebration, soundOn, setSound } from '../shared/celebrate.js';
+document.documentElement.dataset.role = 'student';
+document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '../css/portal-theme.css' }));
 const me = await requireRole(['student']);
 const feats = await myFeatures();
 const P = new URLSearchParams(location.search),

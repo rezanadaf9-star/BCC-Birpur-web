@@ -418,13 +418,13 @@ button {
 
 /* BCC premium navy + yellow visual theme */
 :root {
-    --ink: #17152f;
+    --ink: var(--sg-strong, #17152f);
     --muted: #626273;
-    --line: #25206f;
+    --line: var(--sg-strong, #25206f);
     --soft: #fff4a8;
     --pale: #fffbd1;
-    --navy: #1b1464;
-    --navy-deep: #120d4d;
+    --navy: var(--sg-strong, #1b1464);
+    --navy-deep: var(--sg-strong, #120d4d);
     --yellow: #ffe600;
     --pale-yellow: #fff9a6;
     --green: #20a765;
@@ -540,7 +540,7 @@ body {
 }
 
 .field b {
-    color: #1c1a39;
+    color: var(--sg-strong, #1c1a39);
 }
 
 .stats {
@@ -690,7 +690,7 @@ body {
 }
 
 .concern-to {
-    color: #24214f;
+    color: var(--sg-strong, #24214f);
     border-bottom: 1px solid #d7d5e5;
 }
 

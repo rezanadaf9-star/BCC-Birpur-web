@@ -24,7 +24,7 @@ const { me, content, features } = await mountShell({ role: 'student', active: 'd
 const has = k => features.has(k);
 const libraryLinks = [
     ['Lectures', 'lectures.html', 'lectures'],
-    ['Study notes', 'notes.html', 'notes'],
+    ['Notes', 'notes.html', 'notes'],
     ['Homework', 'homework.html', 'homework']
 ].filter(([, , feature]) => has(feature));
 const hasLearning = has('quizzes') || libraryLinks.length > 0;
