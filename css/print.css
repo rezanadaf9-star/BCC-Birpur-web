@@ -628,4 +628,4 @@ body {
 /* Grade sheet: student block, three aligned rows centred both ways */
 .gs .stu { display: grid; grid-template-columns: auto auto auto; gap: 1.6mm; padding: 2mm; place-content: center; align-items: baseline; text-align: left; font-size: 2.7mm; font-weight: 500; white-space: nowrap; }
 .gs .stu span { color: var(--green); font-weight: 700; }
-.gs .stu span:nth-child(3n) { color: #a8241c; }
+.gs .stu span:nth-child(3n) { color: #1b1464; }

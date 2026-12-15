@@ -65,7 +65,7 @@ await start('Report card · grade sheets', async me => {
           <tr><td class="lb" style="height:calc(var(--rh) * 1.8)">Guardian Signature</td>${row(() => '<td colspan="2"></td>')}</tr>
         </table></div>
       <div class="side">
-        ${me.role === 'teacher' ? '' : `<table><tr><th class="nv" colspan="2" style="height:9mm">Yearly Result</th></tr><tr><th class="gr" style="text-align:left">Attitude &amp; Engagement</th><th class="gr" style="width:22%">Grade</th></tr>
+        ${`<table><tr><th class="nv" colspan="2" style="height:9mm">Yearly Result</th></tr><tr><th class="gr" style="text-align:left">Attitude &amp; Engagement</th><th class="gr" style="width:22%">Grade</th></tr>
           ${COND.map(([k, l]) => `<tr><td class="lb" style="height:7mm">${l}</td><td class="val" data-evaluation="${k}">${esc(['O', 'S', 'N'].includes(cond[k]) ? cond[k] : '')}</td></tr>`).join('')}</table>
         <div class="legend"><b>Legend:</b><br>(O - Outstanding),<br>(S - Satisfactory),<br>(N - Need Improvement)</div>`}
         <table><tr><th class="nv" style="height:9mm">Final Result</th></tr>
