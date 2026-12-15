@@ -921,3 +921,11 @@ body > .qz-wrap {
     background: rgba(var(--sg-rgb, 27, 20, 100), 0.88);
   }
 }
+
+/* Login card: neutral frosted glass, no colour tint */
+.login-modal .login-card:not(.solid-mode), .login-modal .login-card:not(.solid-mode):hover {
+    background: rgba(255, 255, 255, .1) !important; border: 1px solid rgba(255, 255, 255, .42);
+    -webkit-backdrop-filter: blur(16px) saturate(100%); backdrop-filter: blur(16px) saturate(100%);
+}
+.login-modal .login-card:not(.solid-mode) .input-box input:not(.invalid) { background: rgba(255, 255, 255, .08) !important; border: 1px solid rgba(255, 255, 255, .42) !important; }
+.login-modal .login-card:not(.solid-mode) .input-box input:not(.invalid):focus { background: rgba(255, 255, 255, .16) !important; border-color: #fff !important; }

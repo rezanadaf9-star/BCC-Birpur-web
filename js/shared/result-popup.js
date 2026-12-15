@@ -1,19 +1,39 @@
 import { fn } from './api.js';
 import { modal, esc } from './ui.js';
-import { playCelebration } from './celebrate.js';
+import { soundOn } from './celebrate.js';
 
-/** One short chime per popup. Without an earlier user gesture browsers block audio, so wait for the first tap or key inside the popup. */
+/** Plays both celebration clips from the same instant, once per popup. If the browser blocks autoplay, the first tap or key starts them. */
 function celebrateOnce(popup) {
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    if (navigator.userActivation?.hasBeenActive) { playCelebration(true); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || !soundOn() || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const ctx = new Ctx();
+    const clips = Promise.all(['popper.wav', 'celebration.wav'].map(name =>
+        fetch(new URL(`../../bcc-assets/sounds/${name}`, import.meta.url))
+            .then(r => r.arrayBuffer()).then(data => ctx.decodeAudioData(data))));
     const events = ['pointerup', 'keyup'];
-    const play = e => {
-        if (e.target.closest?.('a, button')) return;   // closing or leaving: stay silent
-        events.forEach(n => popup.removeEventListener(n, play));
-        playCelebration(true);
+    let played = false;
+    const stopWaiting = () => events.forEach(n => document.removeEventListener(n, onGesture, true));
+    const play = buffers => {
+        if (played || ctx.state !== 'running') return;
+        played = true;
+        stopWaiting();
+        const at = ctx.currentTime + 0.05;
+        buffers.forEach(buffer => {
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(ctx.destination);
+            source.start(at);
+        });
     };
-    events.forEach(n => popup.addEventListener(n, play));
+    function onGesture(e) {
+        if (!popup.isConnected && !e.target.closest?.('#ml')) return stopWaiting();
+        if (e.target.closest?.('#vr')) return;   // leaving the page
+        ctx.resume().then(() => clips).then(play).catch(() => {});
+    }
+    events.forEach(n => document.addEventListener(n, onGesture, true));
+    clips.then(play).catch(stopWaiting);
 }
+
 /** One celebration per declared exam per student (stored in result_popup_acks). */
 export async function maybeShowResultPopup(me) {
     let data;

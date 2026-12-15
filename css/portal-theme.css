@@ -49,8 +49,12 @@
 :root:is([data-role="admin"], [data-role="teacher"]):not([data-theme="dark"]) .class-card .btn.ghost { background: #fff; }
 :root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card { background: var(--dk-raised); }
 :root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card span { color: #fff; }
-:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card .btn { background: #354b5e; color: #fff; }
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card .btn { background: var(--dk-surface); color: #fff; }
 
 /* Student Quizzes, dark */
 :root[data-theme="dark"][data-role="student"] .btn.y.quiz-go { background: var(--dk-bg); color: #fff; border: 1px solid var(--dk-border); }
 :root[data-theme="dark"][data-role="student"] :is(.quiz-active h3, .quiz-idle h3, .quiz-cat, .quiz-cat i, .quiz-cat b, .quiz-cat small) { color: #fff; }
+
+:root[data-theme="dark"]:is([data-role="admin"], [data-role="teacher"]) .class-card * { color: #fff; }
+/* Result popup, dark: both buttons have white text */
+:root[data-theme="dark"][data-role="student"] .modal :is(#vr, #ml) { color: #fff; }

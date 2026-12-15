@@ -610,7 +610,6 @@ table.t tr:hover td {
     border-radius: var(--r-lg);
     padding: 18px;
     box-shadow: var(--shadow-1);
-    border-bottom: 4px solid var(--yellow);
     transition: transform .15s, box-shadow .15s;
 }
 

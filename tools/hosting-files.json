@@ -1,4 +1,7 @@
 [
+  "css/portal-theme.css",
+  "bcc-assets/sounds/popper.wav",
+  "bcc-assets/sounds/celebration.wav",
   "admin/admission.html",
   "admin/ai-hub.html",
   "admin/alumni.html",

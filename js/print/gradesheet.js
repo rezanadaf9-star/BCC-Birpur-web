@@ -57,8 +57,8 @@ await start('Report card · grade sheets', async me => {
           <tr><th class="gr">Subjects</th>${row(() => '<th class="gr">F.M</th><th class="gr">O.M</th>')}</tr>
           ${subjectRows}
           <tr><td class="tt">Total</td>${row(e => `<td class="pl v">${d(e) ? num(e.fm) : ''}</td><td class="pl v">${d(e) ? num(e.om) : ''}</td>`)}</tr>
-          <tr><td class="tt">Percentage</td>${row(e => `<td colspan="2" class="pl v">${d(e) ? num(e.pct) + '%' + (e.n > 1 ? `<span class="sub">Overall ${num(e.cum_pct)}%</span>` : '') : ''}</td>`)}</tr>
-          <tr><td class="tt">Rank</td>${row(e => `<td colspan="2" class="pl v">${d(e) ? e.rank + (e.n > 1 ? `<span class="sub">Overall ${e.cum_rank}</span>` : '') : ''}</td>`)}</tr>
+          <tr><td class="tt">Percentage</td>${row(e => `<td colspan="2" class="pl v">${d(e) ? num(e.pct) + '%' : ''}</td>`)}</tr>
+          <tr><td class="tt">Rank</td>${row(e => `<td colspan="2" class="pl v">${d(e) ? e.rank : ''}</td>`)}</tr>
           ${showAtt ? `<tr><td class="tt" rowspan="2">Attendance</td>${row(() => '<td class="gr">Present</td><td class="gr">Absent</td>')}</tr>
           <tr>${row(e => `<td class="v">${d(e) ? e.present : ''}</td><td class="v">${d(e) ? e.absent : ''}</td>`)}</tr>` : ''}
           <tr><td class="lb">Grade &amp; Remarks</td>${row(gradeCell)}</tr>
