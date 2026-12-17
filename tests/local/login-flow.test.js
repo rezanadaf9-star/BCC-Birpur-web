@@ -42,17 +42,26 @@ const call = (uid, data) => ({ auth: { uid, token: {} }, data });
         ['Wrong password (auth/wrong-password)', E('auth/wrong-password'), 'credentials', A],
         ['Unknown account (auth/user-not-found)', E('auth/user-not-found'), 'credentials', A],
         ['Auth user exists but BCC profile missing', E('functions/not-found', { reason: 'no_profile' }), 'not_found', B],
-        ['Paused account, Auth user disabled', E('auth/user-disabled'), 'credentials', A],
+        ['Paused account, Auth user disabled (was wrongly "credentials")', E('auth/user-disabled'), 'inactive', M.LOGIN_MESSAGES.inactive],
         ['Paused account, server refuses', E('functions/permission-denied', { reason: 'inactive' }), 'inactive', M.LOGIN_MESSAGES.inactive],
         ['Wrong portal', E('functions/permission-denied', { reason: 'wrong_portal' }), 'wrong_portal', M.LOGIN_MESSAGES.wrong_portal],
         ['Too many attempts', E('auth/too-many-requests'), 'too_many', M.LOGIN_MESSAGES.too_many],
         ['Browser offline', E('auth/network-request-failed'), 'network', C],
-        ['Function unavailable (token signing)', E('functions/unavailable', { reason: 'token_signing' }), 'network', C],
-        ['Function internal error', E('functions/internal'), 'network', C],
-        ['Function deadline exceeded', E('functions/deadline-exceeded'), 'network', C],
+        ['Function call got no reply at all (genuine connectivity failure)', Object.assign(E('functions/internal'), { noResponse: true }), 'network', C],
+        ['Function unavailable (token signing) (was wrongly "network")', E('functions/unavailable', { reason: 'token_signing' }), 'service', M.LOGIN_MESSAGES.service],
+        ['Function unavailable / cold start', E('functions/unavailable'), 'busy', M.LOGIN_MESSAGES.busy],
+        ['Transaction busy', E('functions/unavailable', { reason: 'busy' }), 'busy', M.LOGIN_MESSAGES.busy],
+        ['Account changed during sign-in', E('functions/failed-precondition', { reason: 'account_changed' }), 'account_changed', M.LOGIN_MESSAGES.account_changed],
+        ['Invalid custom token', E('auth/invalid-custom-token'), 'token', M.LOGIN_MESSAGES.token],
+        ['Expired custom token', E('auth/user-token-expired'), 'token', M.LOGIN_MESSAGES.token],
+        ['App Check / permission without a reason', E('functions/permission-denied'), 'verification', M.LOGIN_MESSAGES.verification],
+        ['Function not deployed', E('functions/not-found'), 'service', M.LOGIN_MESSAGES.service],
+        ['Function rate limit', E('functions/resource-exhausted'), 'too_many', M.LOGIN_MESSAGES.too_many],
+        ['Function internal error, server answered (was wrongly "network")', E('functions/internal'), 'server', M.LOGIN_MESSAGES.server],
+        ['Function deadline exceeded (was wrongly "network")', E('functions/deadline-exceeded'), 'timeout', M.LOGIN_MESSAGES.timeout],
         ['fetch TypeError, no code', new TypeError('Failed to fetch'), 'network', C],
-        ['Unknown error object', E('something/new'), 'network', C],
-        ['null / undefined thrown', null, 'network', C]
+        ['Unknown error object (was wrongly "network")', E('something/new'), 'unknown', M.LOGIN_MESSAGES.unknown],
+        ['null / undefined thrown (was wrongly "network")', null, 'unknown', M.LOGIN_MESSAGES.unknown]
     ];
     for (const [name, err, kind, msg] of cases)
         await t('Messages', name, `${kind}`, async () => { const x = M.toLoginError(err); assert.equal(x.kind, kind); assert.equal(x.message, msg); return x.message; });
@@ -62,6 +71,15 @@ const call = (uid, data) => ({ auth: { uid, token: {} }, data });
     await t('Messages', 'Server failures are never called a wrong password', 'network/internal/unavailable/unknown never map to "credentials"', async () => {
         for (const c of ['auth/network-request-failed', 'functions/unavailable', 'functions/internal', 'functions/unknown', 'auth/internal-error', 'auth/timeout', 'x/y'])
             assert.notEqual(M.classifyLoginError(E(c)), 'credentials', c);
+    });
+    await t('Messages', 'Internet message needs real evidence', 'only auth/network-request-failed, a no-reply call, or a fetch TypeError', async () => {
+        for (const c of ['functions/internal', 'functions/unavailable', 'functions/deadline-exceeded', 'functions/unknown', 'auth/internal-error', 'auth/timeout', 'x/y'])
+            assert.notEqual(M.classifyLoginError(E(c)), 'network', c);
+        assert.equal(M.classifyLoginError(new TypeError('Failed to fetch')), 'network');
+    });
+    await t('Messages', 'Server reference id is shown only when it is 6 hex characters', 'ref appended for server errors; hostile ref ignored', async () => {
+        assert.ok(M.toLoginError(E('functions/internal', { ref: 'a1b2c3' })).message.endsWith('Reference: a1b2c3.'));
+        assert.ok(!/Reference/.test(M.toLoginError(E('functions/internal', { ref: '<script>' })).message));
     });
     await t('Messages', 'A LoginError passes through unchanged', 'same object', async () => { const x = new M.LoginError('validation', 'Teachers sign in with their email address.'); assert.strictEqual(M.toLoginError(x), x); });
 

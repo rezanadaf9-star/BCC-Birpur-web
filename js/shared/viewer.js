@@ -54,11 +54,11 @@ export async function classify(it, storageBucket) {
             const code = e && e.code;
             return {
                 kind: 'error',
-                message: code === 'storage/object-not-found'
+                message: (e && e.userMessage) || (code === 'storage/object-not-found'
                     ? 'This file is missing from storage. Please ask your teacher to upload it again.'
                     : code === 'storage/unauthorized' || code === 'storage/unauthenticated'
                         ? 'You do not have permission to open this file.'
-                        : 'The file could not be loaded. Check your internet connection and try again.'
+                        : 'The file could not be loaded. Please try again.')
             };
         }
         const kind = ext === 'pdf'
@@ -192,7 +192,7 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
             }
             wireVideos(body);
         } catch (e) {
-            const reason = e?.code === 'storage/unauthorized' || e?.code === 'storage/unauthenticated'
+            const reason = e?.userMessage && e.code !== 'storage/object-not-found' ? e.userMessage : e?.code === 'storage/unauthorized' || e?.code === 'storage/unauthenticated'
                 ? 'You do not have permission to open this file.'
                 : e?.code === 'storage/object-not-found'
                     ? 'No preview was saved for this Word file. Please ask your teacher to upload it again.'

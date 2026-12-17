@@ -22,7 +22,8 @@ const {
     requireSession,
     audit,
     notify,
-    classAccess
+    classAccess,
+    currentClassAccess
 } = require('./common');
 
 const TYPES = ['lectures', 'notes', 'homework'];
@@ -100,7 +101,8 @@ exports.saveContent = onCall(callOpts, async request => {
     const b = request.data || {};
     const type = typeOf(b.type),
           classNo = int(b.class_no, 'Class', { min: -3, max: 12 });
-    if (!classAccess(me, classNo))
+    // live assignments from the trusted profile (not the class list frozen into the login token)
+    if (!currentClassAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to add content for this class.');
     const sub = await db.doc(`subjects/${String(b.subject_id || '')}`).get();
     if (!sub.exists || sub.get('class_no') !== classNo) throw bad('Choose a subject of this class.');

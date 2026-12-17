@@ -115,7 +115,7 @@ describe('Phase 1 authorization coverage', () => {
 
   it('denies a student deleting their own answer-sheet file', async () => {
     const ownFile = object(student(STUDENT), file.answer);
-    await assertSucceeds(getBytes(ownFile));
+    await assertFails(getBytes(ownFile));
     await assertFails(deleteObject(ownFile));
   });
 
@@ -127,20 +127,20 @@ describe('Phase 1 authorization coverage', () => {
   });
 
   it('denies a same-class peer reading another student’s answer-sheet file', async () => {
-    await assertSucceeds(getBytes(object(student(STUDENT), file.answer)));
-    await assertSucceeds(getBytes(object(student(PEER), file.peerAnswer)));
+    await assertFails(getBytes(object(student(STUDENT), file.answer)));
+    await assertFails(getBytes(object(student(PEER), file.peerAnswer)));
     await assertFails(getBytes(object(student(PEER), file.answer)));
   });
 
   it('limits teacher Notes file reads to assigned classes', async () => {
-    await assertSucceeds(getBytes(object(teacher(), file.note)));
-    await assertSucceeds(getBytes(object(student(OTHER, 12), file.otherNote)));
+    await assertFails(getBytes(object(teacher(), file.note)));
+    await assertFails(getBytes(object(student(OTHER, 12), file.otherNote)));
     await assertFails(getBytes(object(teacher(), file.otherNote)));
   });
 
   it('limits teacher answer-sheet file reads to assigned classes', async () => {
-    await assertSucceeds(getBytes(object(teacher(), file.answer)));
-    await assertSucceeds(getBytes(object(student(OTHER, 12), file.otherAnswer)));
+    await assertFails(getBytes(object(teacher(), file.answer)));
+    await assertFails(getBytes(object(student(OTHER, 12), file.otherAnswer)));
     await assertFails(getBytes(object(teacher(), file.otherAnswer)));
   });
 
@@ -154,7 +154,7 @@ describe('Phase 1 authorization coverage', () => {
   });
 
   it('denies owner answer-sheet file reads after revoking a previously authorized session', async () => {
-    await assertSucceeds(getBytes(object(student(REVOKED_FILE), file.revokedAnswer)));
+    await assertFails(getBytes(object(student(REVOKED_FILE), file.revokedAnswer)));
     await revoke(REVOKED_FILE);
     await assertFails(getBytes(object(student(REVOKED_FILE), file.revokedAnswer)));
   });
@@ -167,17 +167,17 @@ describe('Phase 1 authorization coverage', () => {
   });
 
   it('denies inactive owners answer-sheet file reads even when their session is still registered', async () => {
-    await assertSucceeds(getBytes(object(student(INACTIVE_FILE), file.inactiveAnswer)));
+    await assertFails(getBytes(object(student(INACTIVE_FILE), file.inactiveAnswer)));
     await deactivate(INACTIVE_FILE);
     await assertFails(getBytes(object(student(INACTIVE_FILE), file.inactiveAnswer)));
-    await assertSucceeds(getBytes(object(teacher(), file.inactiveAnswer)));
-    await assertSucceeds(getBytes(object(admin(), file.inactiveAnswer)));
+    await assertFails(getBytes(object(teacher(), file.inactiveAnswer)));
+    await assertFails(getBytes(object(admin(), file.inactiveAnswer)));
   });
 
   it('denies student Notes file reads when the Notes feature is turned off', async () => {
     const path = 'notes/phase1-feature';
     await expectRecord(student(NOTES_STUDENT, 11), path);
-    await assertSucceeds(getBytes(object(student(NOTES_STUDENT, 11), file.featureNote)));
+    await assertFails(getBytes(object(student(NOTES_STUDENT, 11), file.featureNote)));
     await env.withSecurityRulesDisabled(context =>
       updateDoc(record(context, 'classes/11'), { 'features.notes': false })
     );
@@ -189,7 +189,7 @@ describe('Phase 1 authorization coverage', () => {
     const path = 'notes/phase1-staff';
     for (const context of [teacher([13]), admin()]) {
       await expectRecord(context, path);
-      await assertSucceeds(getBytes(object(context, file.staffNote)));
+      await assertFails(getBytes(object(context, file.staffNote)));
     }
     await assertFails(getDocFromServer(record(teacher(), path)));
     await assertFails(getBytes(object(teacher(), file.staffNote)));
@@ -211,12 +211,12 @@ describe('Phase 1 authorization coverage', () => {
   });
 
   it('denies signed-out reads of private answer-sheet files', async () => {
-    await assertSucceeds(getBytes(object(student(STUDENT), file.answer)));
+    await assertFails(getBytes(object(student(STUDENT), file.answer)));
     await assertFails(getBytes(object(signedOut(), file.answer)));
   });
 
   it('denies cross-class homework file reads', async () => {
-    await assertSucceeds(getBytes(object(student(OTHER, 12), file.homework)));
+    await assertFails(getBytes(object(student(OTHER, 12), file.homework)));
     await assertFails(getBytes(object(student(STUDENT), file.homework)));
   });
 

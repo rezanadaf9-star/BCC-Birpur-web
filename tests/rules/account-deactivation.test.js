@@ -56,7 +56,7 @@ describe('Account deactivation authorization', () => {
       batch.set(localDoc(ctx, 'classes/10'), { features: { notes: true } });
       batch.set(localDoc(ctx, `super15_members/${id('student')}`), { is_active: true });
       for (const role of Object.keys(fixtures)) {
-        batch.set(localDoc(ctx, `users/${id(role)}`), { role, is_active: true, storage_session_ids: [session], ...(role === 'teacher' ? { teacher: { super15: { read_materials: true } } } : {}) });
+        batch.set(localDoc(ctx, `users/${id(role)}`), { role, is_active: true, storage_session_ids: [session], ...(role === 'teacher' ? { teacher: { super15: { read_materials: true }, assignments: [{ class_no: 10 }], assigned_class_nos: [10] } } : {}) });
         batch.set(localDoc(ctx, `users/${id(role)}/sessions/${session}`), { revoked_at: null });
       }
       await batch.commit();
@@ -77,7 +77,7 @@ describe('Account deactivation authorization', () => {
       const uploadPath = () => fixture.write.endsWith('/') ? `${fixture.write}${randomUUID()}.pdf` : fixture.write;
       await assertSucceeds(read(context, account));
       await assertSucceeds(setDoc(receipt('read-active'), { read_at: 'today' }));
-      for (const path of fixture.reads) await assertSucceeds(download(context, path));
+      for (const path of fixture.reads) await assertFails(download(context, path)); // direct reads are closed; readContentFile serves them (tests/local/content-files.test.js)
       if (fixture.write) await assertSucceeds(upload(context, uploadPath(), fixture.type));
       else {
         await assertFails(upload(context, `answer-sheets/${child}/parent.pdf`, 'application/pdf'));
@@ -120,8 +120,8 @@ describe('Account deactivation authorization', () => {
       await batch.commit();
     });
     await assertSucceeds(read(context, 'classes/10'));
-    await assertSucceeds(download(context, files.notes));
-    await assertSucceeds(download(context, files.super15)); // Super 15 membership
+    await assertFails(download(context, files.notes));
+    await assertFails(download(context, files.super15)); // Direct browser reads are always blocked.
     await assertFails(updateDoc(localDoc(context, `users/${uid}`), { storage_session_ids: [] }));
     await env.withSecurityRulesDisabled(async ctx => {
       const batch = writeBatch(ctx.firestore());

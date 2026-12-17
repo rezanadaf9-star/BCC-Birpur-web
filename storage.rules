@@ -1,6 +1,7 @@
 rules_version = '2';
-// Only small images live in Firebase Storage (profile photos, answer-sheet scans, fee QR, signatures, public site images).
-// Lecture videos, notes and homework stay on YouTube / Google Drive / OneDrive.
+// Private files (notes, homework, answer sheets, Super 15 material, fee QR, alumni photos) can be WRITTEN by the browser under the rules below,
+// but are never READ by it: every read goes through the readContentFile Cloud Function, which re-checks account, session, role and class on each request.
+// Replacing and deleting is server-only. Public site images stay publicly readable.
 service firebase.storage {
   match /b/{bucket}/o {
     function hasSessionClaim() {
@@ -28,6 +29,13 @@ service firebase.storage {
     function signedInForResourceLookup() {
       return hasSessionClaim() && indexedSession(account());
     }
+    // The teacher's CURRENT classes, read from the account document that Functions keep in step with the assignments (not the list frozen into the login token).
+    function currentTeacherScopeIncludes(classNo) {
+      let teacher = account().get('teacher', {});
+      let scope = teacher.get('assigned_class_nos', []);
+      let assignments = teacher.get('assignments', []);
+      return request.auth.token.get('role', '') == 'teacher' && scope is list && assignments is list && scope.size() == assignments.size() && classNo in scope;
+    }
     function isAdmin() { return request.auth != null && request.auth.token.get('role', '') == 'admin' && signedIn(); }
     function isImage() { return request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'] && request.resource.size < 1 * 1024 * 1024; }
 
@@ -43,7 +51,7 @@ service firebase.storage {
     }
     function isDoc() { return request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'] && request.resource.size < 15 * 1024 * 1024; }
     // fee QR code: students and parents see it, only the admin changes it
-    match /bcc-content/fees/{file} { allow read: if signedIn(); allow write: if isAdmin() && isImage(); }
+    match /bcc-content/fees/{file} { allow read: if false; allow write: if isAdmin() && isImage(); }
 
     function isWord(file) {
       return file.matches('.*[.]docx$')
@@ -51,18 +59,12 @@ service firebase.storage {
         && request.resource.size <= 6 * 1024 * 1024;
     }
 
-    function notesEnabled(classNo) {
-      return firestore.get(/databases/(default)/documents/classes/$(classNo)).data.features.get('notes', false) == true;
-    }
-
-    // notes and homework files: bcc-content/{notes|homework}/{classNo}/{file}. Read = that class's students and staff. Upload = staff of that class. Delete/replace = server only.
+    // notes and homework files: bcc-content/{notes|homework}/{classNo}/{file}.
+    // Read = NEVER from the browser (readContentFile checks the account, session, role and class). Upload = admin, or a teacher currently assigned to that class. Delete/replace = server only.
     match /bcc-content/{type}/{classNo}/{file} {
-      allow read: if hasSessionClaim() && type in ['notes', 'homework'] && (
-        isAdmin()
-        || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes && signedIn())
-        || (request.auth.token.role == 'student' && string(request.auth.token.classNo) == classNo
-          && (type == 'notes' ? (signedInForResourceLookup() && notesEnabled(classNo)) : signedIn())));
-      allow create: if signedIn() && type in ['notes', 'homework'] && ((isDoc() && !file.matches('.*[.]docx[.]json$')) || isWord(file)) && (isAdmin() || (request.auth.token.role == 'teacher' && int(classNo) in request.auth.token.classes));
+      allow read: if false;
+      allow create: if resource == null && signedIn() && type in ['notes', 'homework'] && ((isDoc() && !file.matches('.*[.]docx[.]json$')) || isWord(file))
+        && (isAdmin() || currentTeacherScopeIncludes(int(classNo)));
       allow update, delete: if false;
     }
 
@@ -71,15 +73,12 @@ service firebase.storage {
     match /bcc-enotes/private-images/{importId}/{file} { allow read, write: if false; }
     match /bcc-enotes/source/{file} { allow read, write: if false; }
 
-    // answer sheets: answer-sheets/{studentId}/{file}. Read = that student, their linked parent, admin, or the teacher of the student's class. Upload = admin / teacher of that class.
+    // answer sheets: answer-sheets/{studentId}/{file}. Read = readContentFile only. Upload = admin / teacher currently assigned to the student's class.
     function stuClass(sid) { return firestore.get(/databases/(default)/documents/users/$(sid)).data.student.class_no; }
     match /answer-sheets/{studentId}/{file} {
-      allow read: if hasSessionClaim() && (
-        ((request.auth.uid == studentId || request.auth.token.role == 'admin'
-          || (request.auth.token.role == 'parent' && studentId in request.auth.token.children)) && signedIn())
-        || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && stuClass(studentId) in request.auth.token.classes));
+      allow read: if false; // served by readContentFile (student / linked parent / admin / teacher of the student's class)
       allow create: if hasSessionClaim() && isDoc() && (isAdmin()
-        || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && stuClass(studentId) in request.auth.token.classes));
+        || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && currentTeacherScopeIncludes(stuClass(studentId))));
       allow update, delete: if false;
     }
 
@@ -111,13 +110,10 @@ service firebase.storage {
       allow read, update: if false;
     }
     match /bcc-content/super15/{file} {
-      allow get: if hasSessionClaim() && (isAdmin() || allowsSuper15('read_materials')
-        || (!(request.auth.token.get('role', '') in ['admin', 'teacher']) && signedInForResourceLookup()
-          && firestore.get(/databases/(default)/documents/super15_members/$(request.auth.uid)).data.is_active == true));
-      allow list, write: if false;
+      allow read, write: if false; // published and read by Functions only (readContentFile checks admin / teacher permission / active membership)
     }
-    // Admin previews and manages bytes; students read by published record through readAlumniPhoto.
-    match /alumni-photos/{allPaths=**} { allow read: if isAdmin(); allow write: if isAdmin() && isImage(); }
+    // Uploads by the admin; every read (admin preview or student view) is served by a callable.
+    match /alumni-photos/{allPaths=**} { allow read: if false; allow write: if isAdmin() && isImage(); }
 
     match /{allPaths=**} { allow read, write: if false; }
   }

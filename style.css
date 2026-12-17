@@ -834,8 +834,8 @@ footer {
     /* Keep this border identical at rest and on hover */
     border: 1px solid rgba(255, 255, 255, 0.705);
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48), 0 0 55px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(25px) saturate(100%);
-    -webkit-backdrop-filter: blur(25px) saturate(100%);
+    backdrop-filter: blur(18px) saturate(100%);
+    -webkit-backdrop-filter: blur(18px) saturate(100%);
     transition: box-shadow 0.3s ease, transform 0.3s ease;
 }
 
@@ -3032,8 +3032,8 @@ body {
     background: linear-gradient(135deg, rgba(255, 255, 255, 0.105), rgba(24, 24, 24, 0.18), rgba(255, 255, 255, 0.055));
     border: 1px solid rgba(255, 255, 255, 0.705);
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.48), 0 0 55px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.20), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-    backdrop-filter: blur(25px) saturate(145%);
-    -webkit-backdrop-filter: blur(25px) saturate(145%);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
     transition: box-shadow 0.3s ease, transform 0.3s ease;
 }
 

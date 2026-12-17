@@ -531,8 +531,10 @@ const evaluationValues = data => Object.fromEntries(evaluationFields.filter(key 
 
 async function reportResponse(sheets, includeSignature) {
     if (!sheets.length || includeSignature !== true) return { sheets };
+    // The signature is printed by default. Nothing in the app ever created print_settings/main.use_digital_signatures, so requiring it to be
+    // exactly `true` meant the signature was silently never sent. It is now skipped only when an admin explicitly sets the flag to false.
     const settings = await db.doc('print_settings/main').get();
-    if (settings.get('use_digital_signatures') !== true) return { sheets };
+    if (settings.get('use_digital_signatures') === false) return { sheets };
     try {
         const image = await readFile(join(__dirname, '../private-assets/principal-signature.png'));
         return { sheets, principalSignature: image.toString('base64') };

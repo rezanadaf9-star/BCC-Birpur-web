@@ -28,12 +28,22 @@ $('#go').onclick = async () => {
 };
 $('#lo').onclick = logout;
 
+/** A readable device name from the stored browser string ("Mozilla/5.0 (X11; Linux ...") instead of showing the raw text. */
+function deviceName(d) {
+    const ua = String(d.device_label || '');
+    const model = (ua.match(/;\s*([^;)]*(?:Pixel|SM-|Galaxy|Redmi|Mi |OnePlus|Vivo|Oppo|Realme|Moto)[^;)]*)/i) || [])[1];
+    if (d.platform === 'android') return model ? `BCC app · ${model.trim()}` : 'BCC app (Android)';
+    const os = /Android (\d+)/.test(ua) ? `Android ${RegExp.$1}` : /iPhone|iPad|iOS/.test(ua) ? 'iPhone / iPad' : /Windows/.test(ua) ? 'Windows' : /Macintosh|Mac OS X/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'ChromeOS' : /Linux|X11/.test(ua) ? 'Linux' : '';
+    const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+    const name = [browser, os].filter(Boolean).join(' on ');
+    return model ? `${name || 'Browser'} · ${model.trim()}` : name || (d.platform === 'web' ? 'Web browser' : 'Device');
+}
 async function devices() {
     const sid = (await FB.auth.currentUser.getIdTokenResult()).claims.bsid;
     const data = (await qrows(query(col('users', FB.auth.currentUser.uid, 'sessions'), where('revoked_at', '==', null)))).map(d => ({ ...d, is_current: d.id === sid })).sort((a, b) => b.created_at.localeCompare(a.created_at));
     $('#dv').innerHTML = (data || []).length
-        ? `<div class="table-wrap"><table class="t"><thead><tr><th>Device</th><th>Type</th><th>Signed in</th><th></th></tr></thead><tbody>${data.map(d => `<tr><td>${esc((d.device_label || 'Device').slice(0, 48))}</td><td>${d.platform === 'web' ? 'Browser' : 'Mobile app'}</td><td>${fmtIST(d.created_at)}</td><td>${d.is_current ? '<span class="tag g">This device</span>' : `<button class="btn red sm" data-r="${d.id}">Sign out</button>`}</td></tr>`).join('')}</tbody></table></div>`
-        : '<p style="color:var(--muted)">No active devices.</p>';
+        ? `<ul class="device-list">${data.map(d => `<li class="device-row${d.is_current ? ' is-current' : ''}"><span class="device-ico" aria-hidden="true"><i class="fa-solid ${d.platform === 'web' ? 'fa-desktop' : 'fa-mobile-screen'}"></i></span><div class="device-main"><b>${esc(deviceName(d))}</b><small>${d.platform === 'web' ? 'Browser' : 'Mobile app'} · Signed in ${fmtIST(d.created_at)}</small></div>${d.is_current ? '<span class="tag g">This device</span>' : `<button class="btn red sm" data-r="${d.id}">Sign out</button>`}</li>`).join('')}</ul>`
+        : '<p class="device-empty">No active devices.</p>';
     $$('[data-r]').forEach(b => b.onclick = async () => {
         if (!confirm('Sign this device out?')) return;
         let ok = false;

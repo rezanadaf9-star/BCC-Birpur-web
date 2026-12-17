@@ -14,14 +14,14 @@ const { me, content } = await mountShell({
 const params = new URLSearchParams(location.search);
 let mode = params.get('quiz') ? 'quiz' : 'cum';
 
-const quizzes = await queryRows(
+const quizzes = (await queryRows(
     query(
         col('quizzes'),
         where('class_no', '==', me.student.class_no),
         where('is_active', '==', true),
         orderBy('created_at', 'desc')
     )
-);
+))?.filter(q => q.audience !== 'public');
 let selectedQuiz = params.get('quiz') || quizzes?.[0]?.id;
 
 const round = value => Math.round(Number(value) * 100) / 100;

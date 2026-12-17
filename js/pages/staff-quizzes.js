@@ -34,7 +34,7 @@ else if (!quizId) {
     const load = async () => {
         const data = await qrows(query(col('quizzes'), where('class_no', '==', Number(classNo)), orderBy('created_at', 'desc')));
         $('#list').innerHTML = (data || []).length
-            ? `<div class="table-wrap"><table class="t"><thead><tr><th>Title</th><th>Type</th><th>Questions</th><th>Time</th><th>Window</th><th>Status</th><th></th></tr></thead><tbody>${data.map(q => `<tr><td>${esc(q.title)}</td><td>${esc(q.quiz_type)}</td><td>${q.question_count ?? 0}</td><td>${q.duration_minutes} min</td><td style="font-size:12.5px">${q.start_at ? fmtIST(q.start_at) : 'Anytime'}<br>${q.end_at ? 'to ' + fmtIST(q.end_at) : ''}</td><td><span class="tag ${q.is_active ? 'g' : 'o'}">${q.is_active ? 'Active' : 'Off'}</span></td><td><a class="btn ghost sm" href="?class=${classNo}&quiz=${q.id}">Open</a></td></tr>`).join('')}</tbody></table></div>`
+            ? `<div class="table-wrap"><table class="t"><thead><tr><th>Title</th><th>Type</th><th>Questions</th><th>Time</th><th>Window</th><th>Status</th><th></th></tr></thead><tbody>${data.map(q => `<tr><td>${esc(q.title)} ${q.audience === 'public' ? '<span class="tag y" title="Open to everyone on the public Study Notes page">Public</span>' : ''}</td><td>${esc(q.quiz_type)}</td><td>${q.question_count ?? 0}</td><td>${q.duration_minutes} min</td><td style="font-size:12.5px">${q.start_at ? fmtIST(q.start_at) : 'Anytime'}<br>${q.end_at ? 'to ' + fmtIST(q.end_at) : ''}</td><td><span class="tag ${q.is_active ? 'g' : 'o'}">${q.is_active ? 'Active' : 'Off'}</span></td><td><a class="btn ghost sm" href="?class=${classNo}&quiz=${q.id}">Open</a></td></tr>`).join('')}</tbody></table></div>`
             : empty('fa-list-check', 'No quizzes yet.');
     };
     $('#new').onclick = () => formModal({
@@ -72,10 +72,18 @@ else if (!quizId) {
             },
             { id: 'st', label: 'Starts (IST)', type: 'datetime-local', half: true },
             { id: 'en', label: 'Ends (IST)', type: 'datetime-local', half: true },
+            {
+                id: 'aud',
+                label: 'Who can take this quiz?',
+                type: 'select',
+                options: [['bcc', 'BCC students (login required, appears in the student portal)'], ['public', 'Public students (open to everyone on the Study Notes page, no login)']],
+                hint: 'Public quizzes appear at the top of the public Study Notes page and are not counted in BCC leaderboards.'
+            },
             { id: 'act', label: 'Active (visible to students)', type: 'checkbox', value: true }
         ],
         onSubmit: async (v, mm) => {
             const r = await fn('createQuiz', {
+                audience: v.aud === 'public' ? 'public' : 'bcc',
                 class_no: Number(classNo),
                 subject_id: v.sub || null,
                 title: v.title,
@@ -92,7 +100,7 @@ else if (!quizId) {
     load();
 } else {
     const q = await one('quizzes', quizId);
-    content.innerHTML = `<section class="card"><div class="card-head"><div><a class="tag" href="?class=${classNo}">← Quizzes</a> <h3 style="display:inline;margin-left:8px">${esc(q.title)}</h3> <span class="tag ${q.is_active ? 'g' : 'o'}">${q.is_active ? 'Active' : 'Off'}</span></div>
+    content.innerHTML = `<section class="card"><div class="card-head"><div><a class="tag" href="?class=${classNo}">← Quizzes</a> <h3 style="display:inline;margin-left:8px">${esc(q.title)}</h3> <span class="tag ${q.is_active ? 'g' : 'o'}">${q.is_active ? 'Active' : 'Off'}</span> ${q.audience === 'public' ? '<span class="tag y">Public</span>' : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn y sm" id="aq"><i class="fa-solid fa-plus"></i>Add question</button><button class="btn sm" id="imp"><i class="fa-solid fa-file-csv"></i>Import CSV</button><button class="btn ghost sm" id="tpl">Download template</button><button class="btn ghost sm" id="res">Results</button>${isAdmin ? '<button class="btn ghost sm" id="eq">Edit quiz</button>' : ''}<button class="btn ghost sm" id="tg">${q.is_active ? 'Turn off' : 'Turn on'}</button>${isAdmin ? '<button class="btn red sm" id="dq">Delete quiz</button>' : ''}</div></div><div id="qs">${skeleton(4)}</div></section>`;
     const load = async () => {
         const data = await qrows(query(col('quizzes', quizId, 'questions'), orderBy('position')));
@@ -261,6 +269,14 @@ else if (!quizId) {
                         options: ['Weekly', 'Monthly', 'Chapter-wise'].map(x => [x, x])
                     },
                     {
+                        id: 'aud',
+                        label: 'Who can take this quiz?',
+                        type: 'select',
+                        half: true,
+                        value: q.audience === 'public' ? 'public' : 'bcc',
+                        options: [['bcc', 'BCC students'], ['public', 'Public students']]
+                    },
+                    {
                         id: 'sub',
                         label: 'Subject',
                         type: 'select',
@@ -321,6 +337,7 @@ else if (!quizId) {
                 onSubmit: async (v, mm) => {
                     await fn('updateQuiz', {
                         id: quizId,
+                        audience: v.aud === 'public' ? 'public' : 'bcc',
                         title: v.title,
                         quiz_type: v.type,
                         subject_id: v.sub || null,

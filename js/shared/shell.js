@@ -185,13 +185,18 @@ export async function mountShell({ role, active, title, subtitle = '' }) {
     const studentAvatar = student ? photo(photoPath).catch(() => null) : null;
     if (student) {
         const notifications = $('#notificationsBtn');
-        unreadCount().then(count => {
+        // The header bell shows how many notifications + announcements are still unseen. It is redrawn whenever the Announcements or
+        // Notifications tab marks its own items as seen (event "bcc:unread-changed"), so the number drops to 0 as soon as both have been viewed.
+        const paintBadge = () => unreadCount().then(count => {
+            notifications.querySelector('.badge')?.remove();
             if (!count) return;
             const badge = document.createElement('span');
             badge.className = 'badge';
             badge.textContent = count > 99 ? '99+' : String(count);
             notifications.append(badge);
         }).catch(() => {});
+        paintBadge();
+        window.addEventListener('bcc:unread-changed', paintBadge);
 
         const avatar = $('#chipBtn .avatar');
         studentAvatar.then(url => {

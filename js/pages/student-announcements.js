@@ -25,6 +25,31 @@ const ICON = {
     general: 'fa-bell',
     meeting: 'fa-video'
 };
+// ---- unseen count: what the person has looked at is marked as seen -------------------------------------------------------------
+// Announcement-type notifications are cleared by opening the Announcements tab; every other notification by opening the Notifications tab.
+// Opening both brings the header count to 0; opening one leaves the other tab's items counted.
+async function loadNotifications() {
+    const seen = me.last_notif_seen_at || '1970-01-01T00:00:00.000Z';
+    const [n, rd] = await Promise.all([
+        qrows(query(col('notifications'), where('audience', 'array-contains-any', audienceFor(me)), orderBy('created_at', 'desc'), limit(60))),
+        qrows(query(col('users', me.id, 'notif_reads'), where('notif_created_at', '>', seen)))
+    ]);
+    const read = new Set(rd.map(x => x.id));
+    n.forEach(x => { if (x.created_at <= seen) read.add(x.id); });
+    return { n, read };
+}
+const isAnnouncement = x => x.kind === 'announcement';
+async function markGroupSeen(group, loaded) {
+    try {
+        const { n, read } = loaded || await loadNotifications();
+        const items = n.filter(x => !read.has(x.id) && (group === 'announcement' ? isAnnouncement(x) : !isAnnouncement(x)));
+        if (!items.length) return;
+        const at = new Date().toISOString();
+        await Promise.all(items.map(x => setDoc(doc(db, 'users', me.id, 'notif_reads', x.id), { notif_created_at: x.created_at, read_at: at })));
+        sessionStorage.removeItem(`bcc:${me.id}:unread`);
+        window.dispatchEvent(new Event('bcc:unread-changed'));
+    } catch {} // a failed "seen" write must never break the page; the count simply stays until the next visit
+}
 async function ann() {
     const nowIso = new Date().toISOString();
     const parts = await Promise.all(
@@ -57,31 +82,21 @@ async function ann() {
             </article>`
         ).join('')
         : empty('fa-bullhorn', 'No announcements right now.');
+    markGroupSeen('announcement');
 }
 async function notes() {
-    const seen = me.last_notif_seen_at || '1970-01-01T00:00:00.000Z';
-    const [n, rd] = await Promise.all([
-        qrows(
-            query(
-                col('notifications'),
-                where('audience', 'array-contains-any', audienceFor(me)),
-                orderBy('created_at', 'desc'),
-                limit(60)
-            )
-        ),
-        qrows(query(col('users', me.id, 'notif_reads'), where('notif_created_at', '>', seen)))
-    ]);
+    const loaded = await loadNotifications();
     if (tab !== 'not') return;
-    const read = new Set(rd.map(x => x.id));
-    n.forEach(x => {
-        if (x.created_at <= seen) read.add(x.id);
-    });
+    const n = loaded.n.filter(x => !isAnnouncement(x)); // announcements are listed under the Announcements tab
+    const read = loaded.read;
     const unread = (n || []).filter(x => !read.has(x.id)).length;
-    $('#v').innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px"><b>${unread} unread</b><button class="btn ghost sm" id="all" ${unread ? '' : 'disabled'}>Mark all as read</button></div>` + ((n || []).length
+    $('#v').innerHTML = `<div class="notif-bar"><b>${unread ? `${unread} unread` : 'All caught up'}</b><button class="btn ghost sm" id="all" ${unread ? '' : 'disabled'}>Mark all as read</button></div>` + ((n || []).length
         ? n.map(
-            x => `<a href="#" data-i="${esc(x.id)}" style="display:flex;gap:12px;padding:12px;border-radius:12px;margin-bottom:6px;background:${read.has(x.id) ? 'transparent' : 'var(--yellow-wash)'}"><span class="stat"><span class="ico ${read.has(x.id) ? '' : 'y'}" style="width:38px;height:38px;font-size:15px"><i class="fa-solid ${ICON[x.kind] || 'fa-bell'}"></i></span></span><div><b style="font-weight:${read.has(x.id) ? 500 : 600}">${esc(x.title)}</b><div style="font-size:13px;color:var(--muted)">${esc(x.body || '')}</div><small style="color:var(--muted)">${new Date(x.created_at).toLocaleString('en-IN')}</small></div></a>`
+            x => `<a href="#" class="notif-item${read.has(x.id) ? '' : ' is-new'}" data-i="${esc(x.id)}"><span class="notif-ico" aria-hidden="true"><i class="fa-solid ${ICON[x.kind] || 'fa-bell'}"></i></span><div class="notif-main"><b>${esc(x.title)}</b>${x.body ? `<p>${esc(x.body)}</p>` : ''}<time datetime="${esc(x.created_at)}">${new Date(x.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}</time></div></a>`
         ).join('')
         : empty('fa-bell', 'No notifications yet.'));
+    // the unread highlight above shows what is new; now that they have been shown, count them as seen
+    markGroupSeen('other', loaded);
     const mark = async ids => {
         if (!ids.length) return;
         sessionStorage.removeItem(`bcc:${me.id}:unread`);
@@ -94,12 +109,14 @@ async function notes() {
                 );
             })
         );
+        window.dispatchEvent(new Event('bcc:unread-changed'));
     };
     $('#all')?.addEventListener('click', async () => {
         sessionStorage.removeItem(`bcc:${me.id}:unread`);
         await fn('markNotificationsSeen', {});
         me.last_notif_seen_at = new Date().toISOString();
         sessionStorage.removeItem('bcc:me');
+        window.dispatchEvent(new Event('bcc:unread-changed'));
         notes();
         toast('All marked as read.', 'ok');
     });

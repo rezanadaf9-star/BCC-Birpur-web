@@ -56,13 +56,18 @@ export const authReady = () => new Promise(res => {
     });
 });
 
-/** Call a Cloud Function and return a readable error. */
-export async function call(name, data = {}) {
+/** Call a Cloud Function and return a readable error.
+ *  `opts.timeout` (ms) bounds one attempt, so a stuck request can never leave a spinner running forever.
+ *  The error keeps its machine-readable parts: `code`, `details`, and `noResponse` (true only when the browser got NO answer at all from the
+ *  server: offline, blocked, or the connection dropped). Callers use these to tell a network problem from a server problem. */
+export async function call(name, data = {}, opts = {}) {
     try {
-        return (await httpsCallable(functions, name)(data)).data;
+        const callable = opts.timeout ? httpsCallable(functions, name, { timeout: opts.timeout }) : httpsCallable(functions, name);
+        return (await callable(data)).data;
     } catch (e) {
-        // A bare "internal" with no server message means the request never produced a server answer: the function is not deployed under this
-        // name, the browser was blocked by CORS (site address missing from ALLOWED_ORIGINS), or the network dropped. Say so, with the function name.
+        // The Functions SDK reports "no answer from the server" (offline, CORS block, dropped connection) as code internal with the lowercase message "internal".
+        // A real server-side failure carries the server's own text (uppercase INTERNAL, or our message with a reference id).
+        const noResponse = !!e && e.code === 'functions/internal' && e.message === 'internal' && !e.details;
         const bare = !e || !e.message || e.message === 'internal';
         if (bare) console.error('[BCC] Cloud Function call failed:', name, e && e.code, e);
         const err = new Error(
@@ -73,6 +78,7 @@ export async function call(name, data = {}) {
         // keep the machine-readable parts so callers (the login) can tell a paused account from a server failure
         err.code = e && e.code;
         err.details = e && e.details;
+        err.noResponse = noResponse;
         throw err;
     }
 }

@@ -3,7 +3,7 @@ import { rows as qrows, col, query, where, orderBy, collectionGroup, getDocs, db
 import { $, esc, empty, skeleton, fmtIST } from '../shared/ui.js';
 const { me, content } = await mountShell({ role: 'student', active: 'quizzes.html', title: 'Quizzes', subtitle: 'Learning Center' });
 content.innerHTML = `<section class="card" id="v">${skeleton(4)}</section>`;
-const [qz, at] = await Promise.all([
+const [qzAll, at] = await Promise.all([
     qrows(
         query(
             col('quizzes'),
@@ -14,6 +14,7 @@ const [qz, at] = await Promise.all([
     ),
     getDocs(query(collectionGroup(db, 'attempts'), where('student_id', '==', me.id))).then(r => r.docs.map(d => ({ id: d.ref.parent.parent.id, ...d.data() })))
 ]);
+const qz = (qzAll || []).filter(q => q.audience !== 'public'); // public quizzes live on the public Study Notes page
 const now = Date.now(),
       done = Object.fromEntries((at || []).map(a => [a.quiz_id, a]));
 const st = q => done[q.id]

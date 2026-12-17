@@ -14,7 +14,7 @@ beforeEach(async () => { await env.clearFirestore(); await env.withSecurityRules
   await setDoc(doc(db, 'classes/10'), { class_no: 10, features: { quizzes: true, fees: true, alumni: true, notes: true, announcements: true, group_discussion: true, answer_sheets: true } });
   for (const uid of ['s10', 's12', 'active1', 'paused1']) await setDoc(doc(db, `users/${uid}`), { role: 'student', is_active: true, storage_session_ids: ['s'] });
   for (const [uid, role] of [['t', 'teacher'], ['adm', 'admin'], ['par', 'parent']])
-    await setDoc(doc(db, `users/${uid}`), { role, is_active: true, storage_session_ids: ['s'], ...(role === 'teacher' ? { teacher: { super15: { publish: true } } } : {}) });
+    await setDoc(doc(db, `users/${uid}`), { role, is_active: true, storage_session_ids: ['s'], ...(role === 'teacher' ? { teacher: { super15: { publish: true }, assignments: [{ class_no: 10 }], assigned_class_nos: [10] } } : {}) });
   await setDoc(doc(db, 'users/s10/sessions/s'), { revoked_at: null }); await setDoc(doc(db, 'users/kid/sessions/s'), { revoked_at: null }); await setDoc(doc(db, 'users/par/sessions/s'), { revoked_at: null }); await setDoc(doc(db, 'users/adm/sessions/s'), { revoked_at: null });
   for (const uid of ['t', 'active1', 'paused1', 's12']) await setDoc(doc(db, `users/${uid}/sessions/s`), { revoked_at: null });
   await setDoc(doc(db, 'super15_members/active1'), { is_active: true }); await setDoc(doc(db, 'super15_members/paused1'), { is_active: false });
@@ -80,10 +80,12 @@ describe('other collections', () => {
 });
 describe('storage', () => {
   const st = (uid, c) => env.authenticatedContext(uid, c).storage();
-  it('a student cannot read another class\'s notes file', async () => { await env.withSecurityRulesDisabled(async c => uploadBytes(ref(c.storage(), 'bcc-content/notes/10/a.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' })); await assertSucceeds(getBytes(ref(st('s10', S10), 'bcc-content/notes/10/a.pdf'))); await assertFails(getBytes(ref(st('s12', S12), 'bcc-content/notes/10/a.pdf'))); });
+  // uploads now check the teacher's CURRENT assignments in the account document, not the login token
+  before(() => env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), 'users/t'), { role: 'teacher', is_active: true, storage_session_ids: ['s'], teacher: { super15: { publish: true }, assignments: [{ class_no: 10 }], assigned_class_nos: [10] } })));
+  it('a student cannot read another class\'s notes file', async () => { await env.withSecurityRulesDisabled(async c => uploadBytes(ref(c.storage(), 'bcc-content/notes/10/a.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' })); await assertFails(getBytes(ref(st('s10', S10), 'bcc-content/notes/10/a.pdf'))); await assertFails(getBytes(ref(st('s12', S12), 'bcc-content/notes/10/a.pdf'))); });
   it('private Storage denies an authenticated client without a device session', async () => {
     await env.withSecurityRulesDisabled(c => uploadBytes(ref(c.storage(), 'bcc-content/notes/10/session.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' }));
-    await assertSucceeds(getBytes(ref(st('s10', S10), 'bcc-content/notes/10/session.pdf')));
+    await assertFails(getBytes(ref(st('s10', S10), 'bcc-content/notes/10/session.pdf')));
     await assertFails(getBytes(ref(st('s10', NOSESS), 'bcc-content/notes/10/session.pdf')));
   });
   it('allows class staff to upload Word originals and restricts preview access to the assigned class', async () => {
@@ -95,7 +97,7 @@ describe('storage', () => {
     await assertFails(uploadBytes(ref(st('s10', S10), original.replace('demo-word', 'student-word')), fixture, { contentType }));
     await assertFails(uploadBytes(ref(st('t', T10), preview), fixture, { contentType: 'application/pdf' }));
     await env.withSecurityRulesDisabled(c => uploadBytes(ref(c.storage(), preview), fixture, { contentType: 'application/json' }));
-    await assertSucceeds(getBytes(ref(st('s10', S10), preview)));
+    await assertFails(getBytes(ref(st('s10', S10), preview)));
     await assertFails(getBytes(ref(st('s12', S12), preview)));
   });
   it('a student cannot upload notes', () => assertFails(uploadBytes(ref(st('s10', S10), 'bcc-content/notes/10/b.pdf'), new Uint8Array([1]), { contentType: 'application/pdf' })));

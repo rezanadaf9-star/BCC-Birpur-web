@@ -1,9 +1,9 @@
 import * as FB from './firebase-client.js';
-import { ref, getBlob, uploadBytes, uploadBytesResumable, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+import { ref, uploadBytes, uploadBytesResumable, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 const urls = new Map();
 const pendingUrls = new Map();
 
-/** Private images use authenticated byte downloads. */
+/** Private images (fee QR, alumni previews): read through the authorised server reader, cached as short-lived object URLs. */
 export async function signed(path, seconds = 3600, bucket = 'bcc-content') {
     if (!path) return null;
     const key = FB.slot + ':' + bucket + '/' + path;
@@ -11,7 +11,7 @@ export async function signed(path, seconds = 3600, bucket = 'bcc-content') {
     if (hit && hit.exp > Date.now()) return hit.url;
     if (hit) URL.revokeObjectURL(hit.url);
     if (pendingUrls.has(key)) return pendingUrls.get(key);
-    const request = getBlob(ref(FB.storage, bucket + '/' + path))
+    const request = readStoredFile(path, bucket)
         .then(blob => {
             const url = URL.createObjectURL(blob);
             urls.set(key, { url, exp: Date.now() + seconds * 1000 });
@@ -90,9 +90,61 @@ export function encodePhoto(blob) {
 export async function uploadProfilePhoto(uid, blob) {
     return FB.call('uploadWebProfilePhoto', { user_id: uid, image_b64: await encodePhoto(blob) });
 }
-/** Private files (notes, homework): fetched through the SDK so the storage rules are checked every time. No shareable link is ever created. */
-export function readStoredFile(path, bucket = 'bcc-content') {
-    return getBlob(ref(FB.storage, bucket + '/' + path));
+// ---- private file reads -------------------------------------------------------------------------------------------------
+// Storage Rules no longer allow the browser to read these files directly. Every read goes through the readContentFile Cloud Function, which
+// re-checks the account, the login session, the role and the class on every request. Big files arrive in 4 MiB pieces (see functions/lib/private-files.js).
+const PIECE_TIMEOUT = 30_000;
+const fileError = (code, message) => Object.assign(new Error(message), { code, userMessage: message });
+/** Turn a callable failure into the storage-style code the viewers already understand, plus a message that matches the real cause. */
+function fileFailure(e) {
+    const code = String((e && e.code) || ''),
+          reason = (e && e.details && e.details.reason) || '';
+    if (code === 'functions/not-found' || reason === 'file_missing')
+        return fileError('storage/object-not-found', 'This file is missing from storage. Please ask your teacher to upload it again.');
+    if (code === 'functions/permission-denied')
+        return fileError('storage/unauthorized', 'You do not have permission to open this file.');
+    if (code === 'functions/unauthenticated')
+        return fileError('storage/unauthenticated', 'Your login session is no longer valid. Please sign in again.');
+    if (e && e.noResponse)
+        return fileError('storage/network', 'The file could not be loaded. Check your internet connection and try again.');
+    if (code === 'functions/deadline-exceeded')
+        return fileError('storage/timeout', 'The server took too long to send this file. Please try again.');
+    return fileError('storage/unknown', 'The file server is busy or had a problem. Please try again in a moment.');
+}
+const TRANSIENT = ['functions/unavailable', 'functions/deadline-exceeded', 'functions/aborted', 'functions/internal'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function readPiece(full, offset, generation) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await FB.call('readContentFile', generation ? { path: full, offset, generation } : { path: full, offset }, { timeout: PIECE_TIMEOUT });
+        } catch (e) {
+            const transient = e && (e.noResponse || TRANSIENT.includes(e.code));
+            if (!transient || attempt >= 2) throw fileFailure(e); // permission, session and missing-file answers are final: never retried
+            await sleep(600 * (attempt + 1));
+        }
+    }
+}
+const toBytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+/** Private files (notes, homework, answer sheets...): fetched through the authorised reader, never through a shareable link. */
+export async function readStoredFile(path, bucket = 'bcc-content') {
+    const full = bucket + '/' + path;
+    const parts = [];
+    let offset = 0,
+        generation,
+        type = 'application/octet-stream',
+        size = Infinity;
+    for (let guard = 0; offset < size && guard < 8; guard++) {
+        const r = await readPiece(full, offset, generation);
+        if (!r || typeof r.base64 !== 'string' || r.offset !== offset) throw fileError('storage/unknown', 'The file could not be loaded. Please try again.');
+        generation = r.generation;
+        type = r.contentType || type;
+        size = r.size;
+        if (r.length) parts.push(toBytes(r.base64));
+        offset += r.length;
+        if (r.done) break;
+    }
+    if (offset !== size) throw fileError('storage/unknown', 'The file could not be loaded completely. Please try again.');
+    return new Blob(parts, { type });
 }
 export async function fileBlobUrl(path, bucket = 'bcc-content') {
     return URL.createObjectURL(await readStoredFile(path, bucket));

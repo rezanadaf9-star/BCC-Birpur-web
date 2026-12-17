@@ -368,32 +368,45 @@ body {
 .cv .ses {
     left: 0;
     right: 0;
-    top: 42.0%;
+    top: 41.6%;
     text-align: center;
-    font-size: 4.3mm;
-    letter-spacing: .2mm;
+    /* same serif as the printed tagline "We believe in your potential..." */
+    font-family: 'Noto Serif', 'Droid Serif', Georgia, 'Times New Roman', serif;
+    font-weight: 400;
+    -webkit-text-stroke: 0;
+    font-size: 4.8mm;
+    letter-spacing: .3mm;
     color: #1b1464;
+}
+
+/* Student details: Inter Medium (500), plain and clear, sitting on the printed lines */
+.cv .nm,
+.cv .rl,
+.cv .cl {
+    font-family: 'Inter', Arial, Helvetica, sans-serif;
+    font-weight: 500;
+    -webkit-text-stroke: 0;
+    letter-spacing: 0;
+    color: #0d0a3a;
+    font-size: 6mm;
 }
 
 .cv .nm {
     left: 32.3%;
     width: 58%;
-    top: 79.8%;
-    font-size: 8.4mm;
+    top: 80.9%;
 }
 
 .cv .rl {
     left: 24%;
     width: 28%;
-    top: 86.5%;
-    font-size: 8.4mm;
+    top: 87.5%;
 }
 
 .cv .cl {
     left: 76.5%;
     width: 15%;
-    top: 86.5%;
-    font-size: 8.4mm;
+    top: 87.5%;
 }
 
 /* ---- fee receipts (black & white, 4 per page) ---- */

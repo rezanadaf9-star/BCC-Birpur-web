@@ -5,6 +5,7 @@ import { fn } from '../shared/api.js';
 import { swr } from '../core/cache.js';
 import { $, $$, esc, empty, retry, toast, fmtIST, whenNearViewport } from '../shared/ui.js';
 import { ROOT } from '../core/auth.js';
+let attendanceSummary = null; // attendance summary promise (loaded once for the dashboard card)
 
 const QUOTES = [
     [
@@ -46,7 +47,7 @@ content.innerHTML = `
   <section class="split">
     ${has('marks') ? `<div class="card"><div class="card-head"><h3>Subject-wise marks</h3><small id="examName"></small></div><div id="marksTbl"></div></div>` : '<div></div>'}
     <div style="display:flex;flex-direction:column;gap:16px">
-      ${has('attendance') ? `<div class="card"><div class="card-head"><h3>Today’s attendance</h3></div><div id="today"></div></div>` : ''}
+      ${has('attendance') ? `<div class="card att-card"><div class="att-head"><h3>Today’s Attendance</h3><a class="btn sm att-btn" href="attendance.html">View Attendance</a></div><div class="att-row"><b id="attPct" class="att-pct">—</b><div id="today" class="att-today"></div></div><div class="att-bar" role="progressbar" aria-label="Attendance percentage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="attFill"></i></div><small id="attMeta" class="att-meta"></small></div>` : ''}
       <div class="card"><div class="card-head"><h3>Quick links</h3></div><div class="grid g2" id="quick"></div></div>
     </div></section>
   <section class="split">
@@ -137,8 +138,21 @@ function paint(d) {
     if (has('attendance')) {
         const s = d.today;
         $('#today').innerHTML = s
-            ? `<span class="tag ${s === 'present' ? 'g' : 'r'}" style="font-size:15px;padding:6px 16px">${s === 'present' ? '✓ Present' : '✕ Absent'}</span>`
-            : '<span class="tag o">Not marked yet</span>';
+            ? `<span class="att-chip ${s === 'present' ? 'ok' : 'bad'}"><i class="fa-solid ${s === 'present' ? 'fa-circle-check' : 'fa-circle-xmark'}" aria-hidden="true"></i>${s === 'present' ? 'Present' : 'Absent'} today</span>`
+            : '<span class="att-chip none">Not marked yet</span>';
+        // the percentage and bar come from the same summary the Attendance page uses; loaded once, never blocks the dashboard
+        (attendanceSummary ||= fn('attendanceSummary', {}).catch(() => null)).then(sum => {
+            const pctEl = $('#attPct');
+            if (!pctEl) return;
+            if (!sum) { pctEl.textContent = '—'; return; }
+            const pct = Math.max(0, Math.min(100, Number(sum.percentage) || 0));
+            pctEl.textContent = `${pct}%`;
+            $('#attFill').style.width = `${pct}%`;
+            $('.att-bar')?.setAttribute('aria-valuenow', String(pct));
+            const meta = $('#attMeta');
+            if (meta && Number.isFinite(Number(sum.present)) && Number.isFinite(Number(sum.working_days)))
+                meta.textContent = `${sum.present} present of ${sum.working_days} working days`;
+        });
     }
     dashboardData = d;
     for (const paintPanel of visiblePanels) paintPanel(d);
@@ -184,7 +198,7 @@ if (quiz) whenNearViewport(quiz, async () => {
         const rows = await qrows(query(col('quizzes'), where('class_no', '==', classNo),
             where('is_active', '==', true), orderBy('created_at', 'desc'), limit(3)));
         const now = new Date().toISOString();
-        const next = rows.find(row => !row.end_at || row.end_at > now);
+        const next = rows.find(row => row.audience !== 'public' && (!row.end_at || row.end_at > now));
         quiz.querySelector('p').textContent = next?.title || 'No quiz scheduled';
         quiz.querySelector('small').textContent = next?.duration_minutes ? `${next.duration_minutes} minutes` : '';
     } catch {

@@ -321,5 +321,7 @@
   "teacher/students.html",
   "teacher/super15.html",
   "teacher/timetable.html",
-  "css/ui-refine.css"
+  "css/ui-refine.css",
+  "quiz-public.html",
+  "js/pages/public-quiz-player.js"
 ]

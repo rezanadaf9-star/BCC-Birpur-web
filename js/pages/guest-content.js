@@ -53,7 +53,8 @@ const get = async path => {
 
 // ---- 1. login. The sign-in code (Firebase Auth, Firestore, Functions) is loaded in the background as soon as the visitor
 // shows interest in logging in (opens the login card), so nothing has to be downloaded after the Login button is pressed.
-const NET_MSG = 'No Sufficient Internet, Try Again....';
+const MSG_LOAD = 'The sign-in files could not be loaded. Please refresh the page and try again.';
+const MSG_OFFLINE = 'No Sufficient Internet, Try Again....';
 let authModule = null;
 const loadAuth = () => (authModule ||= import('../core/auth.js').catch(e => {
     authModule = null; // allow a retry on the next click
@@ -72,6 +73,8 @@ const warmOn = (type, sel) => {
     document.addEventListener(type, h, { capture: true, passive: true });
 };
 warmOn('pointerdown', '[data-open-login="true"]');
+// Also load the sign-in code once the landing page has finished and the browser is idle, so the first tap on Continue never waits for a download.
+window.addEventListener('load', () => (window.requestIdleCallback || (f => setTimeout(f, 1500)))(warmLogin, { timeout: 4000 }), { once: true });
 warmOn('focusin', '#loginForm');
 
 window.bccDoLogin = async (portal, id, password) => {
@@ -79,16 +82,17 @@ window.bccDoLogin = async (portal, id, password) => {
     try {
         auth = await loadAuth();
     } catch {
-        throw new Error(NET_MSG);
+        // Only a browser that is really offline gets the Internet message; otherwise the sign-in files (a script host or a stale cache) failed to load.
+        throw new Error(navigator.onLine === false ? MSG_OFFLINE : MSG_LOAD);
     }
     let me;
     try {
         me = await auth.login(portal, id, password);
     } catch (e) {
-        // login() already throws friendly text; this is only a last guard so a raw error can never reach the screen
-        throw e && e.name === 'LoginError' ? e : new Error(NET_MSG);
+        // login() already throws friendly, accurately classified text; this is only a last guard so a raw error can never reach the screen
+        throw e && e.name === 'LoginError' ? e : new Error('Sign-in failed. Please try again.');
     }
-    location.replace(auth.HOME[me.role]);
+    location.replace(auth.HOME[me.role] || auth.ROOT + 'index.html');
 };
 if (location.hash === '#session-ended')
     setTimeout(() => alert('You were signed out because your account was used on another device.'), 300);

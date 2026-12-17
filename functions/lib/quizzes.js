@@ -29,6 +29,8 @@ const {
 } = require('./common');
 const GRACE_MS = 15000;
 const r2 = x => Math.round(x * 100) / 100;
+// Who a quiz is for: 'bcc' = enrolled students (login, one attempt, leaderboards); 'public' = open to everyone from the public Study Notes page (no login).
+const AUDIENCES = ['bcc', 'public'];
 const TYPES = ['Weekly', 'Monthly', 'Chapter-wise'],
       LANGS = ['both', 'en', 'hi'],
       OPTS = ['A', 'B', 'C', 'D'];
@@ -105,6 +107,8 @@ exports.createQuiz = onCall(callOpts, async request => {
     const start_at = iso(b.start_at, 'Start'),
           end_at = iso(b.end_at, 'End');
     if (start_at && end_at && end_at <= start_at) throw bad('The end must be after the start.');
+    const audience = b.audience === undefined ? 'bcc' : b.audience;
+    if (!AUDIENCES.includes(audience)) throw bad('Choose who the quiz is for.');
     const ref = db.collection('quizzes').doc();
     await ref.set({
         class_no: classNo,
@@ -117,6 +121,7 @@ exports.createQuiz = onCall(callOpts, async request => {
         start_at,
         end_at,
         is_active: b.is_active !== false,
+        audience,
         correct_marks: 1,
         wrong_marks: 0,
         total_marks: 0,
@@ -125,7 +130,7 @@ exports.createQuiz = onCall(callOpts, async request => {
         created_by: me.uid,
         created_at: nowIso()
     });
-    if (b.is_active !== false)
+    if (b.is_active !== false && audience === 'bcc') // public quizzes do not notify the class
         await notify({
             classNo,
             kind: 'quiz',
@@ -135,7 +140,7 @@ exports.createQuiz = onCall(callOpts, async request => {
             dedupe: `quiz_${ref.id}_new`,
             created_by: me.uid
         });
-    await audit(me.uid, 'quiz_created', ref.id, { classNo });
+    await audit(me.uid, 'quiz_created', ref.id, { classNo, audience });
     return { id: ref.id };
 });
 
@@ -158,7 +163,9 @@ exports.updateQuiz = onCall(callOpts, async request => {
     const start_at = iso(b.start_at, 'Start'),
           end_at = iso(b.end_at, 'End');
     if (start_at && end_at && end_at <= start_at) throw bad('The end must be after the start.');
+    if (b.audience !== undefined && !AUDIENCES.includes(b.audience)) throw bad('Choose who the quiz is for.');
     await q.ref.update({
+        ...(b.audience !== undefined ? { audience: b.audience } : {}),
         title: str(b.title, 'Title', { min: 1, max: 160 }),
         quiz_type: b.quiz_type,
         subject_id: b.subject_id || null,
@@ -281,6 +288,7 @@ exports.importQuestions = onCall({ ...callOpts, timeoutSeconds: 120 }, async req
 exports.startQuiz = onCall(hotOpts, async request => {
     const me = await requireSession(request, ['student']);
     const q = await loadQuiz(request.data && request.data.quiz_id);
+    if (q.audience === 'public') throw new HttpsError('permission-denied', 'This quiz is open on the public Study Notes page.');
     if (q.class_no !== me.token.classNo) throw new HttpsError('permission-denied', 'This quiz is not for your class.');
     const cl = await db.doc(`classes/${q.class_no}`).get();
     if (!cl.get('features.quizzes'))
@@ -652,3 +660,5 @@ exports.studentMonitoring = onCall(callOpts, async request => {
 });
 
 exports._rebuildPack = rebuildPack;
+exports._loadPack = loadPack;
+exports._loadQuiz = loadQuiz;

@@ -408,3 +408,24 @@
 .bcc-pulse i:nth-child(2){background:#ffe600!important;box-shadow:none!important}
 :root[data-theme="dark"] .bcc-pulse i:nth-child(odd){background:#fff!important}
 :root[data-theme="dark"] .bcc-pulse i:nth-child(2){background:#ffe600!important}
+
+/* ===== File viewer (PDF / JPG / PNG, notes, homework, every portal) =====
+   The area behind the pages was purple (#3a3868 / navy). Light mode: pale yellow. Dark mode: a lighter shade of the dark sidebar (#11212D). */
+.vw-body,
+.vw-pdf,
+.vw-img { background: var(--yellow-soft, #fff9a6); }
+.vw-body .vw-load,
+.vw-body .vw-msg { color: var(--navy, #1b1464); opacity: 1; }
+.vw-pdf canvas { box-shadow: 0 4px 18px rgba(27, 20, 100, .18); }
+:root[data-theme="dark"] .vw-body,
+:root[data-theme="dark"] .vw-pdf,
+:root[data-theme="dark"] .vw-img { background: #1a2d3b; }
+:root[data-theme="dark"] .vw-body .vw-load,
+:root[data-theme="dark"] .vw-body .vw-msg { color: #ccd0cf; }
+:root[data-theme="dark"] .vw-pdf canvas { box-shadow: 0 4px 18px rgba(0, 0, 0, .45); }
+.vw-body iframe,
+.vw-body video { background: #000; }
+
+/* ===== Dark mode: a thin light line separates sidebar | header | page (Admin, Teacher and Student) ===== */
+:root[data-theme="dark"] .sidebar { border-right: 1px solid rgba(155, 168, 171, .30); }
+:root[data-theme="dark"] .topbar { border-bottom: 1px solid rgba(155, 168, 171, .30); }

@@ -460,7 +460,7 @@ describe('account activity for private callables and Storage sessions', () => {
         await assertCallStatus(401, 'currentSessionId', other.token);
     });
 
-    it('adds an active legacy session on touch and removes its access to Notes immediately on logout', async () => {
+    it('adds an active legacy session on touch while direct Notes reads remain blocked', async () => {
         const { token, profile, session } = await accountFor('student', 'legacy-storage');
         await profile.update({ storage_session_ids: admin.firestore.FieldValue.delete() });
         await db.doc('classes/10').set({ features: { notes: true } }, { merge: true });
@@ -478,7 +478,7 @@ describe('account activity for private callables and Storage sessions', () => {
         assert.strictEqual(await status(), 403);
         await assertCallStatus(200, 'touchSession', token);
         assert.deepStrictEqual((await profile.get()).get('storage_session_ids'), [session.id]);
-        assert.strictEqual(await status(), 200);
+        assert.strictEqual(await status(), 403);
         await assertCallStatus(200, 'logoutSession', token);
         assert.strictEqual(await status(), 403);
     });
@@ -513,6 +513,15 @@ describe('Current teacher report-card scope', () => {
         }
         assert.equal((await call('getGradesheets', { ...params, student_id: 'unlinked' }, parent.token)).status, 403);
         const signedParams = { ...params, include_signature: true };
+        // default: no print_settings document at all -> the signature IS sent (it used to be skipped silently)
+        const fsDefault = require('node:fs'), pngPath = require('node:path').resolve(__dirname, '../private-assets/principal-signature.png');
+        if (fsDefault.existsSync(pngPath)) {
+            const byDefault = await call('getGradesheets', signedParams, adminUser.token);
+            assert.equal(Buffer.compare(Buffer.from(byDefault.body.result.principalSignature, 'base64'), fsDefault.readFileSync(pngPath)), 0);
+            await db.doc('print_settings/main').set({ use_digital_signatures: false });
+            const off = await call('getGradesheets', signedParams, adminUser.token);
+            assert.ok(!Object.hasOwn(off.body.result, 'principalSignature'), 'explicit false switches the signature off');
+        }
         await db.doc('print_settings/main').set({ use_digital_signatures: true });
         assert.equal((await call('getGradesheets', signedParams, null)).status, 401);
         for (const account of [adminUser, teacher, student, parent]) {

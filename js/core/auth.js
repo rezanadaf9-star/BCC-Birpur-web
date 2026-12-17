@@ -6,16 +6,24 @@ import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.1
 import { CONFIG } from "../config.js";
 import { clearCache } from "./cache.js";
 import { remember, forget, accounts, switchTo, sessionIsActive } from "./accounts.js";
-import { LoginError, toLoginError } from "./login-errors.js";
+import { LoginError, toLoginError, withRetry } from "./login-errors.js";
 export const ROOT = new URL("../../", import.meta.url).href; // site root, works under /repo-name/ too
 export const HOME = {
     student: ROOT + "student/dashboard.html",
     teacher: ROOT + "teacher/dashboard.html",
     admin: ROOT + "admin/dashboard.html"
 };
-/** Student: Student ID (26BCC1001) -> internal email.  Teacher: their own email.  Admin: use the existing Firebase email on the Teacher sign-in form. */
+/** Student: Student ID (26BCC1001) -> internal email.  Teacher: their own email.
+ *  Admin: typing the ID  ADMIN  (any capitalisation) on the Teacher card resolves to the configured administrator e-mail (CONFIG.ADMIN_EMAIL).
+ *  The alias is ONLY a typing shortcut: the person still has to pass Firebase Authentication with the real password, and the server
+ *  (registerSession) independently checks that the account has the admin role. It cannot bypass either. */
 export const loginEmail = (portal, id) => {
     const x = String(id).trim();
+    if (portal === "teacher" && x.toUpperCase() === "ADMIN") {
+        const admin = String(CONFIG.ADMIN_EMAIL || "").trim().toLowerCase();
+        if (!admin.includes("@")) throw new Error("Administrator sign-in is not configured. Please use the administrator e-mail address.");
+        return admin;
+    }
     if (portal === "teacher") {
         if (!x.includes("@")) throw new Error("Teachers sign in with their email address.");
         return x.toLowerCase();
@@ -45,10 +53,29 @@ const shape = (id, d) => {
     return me;
 };
 
+// Time budget for one sign-in. Every network step is bounded, so the login button can never spin forever.
+const STEP_TIMEOUT = 20_000; // one request
+const AUTH_BUDGET = 25_000; // password sign-in, including retries
+const REGISTER_BUDGET = 55_000; // registerSession (covers a cold start), including retries
+const TOKEN_BUDGET = 25_000; // custom-token sign-in, including retries
+const bounded = (promise, ms, code) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Object.assign(new Error("timeout"), { code })), ms);
+    promise.then(v => { clearTimeout(timer); resolve(v); }, e => { clearTimeout(timer); reject(e); });
+});
+/** One random id per sign-in ATTEMPT (not per request). The server uses it as the session id, so repeating registerSession after a lost
+ *  reply returns the SAME session instead of creating a second one or signing another device out. */
+const newAttemptId = () => {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+};
+
 /**
  * Sign in, then confirm the account really belongs to the portal the person used.
  * Every failure is thrown as a LoginError whose message is safe to show as it is (see login-errors.js):
  * no Firebase code, server text or stack trace ever reaches the screen.
+ * Three separate steps, each retried only for genuinely transient failures (never for wrong passwords, paused accounts, permission or session problems):
+ *   1. Firebase password sign-in   2. registerSession (server: role, active account, session limit, custom token)   3. custom-token sign-in
  */
 export async function login(portal, identifier, password) {
     let email;
@@ -60,8 +87,16 @@ export async function login(portal, identifier, password) {
     clearCache();
     const oldSlot = FB.slot;
     FB.useSlot(FB.newSlotName(), false); // a fresh slot: other accounts on this device stay untouched
+    const attemptId = newAttemptId();
+    let registerMayHaveCreated = false; // true only when the outcome of registerSession is unknown or it succeeded
     const abort = async () => {
         const s = FB.slot;
+        // If registerSession may have created a session whose reply never reached us, close it so it cannot count against the device limit.
+        if (registerMayHaveCreated && FB.auth.currentUser) {
+            try {
+                await FB.call("registerSession", { portal, platform: "web", cancelAttempt: attemptId }, { timeout: 8000 });
+            } catch {}
+        }
         try {
             await FB.auth.signOut();
         } catch {}
@@ -69,7 +104,10 @@ export async function login(portal, identifier, password) {
         FB.useSlot(oldSlot, false);
     };
     try {
-        await signInWithEmailAndPassword(FB.auth, email, password);
+        await withRetry(
+            () => bounded(signInWithEmailAndPassword(FB.auth, email, password), STEP_TIMEOUT, "auth/timeout"),
+            { maxAttempts: 3, deadlineMs: AUTH_BUDGET }
+        );
     } catch (e) {
         await abort();
         throw toLoginError(e); // wrong password, paused account, too many attempts, offline... each gets its own message
@@ -78,13 +116,35 @@ export async function login(portal, identifier, password) {
     let reg,
         me;
     try {
-        reg = await FB.call("registerSession", {
-            portal,
-            platform: "web",
-            deviceLabel: navigator.userAgent.slice(0, 80)
-        });
+        reg = await withRetry(
+            async (attempt, remaining) => {
+                try {
+                    const out = await FB.call(
+                        "registerSession",
+                        { portal, platform: "web", deviceLabel: navigator.userAgent.slice(0, 80), attemptId },
+                        { timeout: Math.min(STEP_TIMEOUT, remaining) }
+                    );
+                    registerMayHaveCreated = true;
+                    return out;
+                } catch (e) {
+                    // A definite refusal from the server (wrong portal, paused account, ...) created nothing. Silence, a timeout or a server
+                    // error may mean the session WAS created and only the reply was lost.
+                    if (e && (e.noResponse || ["functions/deadline-exceeded", "functions/internal", "functions/unavailable", "functions/aborted", "functions/unknown"].includes(e.code))) registerMayHaveCreated = true;
+                    throw e;
+                }
+            },
+            { maxAttempts: 3, deadlineMs: REGISTER_BUDGET }
+        );
+        if (!reg || typeof reg.customToken !== "string" || typeof reg.sessionId !== "string" || !reg.profile || !HOME[reg.profile.role])
+            throw new LoginError("server"); // a reply we cannot use is a server problem, never an Internet problem
         me = shape(FB.auth.currentUser.uid, reg.profile);
-        await signInWithCustomToken(FB.auth, reg.customToken);
+        await withRetry(
+            () => bounded(signInWithCustomToken(FB.auth, reg.customToken), STEP_TIMEOUT, "auth/timeout"),
+            { maxAttempts: 2, deadlineMs: TOKEN_BUDGET }
+        );
+        // The session id and role must be inside the token we are now signed in with, or the rules and callables would refuse every later request.
+        const claims = (await FB.auth.currentUser.getIdTokenResult()).claims;
+        if (claims.bsid !== reg.sessionId || claims.role !== reg.profile.role) throw new LoginError("token");
     } catch (e) {
         await abort();
         throw toLoginError(e);

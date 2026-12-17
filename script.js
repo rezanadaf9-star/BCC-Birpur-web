@@ -353,23 +353,55 @@ loginForm.addEventListener("submit", function (event) {
     loginMessage.textContent = "Signing in…";
 
     // Real sign-in (defined in js/pages/guest-content.js). Everything above and below this block is the original code.
-    Promise
-        .resolve()
+    // The message shown is the one the sign-in code chose for the REAL failure. The Internet message appears only when the browser is offline
+    // or the sign-in code itself reports a connectivity failure; it is no longer the default for every error.
+    var restoreButton = function () {
+        loginButton.classList.remove("loading");
+        loginButton.disabled = false;
+        loginButton.removeAttribute("aria-busy");
+        loginButton.querySelector(".button-text").textContent = "Continue";
+    };
+    var settled = false;
+    // Last-resort watchdog: the sign-in code has its own time limits (about a minute at most); this only guarantees the button comes back.
+    var watchdog = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        loginMessage.textContent = "The server took too long to answer. Please try again.";
+        loginMessage.classList.add("error");
+        restoreButton();
+    }, 90000);
+    var waitForLogin = function () {
+        // js/pages/guest-content.js is a module and may still be loading when someone presses Continue very quickly.
+        return new Promise(function (resolve, reject) {
+            var waited = 0;
+            (function check() {
+                if (window.bccDoLogin) return resolve();
+                if (waited >= 10000) return reject(new Error(navigator.onLine === false ? "No Sufficient Internet, Try Again...." : "Sign-in is still loading. Please wait a moment and try again."));
+                waited += 150;
+                setTimeout(check, 150);
+            })();
+        });
+    };
+    waitForLogin()
         .then(function () {
-            if (!window.bccDoLogin) throw new Error("No Sufficient Internet, Try Again....");
             return window.bccDoLogin(currentPortal, userIdInput.value.trim(), passwordInput.value);
         })
         .then(function () {
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
             loginMessage.textContent = "Login successful! Redirecting...";
             loginMessage.classList.add("success");
         })
         .catch(function (err) {
-            loginMessage.textContent = (navigator.onLine !== false && err.message) || "No Sufficient Internet, Try Again....";
+            if (settled) return;
+            settled = true;
+            clearTimeout(watchdog);
+            loginMessage.textContent = navigator.onLine === false
+                ? "No Sufficient Internet, Try Again...."
+                : (err && err.message) || "Sign-in failed. Please try again.";
             loginMessage.classList.add("error");
-            loginButton.classList.remove("loading");
-            loginButton.disabled = false;
-            loginButton.removeAttribute("aria-busy");
-            loginButton.querySelector(".button-text").textContent = "Continue";
+            restoreButton();
             if (loginModal.classList.contains("open") && document.activeElement === document.body) loginButton.focus();
         });
 });
