@@ -129,7 +129,7 @@ export async function openViewer(item, { allowDownload = true, storageBucket } =
     el.querySelector('[data-fs]').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.());
     el.querySelector('[data-sh]')?.addEventListener('click', () => navigator.share({ title: item.title, url: info.open }).catch(() => {}));
     if (info.kind === 'youtube' || info.kind === 'embed')
-        body.innerHTML = `<iframe src="${esc(info.url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="no-referrer"></iframe>`;
+        body.innerHTML = `<iframe src="${esc(info.url)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
     else if (info.kind === 'external')
         body.innerHTML = `<div class="vw-msg"><p>This provider does not allow a preview inside BCC.</p><a class="btn y" href="${esc(info.open)}" target="_blank" rel="noopener">Open the link</a></div>`;
     else if (info.kind === 'video')

@@ -70,7 +70,7 @@ const ADMIN_NAV = [
     N('enotes.html', 'fa-book-open-reader', 'eNotes', 'learn'),
     N('ai-hub.html', 'fa-brain', 'AI Study Hub', 'learn'),
     N('meetings.html', 'fa-video', 'PTM & Meetings', 'connect'),
-    // Group Discussion hidden for now; to restore add:  N('discussions.html', 'fa-comments', 'Group Discussion', 'connect'),
+    N('discussions.html', 'fa-comments', 'Lecture Comments', 'connect'),
     N('super15.html', 'fa-bolt', 'Super 15', 'connect')
 ];
 

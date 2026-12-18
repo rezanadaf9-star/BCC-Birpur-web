@@ -14,8 +14,11 @@ if (!ok) {
 } else {
     let tab = 'meet';
     content.classList.add('super15-content');
-    content.innerHTML = `<div class="super15-tabs">${[['meet', 'Live classes'], ['chat', 'Group discussion'], ['mat', 'Materials'], ['ans', 'Answer sheets']].map(([k, l]) => `<button class="btn sm ${k === tab ? '' : 'ghost'}" data-t="${k}">${l}</button>`).join('')}</div><section class="card" id="v">${skeleton(3)}</section><div id="stage"></div>`;
+    content.innerHTML = `<div class="super15-tabs">${[['meet', 'Meetings'], ['lec', 'Lectures'], ['notes', 'Notes'], ['hw', 'Homework'], ['chat', 'Group discussion'], ['mat', 'Materials'], ['ans', 'Answer sheets']].map(([k, l]) => `<button class="btn sm ${k === tab ? '' : 'ghost'}" data-t="${k}">${l}</button>`).join('')}</div><section class="card" id="v">${skeleton(3)}</section><div id="stage"></div>`;
     let ch = null;
+    const goPage = (panel, href, label, icon, text) => {
+        panel.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><p style="margin:0;color:var(--muted)">${text}</p><a class="btn y" href="${href}"><i class="fa-solid ${icon}"></i> Open ${label}</a></div>`;
+    };
     const views = {
         async meet(panel) {
             let data = [];
@@ -63,6 +66,9 @@ if (!ok) {
                 }
             });
         },
+        lec(panel) { return goPage(panel, 'lectures.html', 'Lectures', 'fa-chalkboard-user', 'Recorded and live lectures, with the Ask Your Doubt comments under each one.'); },
+        notes(panel) { return goPage(panel, 'notes.html', 'Notes', 'fa-book-open', 'Class notes shared by your teachers.'); },
+        hw(panel) { return goPage(panel, 'homework.html', 'Homework', 'fa-file-pen', 'Homework and due dates for your class.'); },
         ans(panel) {
             return views.mat(panel, 'answer_sheet');
         }

@@ -1,18 +1,85 @@
 import { openStudyMaterial } from '../shared/safe-url.js';
 import { mountShell } from '../shared/shell.js';
-import { db, doc, setDoc, rows as qrows, col, query, orderBy } from '../core/db.js';
+import { db, doc, setDoc, rows as qrows, col, query, orderBy, where, limit, onSnapshot } from '../core/db.js';
 import { pageStudents } from '../data/people.js';
 import { fn } from '../shared/api.js';
 import { upload, removeFile, fileBlobUrl } from '../core/storage.js';
 import { formModal } from '../shared/forms.js';
-import { $, $$, esc, toast, empty, skeleton } from '../shared/ui.js';
+import { $, $$, esc, toast, empty, skeleton, fmtIST } from '../shared/ui.js';
+import { openMeeting } from '../shared/meeting.js';
+import { chatMarkup, drawChat, wireChat } from '../shared/chat-ui.js';
 const role = document.documentElement.dataset.role,
       isAdmin = role === 'admin';
 const { me, content } = await mountShell({ role, active: 'super15.html', title: 'Super 15 Batch', subtitle: 'Connecting Center' });
 const can = key => isAdmin || me.teacher?.super15?.[key] === true;
-content.innerHTML = `${can('roster') ? `<section class="card"><div class="card-head"><h3>Members</h3>${isAdmin ? '<button class="btn y" id="add">Add students</button>' : ''}</div><div id="mem">${skeleton(3)}</div></section>` : ''}
-  ${can('read_materials') || can('publish') ? `<section class="card"><div class="card-head"><h3>Materials & answer sheets</h3>${can('publish') ? '<button class="btn y" id="mat">Upload</button>' : ''}</div>${can('read_materials') ? `<div id="mats">${skeleton(2)}</div>` : ''}</section>` : ''}`
-  || empty('fa-users', 'No roster or material permissions have been assigned.');
+const staffClasses = isAdmin ? [10, 12] : [...new Set((me.teacher?.assignments || []).map(a => Number(a.class_no)))].filter(c => c === 10 || c === 12);
+const TABS = [
+    ['members', 'Members', can('roster')],
+    ['lectures', 'Lectures', true],
+    ['notes', 'Notes', true],
+    ['materials', 'Materials', can('read_materials') || can('publish')],
+    ['homework', 'Homework', true],
+    ['meetings', 'Meetings', isAdmin || can('meetings') || can('manage_meetings')],
+    ['chat', 'Group discussion', isAdmin || can('read_chat')],
+    ['comments', 'Lecture comments', true]
+].filter(t => t[2]);
+let tab = TABS[0][0], unsub = null, ended = false;
+content.innerHTML = `<div class="super15-tabs">${TABS.map(([k, l]) => `<button class="btn sm ${k === tab ? '' : 'ghost'}" data-tab="${k}">${l}</button>`).join('')}</div><section class="card" id="s15v" style="margin-top:12px">${skeleton(3)}</section><div id="stage"></div>`;
+const linkCards = (page, label, icon) => staffClasses.length
+    ? `<p style="color:var(--muted);margin:0 0 12px">Super 15 students are in Class 10 and Class 12, so ${label.toLowerCase()} for the batch is managed per class.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${staffClasses.map(c => `<a class="btn y" href="${page}?class=${c}"><i class="fa-solid ${icon}"></i> Class ${c} · ${label}</a>`).join('')}</div>`
+    : empty(icon, 'No Class 10 or Class 12 is assigned to you.');
+async function renderMeetings(panel) {
+    let data = [];
+    try { data = (await fn('myMeetings', { kind: 'super15' })).meetings; } catch {}
+    panel.innerHTML = `<div class="card-head"><h3>Super 15 meetings</h3><a class="btn y sm" href="meetings.html">${isAdmin ? 'Schedule / manage' : 'All meetings'}</a></div>`
+        + ((data || []).length
+            ? data.map(m => `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:14px;background:var(--yellow-wash);margin-bottom:10px"><div><b>${esc(m.title)}</b><div style="font-size:13px;color:var(--muted)">${m.speaker ? esc(m.speaker) + ' · ' : ''}${m.start_at ? fmtIST(m.start_at) : ''}</div></div>${m.status === 'live' ? `<button class="btn red" data-j="${m.id}"><i class="fa-solid fa-video"></i> Join live</button>` : '<span class="tag o">Not started</span>'}</div>`).join('')
+            : empty('fa-video', 'No Super 15 meeting scheduled.'));
+    panel.querySelectorAll('[data-j]').forEach(b => b.onclick = () => openMeeting({ id: b.dataset.j, host: $('#stage'), name: me.full_name }));
+}
+function renderChat(panel) {
+    panel.innerHTML = chatMarkup({ title: 'Super 15', sub: 'Group chat for Super 15 members', icon: 'fa-bolt' });
+    panel.querySelector('#chatBody').innerHTML = '<div class="chat-empty">Loading messages…</div>';
+    wireChat(panel, async text => {
+        try {
+            await fn('postDiscussionMessage', { scope: 'super15', body: text });
+        } catch (error) {
+            toast(error.message, 'err');
+            throw error;
+        }
+    });
+    unsub = onSnapshot(
+        query(col('discussion_messages'), where('scope', '==', 'super15'), orderBy('created_at', 'desc'), limit(100)),
+        snap => drawChat(panel, snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse(), me.id),
+        () => { panel.querySelector('#chatBody').innerHTML = '<div class="chat-empty">Could not load messages. Reopen the discussion to try again.</div>'; }
+    );
+}
+const goTab = async t => {
+    if (unsub) { unsub(); unsub = null; }
+    tab = t;
+    $$('[data-tab]').forEach(b => b.classList.toggle('ghost', b.dataset.tab !== t));
+    content.classList.toggle('super15-discussion', t === 'chat');
+    const panel = $('#s15v');
+    panel.innerHTML = skeleton(3);
+    try {
+        if (t === 'members') {
+            panel.innerHTML = `<div class="card-head"><h3>Members</h3>${isAdmin ? '<button class="btn y" id="add">Add students</button>' : ''}</div><div id="mem">${skeleton(3)}</div>`;
+            if (isAdmin) $('#add').onclick = addStudents;
+            await members();
+        } else if (t === 'materials') {
+            panel.innerHTML = `<div class="card-head"><h3>Materials & answer sheets</h3>${can('publish') ? '<button class="btn y" id="mat">Upload</button>' : ''}</div>${can('read_materials') ? `<div id="mats">${skeleton(2)}</div>` : ''}`;
+            if (can('publish')) $('#mat').onclick = uploadMaterial;
+            if (can('read_materials')) await mats();
+        } else if (t === 'lectures') panel.innerHTML = `<div class="card-head"><h3>Lectures</h3></div>${linkCards('lectures.html', 'Lectures', 'fa-chalkboard-user')}`;
+        else if (t === 'notes') panel.innerHTML = `<div class="card-head"><h3>Notes</h3></div>${linkCards('notes.html', 'Notes', 'fa-book-open')}`;
+        else if (t === 'homework') panel.innerHTML = `<div class="card-head"><h3>Homework</h3></div>${linkCards('homework.html', 'Homework', 'fa-file-pen')}`;
+        else if (t === 'meetings') await renderMeetings(panel);
+        else if (t === 'chat') renderChat(panel);
+        else if (t === 'comments') panel.innerHTML = `<div class="card-head"><h3>Lecture comments</h3></div><p style="color:var(--muted);margin:0 0 12px">Students' doubts and replies under lectures.</p><a class="btn y" href="discussions.html"><i class="fa-solid fa-comments"></i> Open lecture comments</a>`;
+    } catch (e) {
+        panel.innerHTML = empty('fa-wifi', 'Could not load this section. Try opening it again.');
+    }
+};
 async function members() {
     const data = (await qrows(query(col('super15_members'), orderBy('added_at')))).map(m => ({ ...m, profiles: { full_name: m.name } }));
     const c = Object.fromEntries(data.map(x => [x.student_id, x]));
@@ -49,8 +116,8 @@ async function mats() {
         }
     });
 }
-if (isAdmin)
-    $('#add').onclick = async () => {
+async function addStudents() {
+    {
         const st = (await Promise.all([10, 12].map(c => pageStudents({ classNo: c, status: 'active', size: 400 })))).flatMap(r => r.rows);
         const ex = await qrows(col('super15_members'));
         const have = new Set(ex.map(x => x.student_id));
@@ -76,8 +143,9 @@ if (isAdmin)
                 members();
             }
         });
-    };
-if (can('publish')) $('#mat').onclick = () => formModal({
+    }
+}
+const uploadMaterial = () => formModal({
     title: 'Upload to Super 15',
     fields: [
         { id: 'title', label: 'Title', required: true },
@@ -110,5 +178,5 @@ if (can('publish')) $('#mat').onclick = () => formModal({
         if (can('read_materials')) mats();
     }
 });
-if (can('roster')) members().catch(e => toast(e.message, 'err'));
-if (can('read_materials')) mats().catch(e => toast(e.message, 'err'));
+$$('[data-tab]').forEach(b => b.onclick = () => goTab(b.dataset.tab));
+goTab(tab);
