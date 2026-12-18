@@ -3927,3 +3927,115 @@ button,
     from { transform: translateY(12px) scale(0.975); }
     to   { transform: translateY(0) scale(1); }
 }
+
+/* =========================================================
+   MOBILE HERO (phones, max-width 700px) - compact 16:7 banner under the header
+   Same look as desktop: full campus photo on the right, welcome block in the left third.
+   Image is centred; only the two sides can trim (never top/bottom). Desktop is untouched.
+   ========================================================= */
+@media (max-width: 700px) {
+    .hero {
+        height: auto;
+        min-height: 0;
+        aspect-ratio: 16 / 7;
+    }
+
+    .hero-slide img {
+        object-fit: cover;
+        object-position: center center;
+    }
+
+    /* same left-to-right wash as desktop so the text stays readable */
+    .hero-overlay {
+        background: linear-gradient(90deg, rgba(68, 99, 255, 0.93) 0%, rgba(255, 255, 255, 0.8) 24%, rgba(255, 255, 255, 0.3) 44%, rgba(255, 255, 255, 0.02) 68%);
+    }
+
+    .hero-content {
+        width: 40%;
+        height: 100%;
+        padding: 0 0 0 4vw;
+        justify-content: center;
+        gap: 0.9vw;
+    }
+
+    .eyebrow {
+        font-size: 1.6vw;
+        letter-spacing: 0.2em;
+        line-height: 1.1;
+    }
+
+    .hero-name {
+        width: 29vw;
+    }
+
+    .location-block {
+        gap: 0.8vw;
+    }
+
+    .location {
+        font-size: 1.7vw;
+        gap: 1vw;
+        line-height: 1.2;
+    }
+
+    .location i {
+        font-size: 1.9vw;
+    }
+
+    .gold-line {
+        height: max(2px, 0.55vw);
+    }
+
+    .hero-tagline {
+        font-size: 2.3vw;
+        line-height: 1.15;
+    }
+
+    .hero-description {
+        font-size: 1.65vw;
+        line-height: 1.3;
+        max-width: 100%;
+    }
+
+    .carousel-dots {
+        bottom: 1.6vw;
+        gap: 1.1vw;
+    }
+
+    .dot {
+        width: max(4px, 1.4vw);
+        height: max(4px, 1.4vw);
+        border-width: 1px;
+    }
+
+    .dot.active {
+        width: max(11px, 3.8vw);
+        border-radius: 5px;
+    }
+
+    /* tighter spacing for everything directly under the hero */
+    .highlights {
+        padding: 4px 14px;
+    }
+
+    .highlights article {
+        padding: 9px 8px;
+    }
+
+    .difference {
+        padding: 20px 16px 20px;
+    }
+
+    .difference-head {
+        margin-bottom: 10px;
+    }
+
+    .difference-points article {
+        padding: 10px 4px;
+    }
+
+    .legacy {
+        margin-top: 10px;
+        padding: 14px;
+    }
+}
