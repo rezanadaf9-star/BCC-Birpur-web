@@ -12,22 +12,15 @@ const role = document.documentElement.dataset.role,
       isAdmin = role === 'admin';
 const { me, content } = await mountShell({ role, active: 'super15.html', title: 'Super 15 Batch', subtitle: 'Connecting Center' });
 const can = key => isAdmin || me.teacher?.super15?.[key] === true;
-const staffClasses = isAdmin ? [10, 12] : [...new Set((me.teacher?.assignments || []).map(a => Number(a.class_no)))].filter(c => c === 10 || c === 12);
 const TABS = [
     ['members', 'Members', can('roster')],
-    ['lectures', 'Lectures', true],
-    ['notes', 'Notes', true],
     ['materials', 'Materials', can('read_materials') || can('publish')],
-    ['homework', 'Homework', true],
     ['meetings', 'Meetings', isAdmin || can('meetings') || can('manage_meetings')],
-    ['chat', 'Group discussion', isAdmin || can('read_chat')],
-    ['comments', 'Lecture comments', true]
+    ['chat', 'Group discussion', isAdmin || can('read_chat')]
 ].filter(t => t[2]);
-let tab = TABS[0][0], unsub = null, ended = false;
-content.innerHTML = `<div class="super15-tabs">${TABS.map(([k, l]) => `<button class="btn sm ${k === tab ? '' : 'ghost'}" data-tab="${k}">${l}</button>`).join('')}</div><section class="card" id="s15v" style="margin-top:12px">${skeleton(3)}</section><div id="stage"></div>`;
-const linkCards = (page, label, icon) => staffClasses.length
-    ? `<p style="color:var(--muted);margin:0 0 12px">Super 15 students are in Class 10 and Class 12, so ${label.toLowerCase()} for the batch is managed per class.</p><div style="display:flex;gap:10px;flex-wrap:wrap">${staffClasses.map(c => `<a class="btn y" href="${page}?class=${c}"><i class="fa-solid ${icon}"></i> Class ${c} · ${label}</a>`).join('')}</div>`
-    : empty(icon, 'No Class 10 or Class 12 is assigned to you.');
+let tab = TABS[0]?.[0], unsub = null;
+if (!TABS.length) content.innerHTML = empty('fa-users', 'No roster, material, meeting or chat permissions have been assigned.');
+else content.innerHTML = `<div class="super15-tabs">${TABS.map(([k, l]) => `<button class="btn sm ${k === tab ? '' : 'ghost'}" data-tab="${k}">${l}</button>`).join('')}</div><section class="card" id="s15v" style="margin-top:12px">${skeleton(3)}</section><div id="stage"></div>`;
 async function renderMeetings(panel) {
     let data = [];
     try { data = (await fn('myMeetings', { kind: 'super15' })).meetings; } catch {}
@@ -70,12 +63,9 @@ const goTab = async t => {
             panel.innerHTML = `<div class="card-head"><h3>Materials & answer sheets</h3>${can('publish') ? '<button class="btn y" id="mat">Upload</button>' : ''}</div>${can('read_materials') ? `<div id="mats">${skeleton(2)}</div>` : ''}`;
             if (can('publish')) $('#mat').onclick = uploadMaterial;
             if (can('read_materials')) await mats();
-        } else if (t === 'lectures') panel.innerHTML = `<div class="card-head"><h3>Lectures</h3></div>${linkCards('lectures.html', 'Lectures', 'fa-chalkboard-user')}`;
-        else if (t === 'notes') panel.innerHTML = `<div class="card-head"><h3>Notes</h3></div>${linkCards('notes.html', 'Notes', 'fa-book-open')}`;
-        else if (t === 'homework') panel.innerHTML = `<div class="card-head"><h3>Homework</h3></div>${linkCards('homework.html', 'Homework', 'fa-file-pen')}`;
+        }
         else if (t === 'meetings') await renderMeetings(panel);
         else if (t === 'chat') renderChat(panel);
-        else if (t === 'comments') panel.innerHTML = `<div class="card-head"><h3>Lecture comments</h3></div><p style="color:var(--muted);margin:0 0 12px">Students' doubts and replies under lectures.</p><a class="btn y" href="discussions.html"><i class="fa-solid fa-comments"></i> Open lecture comments</a>`;
     } catch (e) {
         panel.innerHTML = empty('fa-wifi', 'Could not load this section. Try opening it again.');
     }
@@ -178,5 +168,7 @@ const uploadMaterial = () => formModal({
         if (can('read_materials')) mats();
     }
 });
-$$('[data-tab]').forEach(b => b.onclick = () => goTab(b.dataset.tab));
-goTab(tab);
+if (TABS.length) {
+    $$('[data-tab]').forEach(b => b.onclick = () => goTab(b.dataset.tab));
+    goTab(tab);
+}

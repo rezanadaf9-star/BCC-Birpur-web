@@ -1,11 +1,12 @@
 import { mountShell } from '../shared/shell.js';
-import { rows as qrows, col, query, where, orderBy } from '../core/db.js';
+import { rows as qrows, one, col, query, where, orderBy } from '../core/db.js';
+import { requireRole } from '../core/auth.js';
 import { fn } from '../shared/api.js';
 import { uploadWithProgress, removeFile } from '../core/storage.js';
-import { openViewer, sourceLabel } from '../shared/viewer.js';
+import { openViewer, classify, sourceLabel } from '../shared/viewer.js';
 import { myClasses, classCards, label } from '../shared/classes-ui.js';
 import { formModal } from '../shared/forms.js';
-import { $, $$, esc, toast, empty, skeleton, fmtDate, fmtIST, istInputToIso, isoToIstInput } from '../shared/ui.js';
+import { $, $$, esc, toast, empty, skeleton, fmtDate, fmtIST, istInputToIso, isoToIstInput, initials, whenNearViewport } from '../shared/ui.js';
 const role = document.documentElement.dataset.role,
       type = document.documentElement.dataset.type; // lectures | notes | homework
 const T = {
@@ -17,12 +18,35 @@ const LINK_OK = {
     gdrive: /(drive|docs)\.google\.com/i,
     onedrive: /(onedrive\.live\.com|1drv\.ms|sharepoint\.com|onedrive\.com)/i
 };
-const { me, content } = await mountShell({ role, active: T[1], title: T[0], subtitle: 'Learning Center' });
+const lectureId = type === 'lectures' ? new URLSearchParams(location.search).get('lecture') : null;
+if (lectureId) {
+    // Player and comment-thread styles live in ui-refine.css; staff pages do not load it, so load it only for the lecture page.
+    await new Promise(done => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = '../css/ui-refine.css';
+        link.onload = link.onerror = done;
+        document.head.append(link);
+        setTimeout(done, 3000);
+    });
+}
+let me, content;
+if (lectureId && !matchMedia('(min-width: 861px)').matches) {
+    me = await requireRole([role]);
+    document.body.classList.add('lecture-immersive');
+    document.body.innerHTML = '<main class="lecture-detail" id="lectureDetail"></main>';
+    content = document.querySelector('#lectureDetail');
+} else {
+    ({ me, content } = await mountShell({ role, active: T[1], title: T[0], subtitle: 'Learning Center' }));
+    if (lectureId) content.classList.add('lecture-detail');
+}
 const P = new URLSearchParams(location.search),
       classNo = P.get('class'),
       subjectId = P.get('subject'),
       isAdmin = role === 'admin';
-if (!classNo)
+if (lectureId)
+    await lectureDetail(me, content, lectureId);
+else if (!classNo)
     content.innerHTML = `<section class="card"><div class="card-head"><h3>Select a class</h3></div>${classCards(await myClasses(me), c => `?class=${c.class_no}`)}</section>`;
 else {
     const subs = await qrows(query(col('subjects'), where('class_no', '==', Number(classNo)), orderBy('name')));
@@ -66,7 +90,8 @@ else {
             $('#add').onclick = () => form();
             $$('[data-o]').forEach(b => b.onclick = () => {
                 const r = data.find(x => x.id === b.dataset.o);
-                openViewer(r);
+                if (type === 'lectures') location.href = `lectures.html?lecture=${encodeURIComponent(r.id)}`;
+                else openViewer(r);
             });
             $$('[data-d]').forEach(b => b.onclick = async () => {
                 if (!confirm('Delete this permanently?')) return;
@@ -318,4 +343,237 @@ else {
         };
         load();
     }
+}
+
+
+/* ---------- Lecture page for admin and teacher: same layout as the student lecture page ---------- */
+function dateText(value) {
+    return typeof value === 'string' && Number.isFinite(Date.parse(value)) ? fmtIST(value) : '';
+}
+function isRecorded(lecture) {
+    return lecture.live_status === 'recorded' || (!lecture.live_status && !lecture.scheduled_at);
+}
+function badge(lecture) {
+    const status = { live: ['r', 'LIVE'], scheduled: ['y', 'Scheduled'], ended: ['', 'Ended'], cancelled: ['', 'Cancelled'] }[lecture.live_status];
+    return status ? `<span class="tag ${status[0]}">${status[1]}</span>` : '';
+}
+function failure(text) {
+    return empty('fa-wifi', text);
+}
+
+function stageMessage(stage, icon, text, action) {
+    stage.innerHTML = `<div class="lp-msg"><i class="fa-solid ${esc(icon)}" aria-hidden="true"></i><p>${esc(text)}</p>${action ? '<button class="btn y sm" type="button">Open lecture</button>' : ''}</div>`;
+    return stage.querySelector('button');
+}
+
+function mountFrame(stage, src, title, allow, sandbox) {
+    const frame = document.createElement('iframe');
+    frame.className = 'lp-frame';
+    if (sandbox) frame.setAttribute('sandbox', sandbox);
+    frame.src = src;
+    frame.title = title;
+    frame.allow = allow;
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    const fit = () => {
+        const { clientWidth: w, clientHeight: h } = stage;
+        if (!w || !h) return;
+        frame.setAttribute('width', String(w));
+        frame.setAttribute('height', String(h));
+    };
+    fit();
+    stage.replaceChildren(frame);
+    if ('ResizeObserver' in window) new ResizeObserver(fit).observe(stage);
+    else addEventListener('resize', fit);
+    frame.addEventListener('load', () => {
+        for (const delay of [250, 1200]) setTimeout(() => {
+            frame.style.setProperty('height', 'calc(100% - 1px)', 'important');
+            requestAnimationFrame(() => requestAnimationFrame(() => frame.style.removeProperty('height')));
+        }, delay);
+    }, { once: true });
+    return frame;
+}
+
+function attachPlayback(stage, info, lecture) {
+    if (['cancelled', 'scheduled'].includes(lecture.live_status)) {
+        stageMessage(stage, 'fa-circle-play', lecture.live_status === 'cancelled' ? 'This class was cancelled.' : 'This live class has not started yet.');
+        return;
+    }
+    if (info.kind === 'youtube') {
+        const source = new URL(info.url);
+        const id = source.pathname.split('/').at(-1);
+        stage.innerHTML = `<button type="button" class="lp-poster" aria-label="Play lecture">
+            <img src="https://i.ytimg.com/vi/${esc(id)}/maxresdefault.jpg" alt="">
+            <span class="lp-play" aria-hidden="true"><i class="fa-solid fa-play"></i></span></button>`;
+        const thumb = stage.querySelector('img');
+        const fallback = () => { thumb.onload = thumb.onerror = null; thumb.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`; };
+        thumb.onerror = fallback;
+        thumb.onload = () => { if (thumb.naturalWidth <= 120) fallback(); };
+        stage.querySelector('button').addEventListener('click', () => {
+            source.searchParams.set('controls', '1');
+            source.searchParams.set('fs', '1');
+            for (const key of ['autoplay', 'playsinline']) source.searchParams.set(key, '1');
+            source.searchParams.set('rel', '0');
+            const frame = mountFrame(stage, source.href, lecture.title || 'Lecture video', 'autoplay; fullscreen; picture-in-picture; encrypted-media',
+                'allow-scripts allow-same-origin allow-presentation');
+            frame.focus();
+        }, { once: true });
+    } else if (info.kind === 'embed') {
+        mountFrame(stage, info.url, lecture.title || 'Lecture', 'fullscreen; picture-in-picture');
+    } else {
+        const button = stageMessage(stage, 'fa-circle-play', info.message || info.note || 'This lecture has no embedded video.', !!info.open);
+        button?.addEventListener('click', () => openViewer(lecture, { allowDownload: true }));
+    }
+}
+
+function wireDiscussion(root, me, lecture) {
+    const list = root.querySelector('#lectureComments');
+    const form = root.querySelector('form');
+    const input = form.elements.comment;
+    const count = root.querySelector('#lectureCommentCount');
+    const replyLabel = root.querySelector('#lectureReply');
+    const replyText = replyLabel.querySelector('span');
+    const comments = new Map();
+    let replyTo = null;
+    let generation = 0;
+    const collapsed = new Set();
+    const canDelete = me.role === 'admin';
+    function reply(comment) {
+        replyTo = comment?.id || null;
+        replyLabel.hidden = !comment;
+        replyText.textContent = comment ? 'Replying to ' + comment.author_name : '';
+        if (comment) input.focus();
+    }
+    async function load() {
+        const version = ++generation;
+        try {
+            const data = await qrows(query(col('lectures', lecture.id, 'comments'),
+                where('class_no', '==', lecture.class_no), orderBy('created_at')));
+            if (version !== generation) return;
+            comments.clear();
+            data.forEach(comment => comments.set(comment.id, comment));
+            const children = new Map();
+            for (const comment of data) {
+                const key = comments.has(comment.parent_id) ? comment.parent_id : null;
+                if (!children.has(key)) children.set(key, []);
+                children.get(key).push(comment);
+            }
+            const placed = new Set();
+            function entry(comment, depth = 0) {
+                if (placed.has(comment.id)) return '';
+                placed.add(comment.id);
+                const replies = depth < 40 ? (children.get(comment.id) || []) : [];
+                const isCollapsed = collapsed.has(comment.id);
+                const parent = comments.get(comment.parent_id);
+                return `<article class="lecture-comment"><div class="lecture-comment-body">
+                  <span class="avatar" aria-hidden="true">${esc(initials(comment.author_name))}</span><div class="lecture-comment-copy">
+                  <div class="lecture-comment-meta"><b>${esc(comment.author_name)}</b>
+                  ${['teacher', 'admin'].includes(comment.author_role) ? `<span class="tag y">${comment.author_role === 'admin' ? 'Admin' : 'Teacher'}</span>` : ''}
+                  <small>${esc(dateText(comment.created_at))}</small></div>
+                  <p>${parent ? `<mark>@${esc(parent.author_name)}</mark> ` : ''}${esc(comment.body)}</p>
+                  <button class="lecture-comment-action" type="button" data-reply="${esc(comment.id)}">Reply</button>${canDelete ? ` <button class="lecture-comment-action" type="button" data-del="${esc(comment.id)}" style="color:var(--red)">Delete</button>` : ''}
+                  </div></div>
+                  ${replies.length ? `<button class="lecture-comment-action lecture-thread-toggle" type="button" data-thread="${esc(comment.id)}" aria-expanded="${!isCollapsed}">${isCollapsed ? 'Show replies' : 'Hide replies'}</button>
+                    <div class="lecture-thread${depth >= 2 ? ' compact' : ''}" ${isCollapsed ? 'hidden' : ''}>${replies.map(item => entry(item, depth + 1)).join('')}</div>` : ''}
+                  </article>`;
+            }
+            let html = (children.get(null) || []).map(comment => entry(comment)).join('');
+            html += data.filter(comment => !placed.has(comment.id)).map(comment => entry(comment)).join('');
+            list.innerHTML = html || empty('fa-comments', 'No comments yet.');
+            count.textContent = String(data.length);
+        } catch {
+            if (version === generation) list.innerHTML = failure('Could not load comments. Refresh to try again.');
+        }
+    }
+    const stop = whenNearViewport(root, load);
+    replyLabel.querySelector('button').onclick = () => reply(null);
+    list.addEventListener('click', async event => {
+        const button = event.target.closest('[data-reply], [data-thread], [data-del]');
+        if (!button) return;
+        if (button.dataset.reply) reply(comments.get(button.dataset.reply));
+        else if (button.dataset.del) {
+            if (!confirm('Delete this comment?')) return;
+            try {
+                await fn('deleteLectureComment', { lecture_id: lecture.id, id: button.dataset.del });
+                stop();
+                await load();
+            } catch (error) {
+                toast(error.message, 'err');
+            }
+        } else {
+            const id = button.dataset.thread;
+            const thread = button.nextElementSibling;
+            thread.hidden = !thread.hidden;
+            if (thread.hidden) collapsed.add(id); else collapsed.delete(id);
+            button.setAttribute('aria-expanded', String(!thread.hidden));
+            button.textContent = thread.hidden ? 'Show replies' : 'Hide replies';
+        }
+    });
+    form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const body = input.value.trim();
+        if (!body) return;
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled = true;
+        try {
+            await fn('postLectureComment', { lecture_id: lecture.id, body, parent_id: replyTo });
+            input.value = '';
+            reply(null);
+            stop();
+            await load();
+        } catch (error) {
+            toast(error.message, 'err');
+        } finally {
+            submit.disabled = false;
+        }
+    });
+}
+
+async function lectureDetail(me, content, id) {
+    let lecture;
+    try { lecture = await one('lectures', id); } catch {}
+    const allowed = lecture && (me.role === 'admin' || (me.teacher?.assignments || []).some(a => Number(a.class_no) === Number(lecture.class_no)));
+    const backHref = lecture ? `lectures.html?class=${lecture.class_no}&subject=${encodeURIComponent(lecture.subject_id || '')}` : 'lectures.html';
+    const back = `<a class="btn ghost sm" href="${backHref}">Back to lectures</a>`;
+    if (!allowed) {
+        content.innerHTML = `<section class="lecture-details">${back}${empty('fa-circle-play', 'This lecture is not available.')}</section>`;
+        return;
+    }
+    document.title = lecture.title + ' · Brilliant Coaching Centre';
+    const date = dateText(lecture.scheduled_at || lecture.created_at);
+    content.innerHTML = `<div class="lecture-top">
+      <a class="btn ghost sm lecture-back-desk" href="${backHref}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Lectures</a>
+      <section class="lp" aria-label="Lecture video"><div class="lp-stage" id="lecturePlayer"><div class="lp-msg"><i class="fa-solid fa-circle-play" aria-hidden="true"></i><p>Preparing lecture…</p></div></div></section>
+      <section class="lecture-details lecture-info"><h1>${esc(lecture.title)}</h1>
+      <div class="lecture-meta"><span class="tag y lecture-meta-start" id="lectureSubject" ${lecture.subject_name ? '' : 'hidden'}>${esc(lecture.subject_name || '')}</span>
+      ${isRecorded(lecture) ? '<span class="tag y lecture-meta-mid">Recorded lecture</span>' : badge(lecture).replace('class="tag', 'class="lecture-meta-mid tag')}
+      <span class="tag lecture-meta-end">Class ${esc(lecture.class_no)}</span></div>
+      <p class="lecture-date">${esc(date)}</p></section></div>
+      <div class="lecture-scroll">
+      <div class="lecture-details lecture-ask"><div class="card-head">
+      <h2><i class="fa-regular fa-message" aria-hidden="true"></i> Ask Your Doubt</h2><span class="tag y" id="lectureCommentCount" aria-label="Comment count">—</span>
+      <a class="lecture-back-mob" href="${backHref}" aria-label="Back to lectures">Back</a></div></div>
+      <form class="lecture-comment-form lecture-details"><div id="lectureReply" hidden><span></span> <button class="lecture-comment-action" type="button">Cancel reply</button></div>
+      <div class="lecture-composer"><span class="avatar" aria-hidden="true">${esc(initials(me.full_name))}</span>
+      <input class="input" name="comment" aria-label="Write a comment" maxlength="500" placeholder="Write a comment…" required>
+      <button class="btn y sm" type="submit">Post</button></div></form>
+      <div id="lectureComments" class="lecture-details lecture-comments" aria-live="polite"></div></div>`;
+    if (!lecture.subject_name && lecture.subject_id) one('subjects', lecture.subject_id).then(subject => {
+        if (!subject?.name) return;
+        const tag = content.querySelector('#lectureSubject');
+        tag.textContent = subject.name;
+        tag.hidden = false;
+    }).catch(() => {});
+    const target = content.querySelector('#lecturePlayer');
+    if (['cancelled', 'scheduled'].includes(lecture.live_status)) attachPlayback(target, {}, lecture);
+    else classify(lecture).then(info => attachPlayback(target, info, lecture))
+        .catch(() => { target.innerHTML = failure('Could not load the lecture video.'); });
+    wireDiscussion(content, me, lecture);
+    document.addEventListener('fullscreenchange', () => {
+        if (document.fullscreenElement && target.contains(document.fullscreenElement)) {
+            if (matchMedia('(pointer: coarse)').matches) Promise.resolve().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+        } else if (!document.fullscreenElement) {
+            try { screen.orientation?.unlock?.(); } catch {}
+        }
+    });
 }
