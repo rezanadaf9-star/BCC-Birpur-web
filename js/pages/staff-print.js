@@ -35,6 +35,7 @@ const DOCS = [
         true
     ],
     ['receipt', 'Fee receipts', 'Black and white, four per A4 page.', role === 'admin'],
+    ['admission', 'Admission receipt', 'Colour, one A4 page per student. Choose one student, or leave it on the whole class.', role === 'admin'],
     [
         'attendance',
         'Attendance notice (one student)',
@@ -52,7 +53,7 @@ content.innerHTML = `<section class="card" style="max-width:720px"><div class="c
     <button class="btn y" id="go"><i class="fa-solid fa-print"></i>Open print preview</button></div></section>`;
 const hint = () => {
     $('#hint').textContent = DOCS.find(d => d[0] === $('#doc').value)[2];
-    $('#mrow').classList.toggle('hidden', ['gradesheet', 'cover'].includes($('#doc').value));
+    $('#mrow').classList.toggle('hidden', ['gradesheet', 'cover', 'admission'].includes($('#doc').value));
 };
 async function students() {
     const data = (await pageStudents({ classNo: $('#cls').value, status: 'active', size: 400 })).rows;

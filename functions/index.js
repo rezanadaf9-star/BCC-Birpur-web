@@ -23,6 +23,7 @@ exports.touchSession = sessions.touchSession;
 
 exports.adminUsers = users.adminUsers;
 exports.updateStudent = users.updateStudent;
+exports.getAdmissionSignature = users.getAdmissionSignature;
 exports.updateTeacher = users.updateTeacher;
 exports.setProfilePhoto = users.setProfilePhoto;
 exports.uploadWebProfilePhoto = users.uploadWebProfilePhoto;

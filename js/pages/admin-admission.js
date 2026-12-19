@@ -5,6 +5,7 @@ import { admin, genPassword, activeClasses } from '../shared/api.js';
 import { formModal } from '../shared/forms.js';
 import { showCredentials } from '../shared/credentials.js';
 import { label } from '../core/classes.js';
+import { ROOT } from '../core/auth.js';
 import { $, $$, esc, initials, toast, empty, skeleton } from '../shared/ui.js';
 const { content } = await mountShell({
     role: 'admin',
@@ -72,7 +73,7 @@ function draw() {
         ? `<div class="table-wrap"><table class="t"><thead><tr><th>Admission no.</th><th>Student</th><th>Student ID</th><th>Class</th><th>Roll</th><th>Father</th><th>Phone</th><th>Admitted</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(s => `<tr>
     <td style="white-space:nowrap"><b>${esc(s.admission_no || '—')}</b></td><td><div style="display:flex;gap:10px;align-items:center"><span class="avatar" data-p="${esc(s.photo_path || '')}">${esc(initials(s.profiles.full_name))}</span><span style="white-space:nowrap">${esc(s.profiles.full_name)}</span></div></td>
     <td>${esc(s.profiles.login_id)}</td><td style="white-space:nowrap">${esc(label(s.class_no))}</td><td>${esc(s.roll_number || '–')}</td><td>${esc(s.father_name || '—')}</td><td>${esc(s.phone || '—')}</td><td style="white-space:nowrap">${esc(s.admitted_on || '—')}</td>
-    <td><span class="tag ${s.status === 'active' ? 'g' : s.status === 'paused' ? 'o' : 'r'}">${esc(s.status)}</span>${s.left_on ? `<div style="font-size:11px;color:var(--muted)">${esc(s.left_on)}</div>` : ''}</td><td><a class="btn ghost sm" href="students.html?class=${s.class_no}">Open</a></td></tr>`).join('')}</tbody></table></div>`
+    <td><span class="tag ${s.status === 'active' ? 'g' : s.status === 'paused' ? 'o' : 'r'}">${esc(s.status)}</span>${s.left_on ? `<div style="font-size:11px;color:var(--muted)">${esc(s.left_on)}</div>` : ''}</td><td style="white-space:nowrap"><a class="btn ghost sm" href="students.html?class=${s.class_no}">Open</a> <a class="btn ghost sm" target="_blank" rel="noopener" title="Print admission receipt" href="${ROOT}print/admission.html?class=${s.class_no}&student=${esc(s.user_id)}"><i class="fa-solid fa-print"></i></a></td></tr>`).join('')}</tbody></table></div>`
         : empty('fa-id-card', 'No admissions match.');
     $$('.avatar[data-p]').forEach(async el => {
         if (el.dataset.p) {
@@ -138,6 +139,12 @@ $('#go').onclick = () => {
             },
             { id: 'phone', label: 'Guardian phone', half: true },
             {
+                id: 'school_name',
+                label: 'School name',
+                placeholder: 'e.g. Government High School, Kochadhaman',
+                half: true
+            },
+            {
                 id: 'password',
                 label: 'Password',
                 half: true,
@@ -166,8 +173,9 @@ $('#go').onclick = () => {
                 ['Student ID', r.login_id],
                 ['Password', r.password],
                 ['Admission No', r.admission_no],
-                ['Roll No', r.roll_number]
-            ]);
+                ['Roll No', r.roll_number],
+                ...(v.school_name ? [['School', v.school_name]] : [])
+            ], { label: 'Print admission receipt', href: `${ROOT}print/admission.html?class=${Number(v.class_no)}&student=${encodeURIComponent(r.user_id)}` });
         }
     });
 };

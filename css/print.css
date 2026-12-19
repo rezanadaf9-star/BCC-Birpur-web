@@ -388,25 +388,27 @@ body {
     -webkit-text-stroke: 0;
     letter-spacing: 0;
     color: #0d0a3a;
-    font-size: 6mm;
+    font-size: 7.6mm; /* was 6mm: about 6px larger */
 }
 
+/* Values sit about 15px further right of the printed colons. The tops are raised a little so
+   the larger text still rests on the printed lines. */
 .cv .nm {
-    left: 32.3%;
-    width: 58%;
-    top: 80.9%;
+    left: 33.65%;
+    width: 56.65%;
+    top: 79.85%;
 }
 
 .cv .rl {
-    left: 24%;
-    width: 28%;
-    top: 87.5%;
+    left: 25.35%;
+    width: 26.65%;
+    top: 86.45%;
 }
 
 .cv .cl {
-    left: 76.5%;
-    width: 15%;
-    top: 87.5%;
+    left: 77.85%;
+    width: 13.65%;
+    top: 86.45%;
 }
 
 /* ---- fee receipts (black & white, 4 per page) ---- */

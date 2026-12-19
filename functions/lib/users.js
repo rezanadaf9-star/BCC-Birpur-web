@@ -129,6 +129,7 @@ async function createStudent(actor, b) {
                 mother_name: str(b.mother_name, 'Mother name', { max: 120 }),
                 dob: isoDate(b.dob, 'Date of birth'),
                 gender: ['Male', 'Female'].includes(b.gender) ? b.gender : null,
+                school_name: str(b.school_name, 'School name', { max: 160 }),
                 address: str(b.address, 'Address', { max: 300 }),
                 goal_message: null
             }
@@ -380,6 +381,7 @@ exports.updateStudent = onCall(callOpts, async request => {
         'student.mother_name': str(b.mother_name, 'Mother name', { max: 120 }),
         'student.dob': isoDate(b.dob, 'Date of birth'),
         'student.gender': ['Male', 'Female'].includes(b.gender) ? b.gender : null,
+        'student.school_name': str(b.school_name, 'School name', { max: 160 }),
         'student.address': str(b.address, 'Address', { max: 300 })
     });
     await auth.updateUser(id, { displayName: full_name });
@@ -451,4 +453,16 @@ exports.setMyGoal = onCall(callOpts, async request => {
     const text = String((request.data && request.data.text) || '').slice(0, 300);
     await db.doc(`users/${me.uid}`).update({ 'student.goal_message': text });
     return { ok: true };
+});
+
+/** Principal's signature for the admission receipt. Admin only; the image never leaves the server except through this call. */
+exports.getAdmissionSignature = onCall(callOpts, async request => {
+    await requireSession(request, ['admin']);
+    try {
+        const image = await require('node:fs/promises').readFile(require('node:path').join(__dirname, '../private-assets/principal-signature.png'));
+        return { principalSignature: image.toString('base64') };
+    } catch (error) {
+        if (error.code === 'ENOENT') return { principalSignature: null };
+        throw error;
+    }
 });

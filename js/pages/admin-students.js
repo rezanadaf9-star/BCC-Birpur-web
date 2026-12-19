@@ -66,7 +66,7 @@ if (!classNo) {
         const url = await photo(s.photo_path);
         const act = s.status === 'active';
         const avatar = url ? `<img src="${url}" alt="">` : `<span class="ph">${esc(initials(s.profiles.full_name))}</span>`;
-        const details = [['Student ID', s.profiles.login_id], ['Admission no.', s.admission_no], ['Father', s.father_name], ['Mother', s.mother_name], ['Date of birth', s.dob], ['Gender', s.gender], ['Guardian phone', s.phone], ['Admitted on', s.admitted_on], ['Left / paused on', s.left_on], ['Address', s.address]];
+        const details = [['Student ID', s.profiles.login_id], ['Admission no.', s.admission_no], ['Father', s.father_name], ['Mother', s.mother_name], ['Date of birth', s.dob], ['Gender', s.gender], ['Guardian phone', s.phone], ['School', s.school_name], ['Admitted on', s.admitted_on], ['Left / paused on', s.left_on], ['Address', s.address]];
         // Same "Student Spotlight" card as the student portal's class list (navy header, yellow tiles); staff get the extra admin details + actions below it.
         const m = modal(
             `<div class="cs-page spot-wrap"><section class="modal-card spot-card">
@@ -165,6 +165,7 @@ if (!classNo) {
                             half: true,
                             options: [['', '—'], ['Male', 'Male'], ['Female', 'Female']]
                         },
+                        { id: 'school_name', label: 'School name', value: s.school_name },
                         { id: 'address', label: 'Address', type: 'textarea', value: s.address }
                     ],
                     onSubmit: async (v, mm) => {

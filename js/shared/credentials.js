@@ -1,6 +1,6 @@
 import { modal, esc, toast } from './ui.js';
 /** Shows login details once, with Copy / Share / WhatsApp. rows = [[label,value],...] */
-export function showCredentials(title, rows) {
+export function showCredentials(title, rows, extra = null) {
     const text = [
         'Brilliant Coaching Centre (BCC)',
         ...rows.map(([l, v]) => `${l}: ${v}`),
@@ -12,6 +12,7 @@ export function showCredentials(title, rows) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" data-c><i class="fa-regular fa-copy"></i>Copy</button>
     <button class="btn ghost" data-s><i class="fa-solid fa-share-nodes"></i>Share</button>
     <a class="btn green" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}"><i class="fa-brands fa-whatsapp"></i>WhatsApp</a>
+    ${extra ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(extra.href)}"><i class="fa-solid fa-print"></i>${esc(extra.label)}</a>` : ''}
     <button class="btn ghost" data-x style="margin-left:auto">Done</button></div>`
     );
     m.querySelector('[data-c]').onclick = async () => {
