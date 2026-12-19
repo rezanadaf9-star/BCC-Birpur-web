@@ -61,3 +61,23 @@ functions/private-assets/principal-signature.png
 /docs/BCC-Security-and-Data-Protection-Report.pdf
 /docs/SECURITY-AUDIT-BEFORE.md
 /docs/SECURITY-RELEASE.md
+
+# Local copies, generated diagnostics and restricted handover inventories
+/BCC-RESTORE-*-BACKUP-*/
+/test-fixes-backup-*/
+*.pre-import-fix-*
+/hosting-live-comparison-report*.txt
+/VERIFY-LATER-NOTES*.txt
+/tests/local/*-results.json
+/tests/browser/results*.json
+/tests/browser/shots/
+/tests/load/results*.json
+/bcc-reset-*/
+/firebase-export-*/
+/firestore-export-*/
+/gha-creds-*.json
+**/.secret.local
+
+/.bcc-local-backups/
+
+/bcc-reset-deploy.cjs

@@ -1,16 +1,38 @@
 name: Deploy Firebase backend (rules, indexes, functions)
-# Manual only, so nothing is deployed by accident. Needs the repository secret FIREBASE_SERVICE_ACCOUNT
-# (a service-account JSON with the roles listed in docs/SETUP.md) and the variable FIREBASE_PROJECT_ID.
-on: { workflow_dispatch: {} }
-permissions: { contents: read, id-token: write }
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Type the production Firebase project ID
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: bcc-production-backend
+  cancel-in-progress: false
 jobs:
   deploy:
+    if: github.repository == 'rezanadaf9-star/BCC-Birpur-web' && github.ref == 'refs/heads/main' && inputs.project == 'brilliant-coaching-centr-ef15b'
+    environment: production
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm --prefix functions install
-      - uses: google-github-actions/auth@v2
-        with: { credentials_json: "${{ secrets.FIREBASE_SERVICE_ACCOUNT }}" }
-      - run: npx firebase-tools deploy --only firestore,storage,functions --project "${{ vars.FIREBASE_PROJECT_ID }}" --non-interactive
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix functions ci --ignore-scripts
+      - run: node --test tests/local/handover-security.test.js
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: ${{ vars.BCC_WIF_PROVIDER }}
+          service_account: ${{ vars.BCC_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: brilliant-coaching-centr-ef15b
+      - run: ./node_modules/.bin/firebase deploy --only firestore,storage,functions --project brilliant-coaching-centr-ef15b --non-interactive

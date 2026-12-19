@@ -1,6 +1,6 @@
 'use strict';
 // Secure file access tests. Run:  node tests/local/private-files.test.js
-// Runs the real readPrivateFile / saveContent code against an in-memory fake (no network, no emulator). Storage is a small stub.
+// Runs the real readContentFile / saveContent code against an in-memory fake (no network, no emulator). Storage is a small stub.
 // LOCAL ONLY: it cannot prove the Storage Rules or the live Firebase project; those need the emulator suites (npm run test:rules / test:functions).
 const assert = require('assert');
 const F = require('./fake-firebase').install();
@@ -12,7 +12,7 @@ admin.storage = () => ({ bucket: () => ({ file: name => ({
     download: async () => [store.get(name)],
     exists: async () => [store.has(name)], setMetadata: async () => {}
 }) }) });
-const { readPrivateFile } = require('../../functions/lib/private-files');
+const { readContentFile } = require('../../functions/lib/private-files');
 const { parseTarget } = require('../../functions/lib/private-access');
 const C = require('../../functions/lib/content');
 const results = [];
@@ -24,13 +24,13 @@ async function t(group, scenario, expected, fn) {
 }
 const code = async p => { try { await p; } catch (e) { return e.code; } return 'allowed'; };
 const roles = {}; // uid -> role: a real ID token always carries the role claim set at sign-in
-const open = (uid, path, bucket = 'bcc-content', token = {}) => readPrivateFile({ auth: uid ? { uid, token: { role: roles[uid], bsid: 's-' + uid, ...token } } : undefined, data: { bucket, path } });
+const open = (uid, path, bucket = 'bcc-content', token = {}) => readContentFile({ auth: uid ? { uid, token: { role: roles[uid], bsid: 's-' + uid, ...token } } : undefined, data: { path: bucket + "/" + path } });
 const user = (uid, o, sessionRevoked = false) => (roles[uid] = o.role, Promise.all([db.doc('users/' + uid).set({ full_name: uid, login_id: uid, is_active: true, ...o }), db.doc(`users/${uid}/sessions/s-${uid}`).set({ platform: 'web', revoked_at: sessionRevoked ? '2026-12-01' : null })]));
 const file = (name, text = 'hello') => store.set(name, Buffer.from(text));
 
 (async () => {
     for (const n of [9, 10, 11]) {
-        await db.doc('classes/' + n).set({ class_no: n, is_active: true, features: { notes: true } });
+        await db.doc('classes/' + n).set({ class_no: n, is_active: true, features: { notes: true, homework: true } });
         for (const type of ['notes', 'homework']) { file(`bcc-content/${type}/${n}/f${n}.pdf`, `${type}-${n}`); await db.doc(`${type}/${type}${n}`).set({ class_no: n, file_path: `${type}/${n}/f${n}.pdf` }); }
     }
     file('bcc-content/notes/10/w.docx.json', '{}'); await db.doc('notes/w10').set({ class_no: 10, file_path: 'notes/10/w.docx' });
@@ -54,9 +54,9 @@ const file = (name, text = 'hello') => store.set(name, Buffer.from(text));
     await t('Student', 'Removed student (profile deleted) is denied', 'denied', async () => { roles.gone = 'student'; await db.doc('users/gone/sessions/s-gone').set({ revoked_at: null }); assert.notEqual(await code(open('gone', 'notes/10/f10.pdf')), 'allowed'); });
     await t('Student', 'Student with a revoked session is denied', 'unauthenticated', async () => assert.equal(await code(open('sRev', 'notes/10/f10.pdf')), 'unauthenticated'));
     await t('Student', 'Notes switched off for the class are denied (homework still opens)', 'denied / allowed', async () => {
-        await db.doc('classes/10').update({ features: { notes: false } });
+        await db.doc('classes/10').update({ features: { notes: false, homework: true } });
         assert.equal(await code(open('s10', 'notes/10/f10.pdf')), 'permission-denied'); await ok('s10', 'homework/10/f10.pdf', 'homework-10');
-        await db.doc('classes/10').update({ features: { notes: true } });
+        await db.doc('classes/10').update({ features: { notes: true, homework: true } });
     });
     await t('Student', 'An unpublished (orphan) upload cannot be opened, even by its own class', 'permission-denied', async () => assert.equal(await code(open('s10', 'homework/10/orphan.pdf')), 'permission-denied'));
     await t('Student', 'A claim saying class 9 does not help: the class comes from Firestore', 'permission-denied', async () => assert.equal(await code(open('s10', 'notes/9/f9.pdf', 'bcc-content', { classNo: 9, role: 'student' })), 'permission-denied'));
@@ -70,10 +70,10 @@ const file = (name, text = 'hello') => store.set(name, Buffer.from(text));
     await t('Admin', 'A student whose token claims role=admin is denied (role comes from the profile)', 'permission-denied', async () => assert.equal(await code(open('fakeAdm', 'notes/9/f9.pdf', 'bcc-content', { role: 'admin' })), 'permission-denied'));
     await t('Admin', 'Signing in with the ID "admin" grants nothing: only the stored admin role does', 'a student is denied', async () => { await user('admin', { role: 'student', student: { class_no: 10 } }); assert.equal(await code(open('admin', 'notes/9/f9.pdf')), 'permission-denied'); });
     await t('Anonymous', 'Unauthenticated user is denied', 'unauthenticated', async () => assert.equal(await code(open(null, 'notes/10/f10.pdf')), 'unauthenticated'));
-    await t('Anonymous', 'A token without a session id (bsid) is denied', 'unauthenticated', async () => assert.equal(await code(readPrivateFile({ auth: { uid: 's10', token: {} }, data: { bucket: 'bcc-content', path: 'notes/10/f10.pdf' } })), 'unauthenticated'));
-    await t('Paths', 'Traversal, other folders and odd names are refused', 'invalid-argument', async () => {
-        for (const [b, p] of [['bcc-content', 'notes/10/../9/f9.pdf'], ['bcc-content', 'student-photos/x.jpg'], ['bcc-content', 'notes/0/f.pdf'], ['bcc-content', 'notes/10/f.exe'], ['site-public', 'a.jpg'], ['bcc-content', 'notes/10//f.pdf']])
-            assert.equal(await code(open('adm', p, b)), 'invalid-argument', b + '/' + p);
+    await t('Anonymous', 'A token without a session id (bsid) is denied', 'unauthenticated', async () => assert.equal(await code(readContentFile({ auth: { uid: 's10', token: {} }, data: { path: 'bcc-content/notes/10/f10.pdf' } })), 'unauthenticated'));
+    await t('Paths', 'Traversal, other folders and odd names are refused', 'invalid-argument or permission-denied', async () => {
+        for (const [b, p] of [['bcc-content', 'notes/10/../9/f9.pdf'], ['bcc-content', 'student-photos/x.jpg'], ['bcc-content', 'notes/13/f.pdf'], ['bcc-content', 'notes/10/f.exe'], ['site-public', 'a.jpg'], ['bcc-content', 'notes/10//f.pdf']])
+            assert.equal(await code(open('adm', p, b)), p.includes('..') ? 'invalid-argument' : 'permission-denied', b + '/' + p);
         assert.equal(parseTarget('bcc-content', 'notes/10/f10.pdf').classNo, 10);
     });
     await t('Files', 'Missing object -> not-found; oversize object is refused', 'not-found / failed-precondition', async () => {

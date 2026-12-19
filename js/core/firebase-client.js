@@ -8,6 +8,7 @@ import { getStorage } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-
 import { initializeAppCheck, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
 import { CONFIG } from '../config.js';
 
+const checkedApps = new WeakSet();
 const SLOT_KEY = 'bcc-slot';
 export let slot = localStorage.getItem(SLOT_KEY) || 'acct-0';
 export let app,
@@ -18,15 +19,15 @@ export let app,
 
 function open(name) {
     const a = getApps().find(x => x.name === name) || initializeApp(CONFIG.FIREBASE, name);
-    if (CONFIG.APP_CHECK_SITE_KEY && !a.__bccAppCheck) {
+    if (CONFIG.APP_CHECK_SITE_KEY && !checkedApps.has(a)) {
         try {
             initializeAppCheck(a, {
                 provider: new ReCaptchaV3Provider(CONFIG.APP_CHECK_SITE_KEY),
                 isTokenAutoRefreshEnabled: true
             });
-            a.__bccAppCheck = true;
+            checkedApps.add(a);
         } catch {
-            /* already initialised */
+            console.warn('[BCC] App Check initialization failed. Check site registration and browser policy.');
         }
     }
     return a;

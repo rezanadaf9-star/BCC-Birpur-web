@@ -144,3 +144,15 @@ exports.classStudents = dashboard.classStudents;
 
 exports.publicResults = require('./lib/public-results').publicResults;
 exports.boardResults = require('./lib/public-results').boardResults;
+
+// Metadata changes do not re-trigger an object-finalized event.
+const { onObjectFinalized } = require('firebase-functions/v2/storage');
+const downloadTokens = require('./lib/download-tokens');
+exports.protectPrivateUpload = onObjectFinalized({
+    region: require('./lib/common').REGION, maxInstances: 3, retry: true
+}, async ({ data }) => {
+    if (!downloadTokens.isPrivate(data.name)) return;
+    const bucket = require('firebase-admin').storage().bucket();
+    if (data.bucket !== bucket.name) return;
+    await downloadTokens.protect(bucket.file(data.name), true);
+});

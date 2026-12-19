@@ -41,23 +41,27 @@ async function reserveLoginId(loginId) {
     }
 }
 
+// Opt in only after provisioning the separate Identity Toolkit key in Secret Manager.
+const dedicatedKey = process.env.BCC_USE_AUTH_SECRET === 'true';
+const adminUserOptions = dedicatedKey ? { ...callOpts, secrets: ['BCC_AUTH_API_KEY'] } : callOpts;
+
 async function verifyAdminPassword(email, password) {
-    const key = process.env.WEB_API_KEY;
+    const key = dedicatedKey ? process.env.BCC_AUTH_API_KEY : process.env.WEB_API_KEY;
     if (!key)
-        throw new HttpsError('failed-precondition', 'The server is missing WEB_API_KEY (see docs/SETUP.md).');
+        throw new HttpsError('failed-precondition', 'The server verification key is unavailable.');
     const r = await fetch(
         `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(key)}`,
         {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                ...(process.env.ALLOWED_ORIGINS
+                ...(!dedicatedKey && process.env.ALLOWED_ORIGINS
                     ? { Referer: process.env.ALLOWED_ORIGINS.split(',')[0].trim() + '/' }
                     : {})
             },
             body: JSON.stringify({ email, password, returnSecureToken: false })
         }
-    ); // Referer lets this work even if the web key is restricted to your websites
+    );
     return r.ok;
 }
 
@@ -338,7 +342,7 @@ async function setTeacherClasses(actor, b) {
     return { ok: true, relogin: true };
 }
 
-exports.adminUsers = onCall(callOpts, async request => {
+exports.adminUsers = onCall(adminUserOptions, async request => {
     const me = await requireSession(request, ['admin']);
     const b = request.data || {};
     if (b.action === 'set-status') return setStatus(me.uid, b);
