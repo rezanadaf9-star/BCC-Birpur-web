@@ -393,22 +393,24 @@ function renderMathInElement(element) {
     .catch((error) => console.error("MathJax rendering error:", error));
 }
 
-
 /* Align the logo with the actual FIRST rendered line, not the response box.
    Different first elements (p, headings, lists, math) have different margins. */
 function alignMyelinAvatarToFirstLine(messageElement) {
   if (!messageElement || !messageElement.isConnected) return;
-  const avatar = messageElement.querySelector('.message-avatar');
-  const content = messageElement.querySelector('.message-content');
+  const avatar = messageElement.querySelector(".message-avatar");
+  const content = messageElement.querySelector(".message-content");
   if (!avatar || !content) return;
-  avatar.style.setProperty('margin-top', '0px', 'important');
-  messageElement.style.setProperty('align-items', 'flex-start', 'important');
+  avatar.style.setProperty("margin-top", "0px", "important");
+  messageElement.style.setProperty("align-items", "flex-start", "important");
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.textContent.trim() || node.parentElement?.closest('script, style'))
+      if (
+        !node.textContent.trim() ||
+        node.parentElement?.closest("script, style")
+      )
         return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
-    }
+    },
   });
   const firstText = walker.nextNode();
   let lineTop, lineHeight;
@@ -419,7 +421,8 @@ function alignMyelinAvatarToFirstLine(messageElement) {
     range.setEnd(firstText, Math.min(start + 1, firstText.length));
     const rect = range.getBoundingClientRect();
     const style = getComputedStyle(firstText.parentElement);
-    lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+    lineHeight =
+      parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
     lineTop = rect.top;
     lineHeight = rect.height || lineHeight;
   } else {
@@ -427,14 +430,20 @@ function alignMyelinAvatarToFirstLine(messageElement) {
     if (!first) return;
     const rect = first.getBoundingClientRect();
     lineTop = rect.top;
-    lineHeight = Math.min(rect.height, parseFloat(getComputedStyle(first).lineHeight) || 24);
+    lineHeight = Math.min(
+      rect.height,
+      parseFloat(getComputedStyle(first).lineHeight) || 24,
+    );
   }
   const rowTop = messageElement.getBoundingClientRect().top;
   const avatarHeight = avatar.getBoundingClientRect().height;
   if (!avatarHeight || !Number.isFinite(lineTop)) return;
   // Align logo CENTER with the first line's center, for every response format.
-  const offset = Math.max(0, lineTop - rowTop + lineHeight / 2 - avatarHeight / 2);
-  avatar.style.setProperty('margin-top', `${offset}px`, 'important');
+  const offset = Math.max(
+    0,
+    lineTop - rowTop + lineHeight / 2 - avatarHeight / 2,
+  );
+  avatar.style.setProperty("margin-top", `${offset}px`, "important");
 }
 
 async function addAIMessageWithAnimation(fullHTML, onComplete) {
@@ -491,11 +500,11 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
   });
   applyHindiFont(contentContainer);
   // First response block has no extra top gap; later blocks keep their spacing.
-  const firstResponseBlock = Array.from(contentContainer.children).find(el =>
-    !el.matches('script, style')
+  const firstResponseBlock = Array.from(contentContainer.children).find(
+    (el) => !el.matches("script, style"),
   );
   if (firstResponseBlock) {
-    firstResponseBlock.style.setProperty('margin-top', '0px', 'important');
+    firstResponseBlock.style.setProperty("margin-top", "0px", "important");
   }
 
   // Keep the answer hidden until any explicitly authored MathJax is fully typeset.
@@ -656,9 +665,17 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
   messageElement.style.visibility = "visible";
   alignMyelinAvatarToFirstLine(messageElement);
   requestAnimationFrame(() => alignMyelinAvatarToFirstLine(messageElement));
-  if (document.fonts?.ready) document.fonts.ready.then(() => alignMyelinAvatarToFirstLine(messageElement));
+  if (document.fonts?.ready)
+    document.fonts.ready.then(() =>
+      alignMyelinAvatarToFirstLine(messageElement),
+    );
   const avatarImage = messageElement.querySelector(".message-avatar img");
-  if (avatarImage && !avatarImage.complete) avatarImage.addEventListener("load", () => alignMyelinAvatarToFirstLine(messageElement), { once: true });
+  if (avatarImage && !avatarImage.complete)
+    avatarImage.addEventListener(
+      "load",
+      () => alignMyelinAvatarToFirstLine(messageElement),
+      { once: true },
+    );
   requestAnimationFrame(() => {
     const bodyRect = aiChatBody.getBoundingClientRect();
     const messageRect = messageElement.getBoundingClientRect();
@@ -790,7 +807,7 @@ function matchesDemoPhrase(message, phrase) {
   while (index !== -1) {
     const before = index === 0 ? "" : message[index - 1];
     const after = message[index + needle.length] || "";
-    const isWord = c => /[\p{L}\p{N}]/u.test(c);
+    const isWord = (c) => /[\p{L}\p{N}]/u.test(c);
     if ((!before || !isWord(before)) && (!after || !isWord(after))) return true;
     index = message.indexOf(needle, index + 1);
   }
@@ -1098,7 +1115,6 @@ function generateDemoResponse(userMessage) {
   }
   // END MYELIN SIX SCIENCE TOPICS
 
-
   // ============================================================
   // 100 GENERAL AI QUESTIONS & ANSWERS
   // ============================================================
@@ -1113,13 +1129,19 @@ function generateDemoResponse(userMessage) {
   }
 
   // 2. How are you?
-  if (matchesDemoPhrase(message, "how are you") || matchesDemoPhrase(message, "how r u")) {
+  if (
+    matchesDemoPhrase(message, "how are you") ||
+    matchesDemoPhrase(message, "how r u")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>I'm doing well and ready to help. What would you like to know?</p>`;
   }
 
   // 3. Who are you?
-  if (matchesDemoPhrase(message, "who are you") || matchesDemoPhrase(message, "what are you")) {
+  if (
+    matchesDemoPhrase(message, "who are you") ||
+    matchesDemoPhrase(message, "what are you")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>My name is <strong>Myelin AI</strong>. I am an <strong>AI assistant</strong> designed to answer questions, explain concepts, help with learning, and assist with a variety of tasks.</p>`;
   }
@@ -1146,7 +1168,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // 5. Are you AI?
-  if (matchesDemoPhrase(message, "are you ai") || matchesDemoPhrase(message, "are you an ai")) {
+  if (
+    matchesDemoPhrase(message, "are you ai") ||
+    matchesDemoPhrase(message, "are you an ai")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>Yes. I am an <strong>Artificial Intelligence (AI)</strong> assistant.</p>`;
   }
@@ -1185,13 +1210,19 @@ function generateDemoResponse(userMessage) {
   }
 
   // 10. Can you help me?
-  if (matchesDemoPhrase(message, "can you help me") || matchesDemoPhrase(message, "help me")) {
+  if (
+    matchesDemoPhrase(message, "can you help me") ||
+    matchesDemoPhrase(message, "help me")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>Yes. Tell me the problem or task, and I'll help you work through it.</p>`;
   }
 
   // 11. Thank you
-  if (matchesDemoPhrase(message, "thank you") || matchesDemoPhrase(message, "thanks")) {
+  if (
+    matchesDemoPhrase(message, "thank you") ||
+    matchesDemoPhrase(message, "thanks")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>You're welcome! 👍</p>`;
   }
@@ -1247,7 +1278,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // 19. What is C++?
-  if (matchesDemoPhrase(message, "what is c++") || matchesDemoPhrase(message, "what is cpp")) {
+  if (
+    matchesDemoPhrase(message, "what is c++") ||
+    matchesDemoPhrase(message, "what is cpp")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p><strong>C++</strong> is a powerful general-purpose programming language commonly used for systems programming, competitive programming, game development, and performance-intensive applications.</p>`;
   }
@@ -1367,7 +1401,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // 35. What is an API?
-  if (matchesDemoPhrase(message, "what is an api") || matchesDemoPhrase(message, "what are apis")) {
+  if (
+    matchesDemoPhrase(message, "what is an api") ||
+    matchesDemoPhrase(message, "what are apis")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>An <strong>API (Application Programming Interface)</strong> allows different software systems to communicate with each other.</p>`;
   }
@@ -1421,13 +1458,19 @@ function generateDemoResponse(userMessage) {
   }
 
   // 43. What is CPU?
-  if (matchesDemoPhrase(message, "what is cpu") || matchesDemoPhrase(message, "what does cpu do")) {
+  if (
+    matchesDemoPhrase(message, "what is cpu") ||
+    matchesDemoPhrase(message, "what does cpu do")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>The <strong>CPU (Central Processing Unit)</strong> executes instructions and performs calculations required by computer programs.</p>`;
   }
 
   // 44. What is GPU?
-  if (matchesDemoPhrase(message, "what is gpu") || matchesDemoPhrase(message, "what does gpu do")) {
+  if (
+    matchesDemoPhrase(message, "what is gpu") ||
+    matchesDemoPhrase(message, "what does gpu do")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>A <strong>GPU (Graphics Processing Unit)</strong> is specialized hardware designed to perform many calculations in parallel, especially useful for graphics and AI workloads.</p>`;
   }
@@ -1686,7 +1729,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // 77. What is a resume?
-  if (matchesDemoPhrase(message, "what is a resume") || matchesDemoPhrase(message, "what is cv")) {
+  if (
+    matchesDemoPhrase(message, "what is a resume") ||
+    matchesDemoPhrase(message, "what is cv")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p>A <strong>resume</strong> is a concise document presenting your education, skills, experience, projects, and achievements for a job or internship.</p>`;
   }
@@ -1740,7 +1786,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // 84. What is money?
-  if (message === "what is money" || matchesDemoPhrase(message, "what is money")) {
+  if (
+    message === "what is money" ||
+    matchesDemoPhrase(message, "what is money")
+  ) {
     skipThinkingForCurrentResponse = true;
     return `<p><strong>Money</strong> is a medium of exchange, a unit for measuring value, and a store of value used to facilitate economic transactions.</p>`;
   }
@@ -1957,7 +2006,8 @@ function generateDemoResponse(userMessage) {
 
   if (
     message.length < 25 &&
-    (matchesDemoPhrase(message, "chemistry") || matchesDemoPhrase(message, "chemical"))
+    (matchesDemoPhrase(message, "chemistry") ||
+      matchesDemoPhrase(message, "chemical"))
   ) {
     skipThinkingForCurrentResponse = true;
     return `
@@ -2566,14 +2616,38 @@ function generateDemoResponse(userMessage) {
   // 4. ब्रेटन वुड्स सम्मेलन
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "ब्रेटन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था") ||
-    matchesDemoPhrase(message, "बेटेन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था") ||
-    matchesDemoPhrase(message, "breton woods sammelan ka mukhya uddeshya kya tha") ||
-    matchesDemoPhrase(message, "bretton woods sammelan ka mukhya uddeshya kya tha") ||
-    matchesDemoPhrase(message, "bretton wood sammelan ka mukhya uddeshya kya tha") ||
-    matchesDemoPhrase(message, "bretton woods conference ka main purpose kya tha") ||
-    matchesDemoPhrase(message, "braton woods sammelan ka mukhya uddeshya kya tha") ||
-    matchesDemoPhrase(message, "bratton woods conference ka main purpose kya tha")
+    matchesDemoPhrase(
+      message,
+      "ब्रेटन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "बेटेन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "breton woods sammelan ka mukhya uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bretton woods sammelan ka mukhya uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bretton wood sammelan ka mukhya uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bretton woods conference ka main purpose kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "braton woods sammelan ka mukhya uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bratton woods conference ka main purpose kya tha",
+    )
   ) {
     return `
     <h2>ब्रेटन वुड्स सम्मेलन</h2>
@@ -2622,12 +2696,21 @@ function generateDemoResponse(userMessage) {
   // --------------------------------------------------------
 
   if (
-    matchesDemoPhrase(message, "1929 के आर्थिक संकट के कारणों को संक्षेप में स्पष्ट करें") ||
+    matchesDemoPhrase(
+      message,
+      "1929 के आर्थिक संकट के कारणों को संक्षेप में स्पष्ट करें",
+    ) ||
     matchesDemoPhrase(message, "1929 की आर्थिक महामंदी के कारण") ||
     matchesDemoPhrase(message, "1929 ki aarthik mandi ke karan") ||
-    matchesDemoPhrase(message, "1929 ke aarthik sankat ke karanon ko sanchhep mein spasht karein") ||
+    matchesDemoPhrase(
+      message,
+      "1929 ke aarthik sankat ke karanon ko sanchhep mein spasht karein",
+    ) ||
     matchesDemoPhrase(message, "1929 ki aarthik mahamandi ke karan") ||
-    matchesDemoPhrase(message, "1929 ke arthik sankat ke karanon ko spasht karein")
+    matchesDemoPhrase(
+      message,
+      "1929 ke arthik sankat ke karanon ko spasht karein",
+    )
   ) {
     return `
     <h2>1929 की आर्थिक महामंदी के कारण</h2>
@@ -2690,15 +2773,24 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "औद्योगिक क्रांति ने किस प्रकार विश्व बाजार के स्वरूप को विस्तृत किया",
     ) ||
-    matchesDemoPhrase(message, "औद्योगिक क्रांति ने विश्व बाजार को कैसे विस्तृत किया") ||
+    matchesDemoPhrase(
+      message,
+      "औद्योगिक क्रांति ने विश्व बाजार को कैसे विस्तृत किया",
+    ) ||
     message.includes(
       "audyogik kranti ne kis prakar vishva bazar ke swaroop ko vistarit kiya",
     ) ||
     message.includes(
       "audyogik kranti ne kis parkar vishva bazar ke swaroop ko vistarit kiya",
     ) ||
-    matchesDemoPhrase(message, "industrial kranti ne world market ko kaise badhaya") ||
-    matchesDemoPhrase(message, "audyokik kranti ne vishva bazar ko kaise vistarit kiya")
+    matchesDemoPhrase(
+      message,
+      "industrial kranti ne world market ko kaise badhaya",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "audyokik kranti ne vishva bazar ko kaise vistarit kiya",
+    )
   ) {
     return `
     <h2>औद्योगिक क्रांति और विश्व बाजार</h2>
@@ -2775,15 +2867,24 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "भूमंडलीकरण में बहुराष्ट्रीय कंपनियों के योगदान को स्पष्ट करें",
     ) ||
-    matchesDemoPhrase(message, "भूमंडलीकरण में बहुराष्ट्रीय कंपनियों का योगदान") ||
+    matchesDemoPhrase(
+      message,
+      "भूमंडलीकरण में बहुराष्ट्रीय कंपनियों का योगदान",
+    ) ||
     message.includes(
       "bhumandalikaran mein bahurashtriya kampaniyon ke yogdan ko spasht karein",
     ) ||
     message.includes(
       "bhumandalikaran mein bahuraashtriya companiyon ke yogdan ko spasht karein",
     ) ||
-    matchesDemoPhrase(message, "globalization mein multinational companies ka yogdan") ||
-    matchesDemoPhrase(message, "bhumandalikaran mein bahurashtriya companiyon ka yogdan")
+    matchesDemoPhrase(
+      message,
+      "globalization mein multinational companies ka yogdan",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bhumandalikaran mein bahurashtriya companiyon ka yogdan",
+    )
   ) {
     return `
     <h2>भूमंडलीकरण में बहुराष्ट्रीय कंपनियों का योगदान</h2>
@@ -2860,11 +2961,23 @@ function generateDemoResponse(userMessage) {
   // 11. शहरी सामाजिक बदलाव
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "शहरी जीवन में किस प्रकार के सामाजिक बदलाव आए") ||
+    matchesDemoPhrase(
+      message,
+      "शहरी जीवन में किस प्रकार के सामाजिक बदलाव आए",
+    ) ||
     matchesDemoPhrase(message, "शहरीकरण के साथ सामाजिक बदलाव") ||
-    matchesDemoPhrase(message, "shahri jeevan mein kis prakar ke samajik badlav aaye") ||
-    matchesDemoPhrase(message, "shahari jeevan mein kis prakar ke samajik badlav aaye") ||
-    matchesDemoPhrase(message, "shahri jeevan mein kis parkar ke samajik badlao aaye") ||
+    matchesDemoPhrase(
+      message,
+      "shahri jeevan mein kis prakar ke samajik badlav aaye",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "shahari jeevan mein kis prakar ke samajik badlav aaye",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "shahri jeevan mein kis parkar ke samajik badlao aaye",
+    ) ||
     matchesDemoPhrase(message, "shahrikaran ke sath samajik badlav") ||
     matchesDemoPhrase(message, "shahrikaran ke sath samajik badlao")
   ) {
@@ -3003,7 +3116,10 @@ function generateDemoResponse(userMessage) {
       "shaharon ki vikas ki prishthbhoomi evam uski prakriya par prakash dalein",
     ) ||
     matchesDemoPhrase(message, "shaharon ka vikas kaise hua") ||
-    matchesDemoPhrase(message, "shaharon ke vikas ki prishthbhoomi aur prakriya")
+    matchesDemoPhrase(
+      message,
+      "shaharon ke vikas ki prishthbhoomi aur prakriya",
+    )
   ) {
     return `
     <h2>शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया</h2>
@@ -3267,7 +3383,10 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "18th shatabdi mein bharat ke mukhya udyog kaun kaun se the",
     ) ||
-    matchesDemoPhrase(message, "atharahvin shatabdi mein bharat ke mukhya udyog")
+    matchesDemoPhrase(
+      message,
+      "atharahvin shatabdi mein bharat ke mukhya udyog",
+    )
   ) {
     return `
     <h2>अठारहवीं शताब्दी में भारत के मुख्य उद्योग</h2>
@@ -3355,16 +3474,28 @@ function generateDemoResponse(userMessage) {
   // 24. कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें।") ||
-    matchesDemoPhrase(message, "कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें") ||
+    matchesDemoPhrase(
+      message,
+      "कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें",
+    ) ||
     message.includes(
       "kutir udyog ke mahatva aur upyogita par prakash daalein",
     ) ||
-    matchesDemoPhrase(message, "kutir udyog ke mahatva aur upyogita par prakas dalein") ||
+    matchesDemoPhrase(
+      message,
+      "kutir udyog ke mahatva aur upyogita par prakas dalein",
+    ) ||
     message.includes(
       "kutir udyog ke mahatva aur upyogita par prakash dalein",
     ) ||
-    matchesDemoPhrase(message, "kutir udyog ke mahatva aur upyogita par prakas daalein")
+    matchesDemoPhrase(
+      message,
+      "kutir udyog ke mahatva aur upyogita par prakas daalein",
+    )
   ) {
     return `
   <ol><li>सस्ता मजदूर उपलब्ध था।</li><li>मशीनों की तुलना में कम पूँजी लगती थी।</li><li>अनियमित माँग के अनुसार उत्पादन घटाया-बढ़ाया जा सकता था।</li><li>कुछ विशेष वस्तुएँ हाथ से ही बनती थीं।</li><li>कुलीन वर्ग हाथ से बने सामान पसंद करता था।</li></ol>
@@ -3592,8 +3723,14 @@ function generateDemoResponse(userMessage) {
   // 33. असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें।") ||
-    matchesDemoPhrase(message, "असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें") ||
+    matchesDemoPhrase(
+      message,
+      "असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें",
+    ) ||
     message.includes(
       "asahyog aandolan ke karan evam parinaam ka varnan karein",
     ) ||
@@ -3603,7 +3740,10 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "asahyog aandolan ke karan evam parinam ka varnan karein",
     ) ||
-    matchesDemoPhrase(message, "asahyog aandolan ke karan avam parinaam ka varnan karein")
+    matchesDemoPhrase(
+      message,
+      "asahyog aandolan ke karan avam parinaam ka varnan karein",
+    )
   ) {
     return `
   <h3>कारण</h3><ol><li>स्वराज्य की माँग</li><li>रॉलेट एक्ट का विरोध</li><li>जलियाँवाला बाग हत्याकांड</li><li>खिलाफत आंदोलन</li></ol><h3>परिणाम</h3><ol><li>राष्ट्रीय एकता बढ़ी।</li><li>राष्ट्रीय शिक्षण संस्थाएँ बनीं।</li><li>विदेशी वस्तुओं के बहिष्कार से ब्रिटिश व्यापार को नुकसान हुआ।</li><li>स्वदेशी और चरखे का प्रयोग बढ़ा।</li><li>कांग्रेस और गांधीजी का प्रभाव बढ़ा।</li></ol>
@@ -3614,16 +3754,28 @@ function generateDemoResponse(userMessage) {
   // 34. सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें।") ||
-    matchesDemoPhrase(message, "सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें") ||
+    matchesDemoPhrase(
+      message,
+      "सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें",
+    ) ||
     message.includes(
       "savinay avagya aandolan ke karanon ki vivechana karein",
     ) ||
-    matchesDemoPhrase(message, "savinay avagya aandolan ke karanon ki vivechna karein") ||
+    matchesDemoPhrase(
+      message,
+      "savinay avagya aandolan ke karanon ki vivechna karein",
+    ) ||
     message.includes(
       "savinay avagya aaandolan ke karanon ki vivechana karein",
     ) ||
-    matchesDemoPhrase(message, "savinay avagya aandolan ke karanon ki vivechna karein")
+    matchesDemoPhrase(
+      message,
+      "savinay avagya aandolan ke karanon ki vivechna karein",
+    )
   ) {
     return `
   <ol><li>साइमन कमीशन का विरोध।</li><li>1929 की आर्थिक मंदी का प्रभाव।</li><li>समाजवादी विचारों का बढ़ता प्रभाव।</li><li>क्रांतिकारी आंदोलनों का उभार।</li><li>पूर्ण स्वराज्य की माँग।</li><li>सरकार द्वारा गांधीजी की मांगें स्वीकार न करना।</li></ol>
@@ -3708,9 +3860,18 @@ function generateDemoResponse(userMessage) {
   if (
     matchesDemoPhrase(message, "बिहार में किसान आंदोलन पर एक टिप्पणी लिखें।") ||
     matchesDemoPhrase(message, "बिहार में किसान आंदोलन पर एक टिप्पणी लिखें") ||
-    matchesDemoPhrase(message, "bihar mein kisan aandolan par ek tippani likhein") ||
-    matchesDemoPhrase(message, "bihar mein kisan andolan par ek tippani likhein") ||
-    matchesDemoPhrase(message, "bihar mein kisan aaandolan par ek tippani likhein") ||
+    matchesDemoPhrase(
+      message,
+      "bihar mein kisan aandolan par ek tippani likhein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bihar mein kisan andolan par ek tippani likhein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bihar mein kisan aaandolan par ek tippani likhein",
+    ) ||
     matchesDemoPhrase(message, "bihar me kisan aandolan par ek tippani likhein")
   ) {
     return `
@@ -3722,8 +3883,14 @@ function generateDemoResponse(userMessage) {
   // 39. स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें।") ||
-    matchesDemoPhrase(message, "स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें") ||
+    matchesDemoPhrase(
+      message,
+      "स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें",
+    ) ||
     message.includes(
       "swaraj party ki sthapna aur uddeshya ki vivechana karein",
     ) ||
@@ -3733,7 +3900,10 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "swaraj party ki sthapana aur uddeshya ki vivechana karein",
     ) ||
-    matchesDemoPhrase(message, "swaraj party ki sthapna aur uddeshya ki vivechna karein")
+    matchesDemoPhrase(
+      message,
+      "swaraj party ki sthapna aur uddeshya ki vivechna karein",
+    )
   ) {
     return `
   <p>चितरंजन दास और मोतीलाल नेहरू ने 1923 में स्वराज दल की स्थापना की।</p><h3>उद्देश्य</h3><p>चुनाव लड़कर विधान परिषदों में पहुँचना और सरकार के गलत निर्णयों का विरोध करना।</p><h3>उपलब्धियाँ</h3><ol><li>1923 के चुनाव में केंद्रीय विधान परिषद में 42 सीटें मिलीं।</li><li>मध्य प्रदेश में बहुमत मिला।</li><li>कई सरकारी प्रस्तावों का विरोध किया गया।</li></ol>
@@ -3746,9 +3916,18 @@ function generateDemoResponse(userMessage) {
   if (
     matchesDemoPhrase(message, "चंपारण सत्याग्रह का संक्षिप्त विवरण दें।") ||
     matchesDemoPhrase(message, "चंपारण सत्याग्रह का संक्षिप्त विवरण दें") ||
-    matchesDemoPhrase(message, "champaran satyagraha ka sankshipt vivaran dein") ||
-    matchesDemoPhrase(message, "champaran satyagrah ka sankshipt vivaran dein") ||
-    matchesDemoPhrase(message, "champaran satyagrah ka sankshipt vivaran dein") ||
+    matchesDemoPhrase(
+      message,
+      "champaran satyagraha ka sankshipt vivaran dein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "champaran satyagrah ka sankshipt vivaran dein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "champaran satyagrah ka sankshipt vivaran dein",
+    ) ||
     matchesDemoPhrase(message, "camparan satyagrah ka sanksipt vivaran dein")
   ) {
     return `
@@ -3775,12 +3954,30 @@ function generateDemoResponse(userMessage) {
   // 42. ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना क्यों हुई?
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना क्यों हुई?") ||
-    matchesDemoPhrase(message, "ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना क्यों हुई") ||
-    matchesDemoPhrase(message, "all india trade union congress ki sthapna kyon hui") ||
-    matchesDemoPhrase(message, "all india trade union congress ki sthapna kyu hui") ||
-    matchesDemoPhrase(message, "all india trade union congress ki sthapna kyo hui") ||
-    matchesDemoPhrase(message, "all india trade union congress ki sthapana kyon hui")
+    matchesDemoPhrase(
+      message,
+      "ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना क्यों हुई?",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना क्यों हुई",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "all india trade union congress ki sthapna kyon hui",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "all india trade union congress ki sthapna kyu hui",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "all india trade union congress ki sthapna kyo hui",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "all india trade union congress ki sthapana kyon hui",
+    )
   ) {
     return `
   ऑल इंडिया ट्रेड यूनियन कांग्रेस की स्थापना 1920 में मजदूरों को संगठित करने और उनके अधिकारों तथा हितों की रक्षा के लिए हुई। इसके प्रथम अध्यक्ष लाला लाजपत राय थे।
@@ -3839,15 +4036,42 @@ function generateDemoResponse(userMessage) {
   // 45. हिन्द-चीन में उपनिवेश स्थापना का उद्देश्य क्या था?
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "हिन्द-चीन में उपनिवेश स्थापना का उद्देश्य क्या था?") ||
-    matchesDemoPhrase(message, "हिन्दचीन में उपनिवेश स्थापना का उद्देश्य क्या था") ||
-    matchesDemoPhrase(message, "hind-china mein upnivesh sthapna ka uddeshya kya tha") ||
-    matchesDemoPhrase(message, "hindchina mein upnives stapna ka uddesya kya tha") ||
-    matchesDemoPhrase(message, "hind china mein upnivesh sthapana ka uddeshya kya tha") ||
-    matchesDemoPhrase(message, "hind china mein upnivesh sthapna ka uddeshya kya tha") ||
-    matchesDemoPhrase(message, "hind chin mein upnivesh sthapana ka uddeshya kya tha") ||
-    matchesDemoPhrase(message, "hind chin mein upnivesh sthapna ka uddeshya kya tha") ||
-    matchesDemoPhrase(message, "hind-china me upnivesh sthapna ka uddeshya kya tha")
+    matchesDemoPhrase(
+      message,
+      "हिन्द-चीन में उपनिवेश स्थापना का उद्देश्य क्या था?",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "हिन्दचीन में उपनिवेश स्थापना का उद्देश्य क्या था",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein upnivesh sthapna ka uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hindchina mein upnives stapna ka uddesya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind china mein upnivesh sthapana ka uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind china mein upnivesh sthapna ka uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind chin mein upnivesh sthapana ka uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind chin mein upnivesh sthapna ka uddeshya kya tha",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china me upnivesh sthapna ka uddeshya kya tha",
+    )
   ) {
     return `
   <ol><li><strong>आर्थिक कारण:</strong> उपजाऊ भूमि और चावल, रबर, कोयला, टिन, जस्ता आदि संसाधन।</li><li><strong>सभ्य बनाने की नीति:</strong> यूरोपीय शक्तियाँ अपनी संस्कृति को श्रेष्ठ मानती थीं।</li><li><strong>व्यापारिक सुरक्षा:</strong> दक्षिण-पूर्व एशिया में अपने व्यापारिक हितों की रक्षा।</li></ol>
@@ -3858,13 +4082,34 @@ function generateDemoResponse(userMessage) {
   // 46. माई ली गाँव की घटना क्या थी? इसका क्या प्रभाव पड़ा?
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "माई ली गाँव की घटना क्या थी? इसका क्या प्रभाव पड़ा?") ||
-    matchesDemoPhrase(message, "माई ली गाँव की घटना क्या थी इसका क्या प्रभाव पड़ा") ||
-    matchesDemoPhrase(message, "my li gaon ki ghatna kya thi iska kya prabhav pada") ||
-    matchesDemoPhrase(message, "mai li gaon ki ghatna kya thi iska kya prabhav pada") ||
-    matchesDemoPhrase(message, "myli gaon ki ghatna kya thi iska kya prabhav pada") ||
-    matchesDemoPhrase(message, "maili gaon ki ghatna kya thi iska kya prabhav pada") ||
-    matchesDemoPhrase(message, "my lai gaon ki ghatna kya thi iska kya prabav pada")
+    matchesDemoPhrase(
+      message,
+      "माई ली गाँव की घटना क्या थी? इसका क्या प्रभाव पड़ा?",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "माई ली गाँव की घटना क्या थी इसका क्या प्रभाव पड़ा",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "my li gaon ki ghatna kya thi iska kya prabhav pada",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "mai li gaon ki ghatna kya thi iska kya prabhav pada",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "myli gaon ki ghatna kya thi iska kya prabhav pada",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "maili gaon ki ghatna kya thi iska kya prabhav pada",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "my lai gaon ki ghatna kya thi iska kya prabav pada",
+    )
   ) {
     return `
   1968 में माई ली गाँव में अमेरिकी सैनिकों द्वारा नागरिकों पर गंभीर अत्याचार और हत्याएँ की गईं। घटना सामने आने के बाद अमेरिका की युद्ध नीति के विरुद्ध आलोचना और विरोध बढ़ा।
@@ -3949,14 +4194,38 @@ function generateDemoResponse(userMessage) {
   // 49. हिन्द-चीन में राष्ट्रवाद के विकास का वर्णन करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "हिन्द-चीन में राष्ट्रवाद के विकास का वर्णन करें।") ||
-    matchesDemoPhrase(message, "हिन्दचीन में राष्ट्रवाद के विकास का वर्णन करें।") ||
-    matchesDemoPhrase(message, "hind-china mein rashtravad ke vikas ka varnan karein") ||
-    matchesDemoPhrase(message, "hind china mein rashtravad ke vikas ka varnan karein") ||
-    matchesDemoPhrase(message, "hind chin mein rashtravad ke vikas ka varnan karein") ||
-    matchesDemoPhrase(message, "hindcina mein rastravad ke vikas ka varnan karein") ||
-    matchesDemoPhrase(message, "hind-china mein rashtravad ke vikas ka varnan kare") ||
-    matchesDemoPhrase(message, "hind-china mein rastravad ke vikas ka varnan karein")
+    matchesDemoPhrase(
+      message,
+      "हिन्द-चीन में राष्ट्रवाद के विकास का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "हिन्दचीन में राष्ट्रवाद के विकास का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein rashtravad ke vikas ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind china mein rashtravad ke vikas ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind chin mein rashtravad ke vikas ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hindcina mein rastravad ke vikas ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein rashtravad ke vikas ka varnan kare",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein rastravad ke vikas ka varnan karein",
+    )
   ) {
     return `
   <ol><li>फ्रांस की शिक्षा नीति के विरुद्ध असंतोष।</li><li>औपनिवेशिक आर्थिक शोषण के विरुद्ध प्रतिक्रिया।</li><li>चीन और जापान से प्रेरणा।</li><li>छात्रों और राष्ट्रवादियों द्वारा राजनीतिक संगठनों का निर्माण।</li></ol>
@@ -4005,13 +4274,34 @@ function generateDemoResponse(userMessage) {
   // 52. हिन्द-चीन में फ्रांसीसी प्रसार का वर्णन करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "हिन्द-चीन में फ्रांसीसी प्रसार का वर्णन करें।") ||
-    matchesDemoPhrase(message, "हिन्दचीन में फ्रांसीसी प्रसार का वर्णन करें।") ||
-    matchesDemoPhrase(message, "hind-china mein fransisi prasar ka varnan karein") ||
-    matchesDemoPhrase(message, "hindchina mein fransisi prasar ka varnan karein") ||
-    matchesDemoPhrase(message, "hind china mein fransisi prasar ka varnan karein") ||
-    matchesDemoPhrase(message, "hind chin mein fransisi prasar ka varnan karein") ||
-    matchesDemoPhrase(message, "hind-china mein french prasar ka varnan kare") ||
+    matchesDemoPhrase(
+      message,
+      "हिन्द-चीन में फ्रांसीसी प्रसार का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "हिन्दचीन में फ्रांसीसी प्रसार का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein fransisi prasar ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hindchina mein fransisi prasar ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind china mein fransisi prasar ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind chin mein fransisi prasar ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "hind-china mein french prasar ka varnan kare",
+    ) ||
     matchesDemoPhrase(message, "hind-china me french prasar ka varnan karein")
   ) {
     return `
@@ -4023,16 +4313,37 @@ function generateDemoResponse(userMessage) {
   // 53. रासायनिक हथियार और एजेंट ऑरेंज का वर्णन करें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "रासायनिक हथियार और एजेंट ऑरेंज का वर्णन करें।") ||
-    matchesDemoPhrase(message, "रासायनिक हथियार और एजेंट ऑरेंज का वर्णन करें") ||
-    matchesDemoPhrase(message, "rasayanik hathiyar aur agent orange ka varnan karein") ||
-    matchesDemoPhrase(message, "rashayanik hathiyar aur agent orange ka varnan karein") ||
-    matchesDemoPhrase(message, "rasayanik hathiyaar aur agent orange ka varnan karein") ||
+    matchesDemoPhrase(
+      message,
+      "रासायनिक हथियार और एजेंट ऑरेंज का वर्णन करें।",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "रासायनिक हथियार और एजेंट ऑरेंज का वर्णन करें",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "rasayanik hathiyar aur agent orange ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "rashayanik hathiyar aur agent orange ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "rasayanik hathiyaar aur agent orange ka varnan karein",
+    ) ||
     message.includes(
       "rashayanik hathiyaar aur agent orange ka varnan karein",
     ) ||
-    matchesDemoPhrase(message, "rasayanik hatiyar aur agent orange ka varnan karein") ||
-    matchesDemoPhrase(message, "rasayanik hathiyar aur agent orange ka varnan kare") ||
+    matchesDemoPhrase(
+      message,
+      "rasayanik hatiyar aur agent orange ka varnan karein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "rasayanik hathiyar aur agent orange ka varnan kare",
+    ) ||
     message.includes(
       "rasayanik hathiyar aur agent orange ke bare mein batayein",
     )
@@ -4046,11 +4357,23 @@ function generateDemoResponse(userMessage) {
   // 54. हो ची मिन्ह के विषय में संक्षिप्त में लिखें।
   // --------------------------------------------------------
   if (
-    matchesDemoPhrase(message, "हो ची मिन्ह के विषय में संक्षिप्त में लिखें।") ||
+    matchesDemoPhrase(
+      message,
+      "हो ची मिन्ह के विषय में संक्षिप्त में लिखें।",
+    ) ||
     matchesDemoPhrase(message, "हो ची मिन्ह के विषय में संक्षिप्त में लिखें") ||
-    matchesDemoPhrase(message, "ho chi minh ke vishay mein sankshipt mein likhein") ||
-    matchesDemoPhrase(message, "ho chi minh ke visay mein sankshipt mein likhein") ||
-    matchesDemoPhrase(message, "ho chi minh ke vishay mein sankshep mein likhein") ||
+    matchesDemoPhrase(
+      message,
+      "ho chi minh ke vishay mein sankshipt mein likhein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "ho chi minh ke visay mein sankshipt mein likhein",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "ho chi minh ke vishay mein sankshep mein likhein",
+    ) ||
     matchesDemoPhrase(message, "ho chi minh ke vishay me sankshipt me likhein")
   ) {
     return `
@@ -4065,8 +4388,14 @@ function generateDemoResponse(userMessage) {
     message.includes(
       "class 10th bihar board examination revision plan for next three months",
     ) ||
-    matchesDemoPhrase(message, "3 months study plan to get 90% + in 10th bseb") ||
-    matchesDemoPhrase(message, "bihar board 10th ke liye 90% marks kaise laayein") ||
+    matchesDemoPhrase(
+      message,
+      "3 months study plan to get 90% + in 10th bseb",
+    ) ||
+    matchesDemoPhrase(
+      message,
+      "bihar board 10th ke liye 90% marks kaise laayein",
+    ) ||
     matchesDemoPhrase(message, "class 10 ka 3 month study plan") ||
     matchesDemoPhrase(message, "bihar board class 10 revision plan") ||
     matchesDemoPhrase(message, "class 10th ka revision plan batao") ||

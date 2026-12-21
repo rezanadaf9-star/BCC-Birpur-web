@@ -1,7 +1,12 @@
-import { mountShell } from '../shared/shell.js';
+import { mountShell } from "../shared/shell.js";
 // AI Tutor as a full portal page: same header + sidebar as every student page. The chat itself is the original demo tutor
 // (js/legacy-ai-tutor.js, unchanged: it answers only its built-in prepared questions and is NOT a connected AI model).
-const { content } = await mountShell({ role: 'student', active: 'ai-tutor.html', title: 'AI Tutor', subtitle: 'Ask your doubt' });
+const { content } = await mountShell({
+  role: "student",
+  active: "ai-tutor.html",
+  title: "AI Tutor",
+  subtitle: "Ask your doubt",
+});
 content.innerHTML = `<div class="ai-tutor-page">
   <!-- Kept in the page (hidden) because the original script looks these buttons up by id. -->
   <div hidden><button id="writtenModeButton" type="button"></button><button id="chatModeButton" type="button"></button><button id="voiceModeButton" type="button"></button></div>
@@ -64,9 +69,9 @@ content.innerHTML = `<div class="ai-tutor-page">
 </div>`;
 // Load the original tutor script now that its elements exist (it binds by id at load time).
 await new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = '../js/legacy-ai-tutor.js';
-    s.onload = resolve;
-    s.onerror = () => reject(new Error('AI Tutor script could not be loaded'));
-    document.body.append(s);
+  const s = document.createElement("script");
+  s.src = "../js/legacy-ai-tutor.js";
+  s.onload = resolve;
+  s.onerror = () => reject(new Error("AI Tutor script could not be loaded"));
+  document.body.append(s);
 });

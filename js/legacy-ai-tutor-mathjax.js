@@ -236,9 +236,10 @@ function keepTypingTokenVisible(token, messageElement) {
   const bottomInset = 28;
 
   if (targetRect.bottom > viewportRect.bottom - bottomInset) {
-    aiChatBody.scrollTop += targetRect.bottom - (viewportRect.bottom - bottomInset);
+    aiChatBody.scrollTop +=
+      targetRect.bottom - (viewportRect.bottom - bottomInset);
   } else if (targetRect.top < viewportRect.top + topInset) {
-    aiChatBody.scrollTop -= (viewportRect.top + topInset) - targetRect.top;
+    aiChatBody.scrollTop -= viewportRect.top + topInset - targetRect.top;
   }
 }
 
@@ -252,28 +253,24 @@ function keepTypingTokenVisible(token, messageElement) {
 function applyHindiFont(root) {
   if (!root) return;
 
-  const walker = document.createTreeWalker(
-    root,
-    NodeFilter.SHOW_TEXT,
-    {
-      acceptNode(node) {
-        const parent = node.parentElement;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parent = node.parentElement;
 
-        if (!parent || parent.closest(".hindi-text")) {
-          return NodeFilter.FILTER_REJECT;
-        }
+      if (!parent || parent.closest(".hindi-text")) {
+        return NodeFilter.FILTER_REJECT;
+      }
 
-        // Keep code/pre content untouched.
-        if (parent.closest("pre, code")) {
-          return NodeFilter.FILTER_REJECT;
-        }
+      // Keep code/pre content untouched.
+      if (parent.closest("pre, code")) {
+        return NodeFilter.FILTER_REJECT;
+      }
 
-        return /[\u0900-\u097F]/.test(node.nodeValue)
-          ? NodeFilter.FILTER_ACCEPT
-          : NodeFilter.FILTER_REJECT;
-      },
-    }
-  );
+      return /[\u0900-\u097F]/.test(node.nodeValue)
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_REJECT;
+    },
+  });
 
   const textNodes = [];
   let node;
@@ -295,7 +292,7 @@ function applyHindiFont(root) {
     while ((match = devanagariPattern.exec(text)) !== null) {
       if (match.index > lastIndex) {
         fragment.appendChild(
-          document.createTextNode(text.slice(lastIndex, match.index))
+          document.createTextNode(text.slice(lastIndex, match.index)),
         );
       }
 
@@ -363,13 +360,13 @@ function ensureMathJaxLoaded() {
   window.MathJax = {
     tex: {
       inlineMath: [["\\(", "\\)"]],
-      displayMath: [["\\[", "\\]"]]
+      displayMath: [["\\[", "\\]"]],
     },
     chtml: { scale: 1 },
     options: {
-      skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+      skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"],
     },
-    startup: { typeset: false }
+    startup: { typeset: false },
   };
 
   window.__myelinMathJaxPromise = new Promise((resolve, reject) => {
@@ -396,22 +393,24 @@ function renderMathInElement(element) {
     .catch((error) => console.error("MathJax rendering error:", error));
 }
 
-
 /* Align the logo with the actual FIRST rendered line, not the response box.
    Different first elements (p, headings, lists, math) have different margins. */
 function alignMyelinAvatarToFirstLine(messageElement) {
   if (!messageElement || !messageElement.isConnected) return;
-  const avatar = messageElement.querySelector('.message-avatar');
-  const content = messageElement.querySelector('.message-content');
+  const avatar = messageElement.querySelector(".message-avatar");
+  const content = messageElement.querySelector(".message-content");
   if (!avatar || !content) return;
-  avatar.style.setProperty('margin-top', '0px', 'important');
-  messageElement.style.setProperty('align-items', 'flex-start', 'important');
+  avatar.style.setProperty("margin-top", "0px", "important");
+  messageElement.style.setProperty("align-items", "flex-start", "important");
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
-      if (!node.textContent.trim() || node.parentElement?.closest('script, style'))
+      if (
+        !node.textContent.trim() ||
+        node.parentElement?.closest("script, style")
+      )
         return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
-    }
+    },
   });
   const firstText = walker.nextNode();
   let lineTop, lineHeight;
@@ -422,21 +421,28 @@ function alignMyelinAvatarToFirstLine(messageElement) {
     range.setEnd(firstText, Math.min(start + 1, firstText.length));
     const rect = range.getBoundingClientRect();
     const style = getComputedStyle(firstText.parentElement);
-    lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
+    lineHeight =
+      parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5;
     lineTop = rect.top;
   } else {
     const first = content.firstElementChild;
     if (!first) return;
     const rect = first.getBoundingClientRect();
     lineTop = rect.top;
-    lineHeight = Math.min(rect.height, parseFloat(getComputedStyle(first).lineHeight) || 24);
+    lineHeight = Math.min(
+      rect.height,
+      parseFloat(getComputedStyle(first).lineHeight) || 24,
+    );
   }
   const rowTop = messageElement.getBoundingClientRect().top;
   const avatarHeight = avatar.getBoundingClientRect().height;
   if (!avatarHeight || !Number.isFinite(lineTop)) return;
   // Align logo CENTER with the first line's center, for every response format.
-  const offset = Math.max(0, lineTop - rowTop + lineHeight / 2 - avatarHeight / 2);
-  avatar.style.setProperty('margin-top', `${offset}px`, 'important');
+  const offset = Math.max(
+    0,
+    lineTop - rowTop + lineHeight / 2 - avatarHeight / 2,
+  );
+  avatar.style.setProperty("margin-top", `${offset}px`, "important");
 }
 
 async function addAIMessageWithAnimation(fullHTML, onComplete) {
@@ -464,11 +470,13 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
     el.style.setProperty("margin-top", "0.45em", "important");
     el.style.setProperty("margin-bottom", "0.75em", "important");
   });
-  contentContainer.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach((heading) => {
-    heading.style.setProperty("margin-top", "1.55em", "important");
-    heading.style.setProperty("margin-bottom", "0.7em", "important");
-    heading.style.setProperty("line-height", "1.3", "important");
-  });
+  contentContainer
+    .querySelectorAll("h1, h2, h3, h4, h5, h6")
+    .forEach((heading) => {
+      heading.style.setProperty("margin-top", "1.55em", "important");
+      heading.style.setProperty("margin-bottom", "0.7em", "important");
+      heading.style.setProperty("line-height", "1.3", "important");
+    });
   contentContainer.querySelectorAll("ul, ol").forEach((el) => {
     el.style.marginTop = "0.55em";
     el.style.marginBottom = "0.95em";
@@ -477,9 +485,13 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
   });
   // Add space between a completed list and the paragraph/line that follows it,
   // without changing spacing between ordinary list items.
-  contentContainer.querySelectorAll("ul + p, ol + p, ul + h1, ul + h2, ul + h3, ul + h4, ul + h5, ul + h6, ol + h1, ol + h2, ol + h3, ol + h4, ol + h5, ol + h6").forEach((el) => {
-    el.style.setProperty("margin-top", "1.1em", "important");
-  });
+  contentContainer
+    .querySelectorAll(
+      "ul + p, ol + p, ul + h1, ul + h2, ul + h3, ul + h4, ul + h5, ul + h6, ol + h1, ol + h2, ol + h3, ol + h4, ol + h5, ol + h6",
+    )
+    .forEach((el) => {
+      el.style.setProperty("margin-top", "1.1em", "important");
+    });
   contentContainer.querySelectorAll("li").forEach((el) => {
     el.style.marginTop = "0";
     el.style.marginBottom = "0.35em";
@@ -499,12 +511,14 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
       await ensureMathJaxLoaded();
       if (window.MathJax && window.MathJax.typesetPromise) {
         await window.MathJax.typesetPromise([contentContainer]);
-        contentContainer.querySelectorAll('mjx-container[display="true"]').forEach((equation) => {
-          equation.style.setProperty("display", "block", "important");
-          equation.style.setProperty("text-align", "center", "important");
-          equation.style.setProperty("margin", "0.8em auto", "important");
-          equation.style.setProperty("max-width", "100%", "important");
-        });
+        contentContainer
+          .querySelectorAll('mjx-container[display="true"]')
+          .forEach((equation) => {
+            equation.style.setProperty("display", "block", "important");
+            equation.style.setProperty("text-align", "center", "important");
+            equation.style.setProperty("margin", "0.8em auto", "important");
+            equation.style.setProperty("max-width", "100%", "important");
+          });
       }
     } catch (error) {
       console.error("MathJax rendering error:", error);
@@ -530,27 +544,29 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
     list.style.setProperty("list-style", "none", "important");
     list.style.setProperty("list-style-type", "none", "important");
     list.style.setProperty("padding-left", "1.4em", "important");
-    Array.from(list.children).filter((child) => child.tagName === "LI").forEach((li, index) => {
-      li.style.setProperty("list-style", "none", "important");
-      li.style.setProperty("list-style-type", "none", "important");
-      // A site-level li::marker rule can still render a native number even
-      // when list-style is reset. Block display removes the native marker;
-      // the custom span below remains the sole animated marker.
-      li.style.setProperty("display", "block", "important");
-      li.style.setProperty("position", "relative", "important");
+    Array.from(list.children)
+      .filter((child) => child.tagName === "LI")
+      .forEach((li, index) => {
+        li.style.setProperty("list-style", "none", "important");
+        li.style.setProperty("list-style-type", "none", "important");
+        // A site-level li::marker rule can still render a native number even
+        // when list-style is reset. Block display removes the native marker;
+        // the custom span below remains the sole animated marker.
+        li.style.setProperty("display", "block", "important");
+        li.style.setProperty("position", "relative", "important");
 
-      const marker = document.createElement("span");
-      marker.className = "myelin-typewriter-list-marker";
-      marker.setAttribute("aria-hidden", "true");
-      marker.textContent = list.tagName === "OL" ? `${index + 1}. ` : "• ";
-      marker.style.position = "absolute";
-      marker.style.left = "0";
-      marker.style.marginLeft = "-1.4em";
-      marker.style.setProperty("display", "inline", "important");
-      marker.style.setProperty("list-style", "none", "important");
-      marker.style.pointerEvents = "none";
-      li.insertBefore(marker, li.firstChild);
-    });
+        const marker = document.createElement("span");
+        marker.className = "myelin-typewriter-list-marker";
+        marker.setAttribute("aria-hidden", "true");
+        marker.textContent = list.tagName === "OL" ? `${index + 1}. ` : "• ";
+        marker.style.position = "absolute";
+        marker.style.left = "0";
+        marker.style.marginLeft = "-1.4em";
+        marker.style.setProperty("display", "inline", "important");
+        marker.style.setProperty("list-style", "none", "important");
+        marker.style.pointerEvents = "none";
+        li.insertBefore(marker, li.firstChild);
+      });
   });
 
   // Animate horizontal rules as a progressive wipe rather than showing them at once.
@@ -566,21 +582,33 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
     {
       acceptNode(node) {
         if (node.nodeType === Node.ELEMENT_NODE) {
-          if (node.matches("mjx-container, .MathJax, script, style, pre, code, hr")) {
+          if (
+            node.matches(
+              "mjx-container, .MathJax, script, style, pre, code, hr",
+            )
+          ) {
             return NodeFilter.FILTER_ACCEPT;
           }
-          if (node.closest("mjx-container, .MathJax, script, style, pre, code")) {
+          if (
+            node.closest("mjx-container, .MathJax, script, style, pre, code")
+          ) {
             return NodeFilter.FILTER_REJECT;
           }
           return NodeFilter.FILTER_SKIP;
         }
-        if (!node.nodeValue || !node.nodeValue.length) return NodeFilter.FILTER_REJECT;
-        if (node.parentElement && node.parentElement.closest("script, style, pre, code, mjx-container, .MathJax")) {
+        if (!node.nodeValue || !node.nodeValue.length)
+          return NodeFilter.FILTER_REJECT;
+        if (
+          node.parentElement &&
+          node.parentElement.closest(
+            "script, style, pre, code, mjx-container, .MathJax",
+          )
+        ) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
-      }
-    }
+      },
+    },
   );
 
   const nodesToProcess = [];
@@ -591,7 +619,9 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
       // A rendered equation is kept intact (never expose raw TeX); reveal it
       // progressively with a left-to-right wipe after MathJax has finished.
       if (node.matches("mjx-container, .MathJax")) {
-        const isDisplayEquation = node.matches('mjx-container[display="true"]') || node.getAttribute("display") === "true";
+        const isDisplayEquation =
+          node.matches('mjx-container[display="true"]') ||
+          node.getAttribute("display") === "true";
         if (isDisplayEquation) {
           // Keep display equations centered during the reveal as well as after it.
           node.style.setProperty("display", "block", "important");
@@ -625,18 +655,20 @@ async function addAIMessageWithAnimation(fullHTML, onComplete) {
     node.parentNode.replaceChild(fragment, node);
   });
 
-
-
   messageElement.style.visibility = "visible";
   alignMyelinAvatarToFirstLine(messageElement);
   requestAnimationFrame(() => alignMyelinAvatarToFirstLine(messageElement));
-  if (document.fonts?.ready) document.fonts.ready.then(() => alignMyelinAvatarToFirstLine(messageElement));
+  if (document.fonts?.ready)
+    document.fonts.ready.then(() =>
+      alignMyelinAvatarToFirstLine(messageElement),
+    );
   requestAnimationFrame(() => {
     const bodyRect = aiChatBody.getBoundingClientRect();
     const messageRect = messageElement.getBoundingClientRect();
     const relativeTop = messageRect.top - bodyRect.top + aiChatBody.scrollTop;
     aiChatBody.scrollTop = Math.max(0, relativeTop - 12);
-    if (revealTokens.length) keepTypingTokenVisible(revealTokens[0], messageElement);
+    if (revealTokens.length)
+      keepTypingTokenVisible(revealTokens[0], messageElement);
   });
 
   let tokenIndex = 0;
@@ -706,11 +738,13 @@ function showThinkingAnimation() {
       <img src="images/ai-company.png" alt="Myelin AI">
     </div>
     <div class="message-content">
-      <span class="myelin-thinking-indicator" aria-label="Thinking" role="status">${
-        "Thinking".split("").map((letter, index) =>
-          `<span style="--letter-index:${index}">${letter}</span>`
-        ).join("")
-      }</span>
+      <span class="myelin-thinking-indicator" aria-label="Thinking" role="status">${"Thinking"
+        .split("")
+        .map(
+          (letter, index) =>
+            `<span style="--letter-index:${index}">${letter}</span>`,
+        )
+        .join("")}</span>
     </div>
   `;
   chatMessages.appendChild(messageElement);
@@ -746,9 +780,7 @@ function generateDemoResponse(userMessage) {
   // ============================================================
 
   // Greeting — match complete words only
-  if (
-    /\b(hello|hi|hey)\b/i.test(message.trim())
-  ) {
+  if (/\b(hello|hi|hey)\b/i.test(message.trim())) {
     skipThinkingForCurrentResponse = true;
     return `
       <p>Hello! 👋</p>
@@ -1523,12 +1555,11 @@ function generateDemoResponse(userMessage) {
   }
 
   if (
-    message.length < 45 && (
-      message.includes("math") ||
+    message.length < 45 &&
+    (message.includes("math") ||
       message.includes("mathematics") ||
       message.includes("algebra") ||
-      message.includes("calculus")
-    )
+      message.includes("calculus"))
   ) {
     skipThinkingForCurrentResponse = true;
     return `
@@ -1539,12 +1570,11 @@ function generateDemoResponse(userMessage) {
   }
 
   if (
-    message.length < 45 && (
-      message.includes("python") ||
+    message.length < 45 &&
+    (message.includes("python") ||
       message.includes("coding") ||
       message.includes("programming") ||
-      message.includes("javascript")
-    )
+      message.includes("javascript"))
   ) {
     skipThinkingForCurrentResponse = true;
     return `
@@ -1589,11 +1619,10 @@ function generateDemoResponse(userMessage) {
   }
 
   if (
-    message.length < 45 && (
-      message.includes("physics") ||
+    message.length < 45 &&
+    (message.includes("physics") ||
       message.includes("force") ||
-      message.includes("motion")
-    )
+      message.includes("motion"))
   ) {
     skipThinkingForCurrentResponse = true;
     return `
@@ -1602,7 +1631,10 @@ function generateDemoResponse(userMessage) {
         `;
   }
 
-  if (message.length < 45 && (message.includes("chemistry") || message.includes("chemical"))) {
+  if (
+    message.length < 45 &&
+    (message.includes("chemistry") || message.includes("chemical"))
+  ) {
     skipThinkingForCurrentResponse = true;
     return `
             <p>I can help you revise Chemistry through definitions, reactions, examples, and quick memory techniques.</p>
@@ -1611,9 +1643,7 @@ function generateDemoResponse(userMessage) {
   }
 
   // Greeting — match complete words only
-  if (
-    /\b(hello|hi|hey)\b/i.test(message.trim())
-  ) {
+  if (/\b(hello|hi|hey)\b/i.test(message.trim())) {
     return `
       <p>Hello! 👋</p>
       <p>I'm <strong>Myelin AI</strong>, your personal study assistant. What would you like to learn today?</p>
@@ -2004,10 +2034,10 @@ function generateDemoResponse(userMessage) {
   }
 
   // ============================================================
-// MUNTAZIR AKRAM SIR
-// ============================================================
+  // MUNTAZIR AKRAM SIR
+  // ============================================================
 
-if (
+  if (
     message.includes("muntazir sir") ||
     message.includes("who is muntazir sir") ||
     message.includes("who is muntazir akram") ||
@@ -2016,7 +2046,7 @@ if (
     message.includes("about muntazir sir") ||
     message.includes("tell me about muntazir sir") ||
     message.includes("muntazir")
-) {
+  ) {
     return `
     <p>
         <strong>Muntazir Akram Sir</strong> is an educator and digital creator
@@ -2131,17 +2161,16 @@ if (
     `;
   }
 
-    // --------------------------------------------------------
-    // 1. औद्योगिक क्रांति
-    // --------------------------------------------------------
-
+  // --------------------------------------------------------
+  // 1. औद्योगिक क्रांति
+  // --------------------------------------------------------
 
   if (
     message.includes("औद्योगिक क्रांति क्या है") ||
     message.includes("औद्योगिक क्रांति से आप क्या समझते हैं") ||
     message.includes("audyogik kranti kya hai") ||
     message.includes("audyogik kranti se aap kya samajhte hain") ||
-    message.includes("audyokit kranti se aap kya samjhte hain")  ||
+    message.includes("audyokit kranti se aap kya samjhte hain") ||
     message.includes("audyokit kranti kya hai")
   ) {
     return `
@@ -2158,9 +2187,9 @@ if (
     </p>
   `;
   }
-    // --------------------------------------------------------
-    // 2. आर्थिक संकट
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 2. आर्थिक संकट
+  // --------------------------------------------------------
 
   if (
     message.includes("आर्थिक संकट से आप क्या समझते हैं") ||
@@ -2179,9 +2208,9 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 3. भूमंडलीकरण
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 3. भूमंडलीकरण
+  // --------------------------------------------------------
   if (
     message.includes("भूमंडलीकरण किसे कहते हैं") ||
     message.includes("भूमंडलीकरण क्या है") ||
@@ -2189,7 +2218,7 @@ if (
     message.includes("bhoomandalikaran kise kehte hain") ||
     message.includes("bhoomandalikaran kise kahte hain") ||
     message.includes("bhumandalikaran kya hai") ||
-    message.includes("bhumandalikaran kise kahte hain")  ||
+    message.includes("bhumandalikaran kise kahte hain") ||
     message.includes("bhumandalikaran kya h")
   ) {
     return `
@@ -2209,9 +2238,9 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 4. ब्रेटन वुड्स सम्मेलन
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 4. ब्रेटन वुड्स सम्मेलन
+  // --------------------------------------------------------
   if (
     message.includes("ब्रेटन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था") ||
     message.includes("बेटेन वुड्स सम्मेलन का मुख्य उद्देश्य क्या था") ||
@@ -2219,7 +2248,7 @@ if (
     message.includes("bretton woods sammelan ka mukhya uddeshya kya tha") ||
     message.includes("bretton wood sammelan ka mukhya uddeshya kya tha") ||
     message.includes("bretton woods conference ka main purpose kya tha") ||
-    message.includes("braton woods sammelan ka mukhya uddeshya kya tha")  ||
+    message.includes("braton woods sammelan ka mukhya uddeshya kya tha") ||
     message.includes("bratton woods conference ka main purpose kya tha")
   ) {
     return `
@@ -2243,15 +2272,15 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 5. बहुराष्ट्रीय कंपनी
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 5. बहुराष्ट्रीय कंपनी
+  // --------------------------------------------------------
   if (
     message.includes("बहुराष्ट्रीय कंपनी क्या है") ||
     message.includes("बहुराष्ट्रीय कंपनी किसे कहते हैं") ||
     message.includes("bahurashtriya company kya hai") ||
     message.includes("bahurashtriya company kise kehte hain") ||
-    message.includes("bahurashtriya company kya h")  ||
+    message.includes("bahurashtriya company kya h") ||
     message.includes("bahuraashtriya company kise kahte hain")
   ) {
     return `
@@ -2264,16 +2293,20 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 6. 1929 आर्थिक महामंदी
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 6. 1929 आर्थिक महामंदी
+  // --------------------------------------------------------
 
   if (
-    message.includes("1929 के आर्थिक संकट के कारणों को संक्षेप में स्पष्ट करें") ||
+    message.includes(
+      "1929 के आर्थिक संकट के कारणों को संक्षेप में स्पष्ट करें",
+    ) ||
     message.includes("1929 की आर्थिक महामंदी के कारण") ||
     message.includes("1929 ki aarthik mandi ke karan") ||
-    message.includes("1929 ke aarthik sankat ke karanon ko sanchhep mein spasht karein") ||
-    message.includes("1929 ki aarthik mahamandi ke karan")  ||
+    message.includes(
+      "1929 ke aarthik sankat ke karanon ko sanchhep mein spasht karein",
+    ) ||
+    message.includes("1929 ki aarthik mahamandi ke karan") ||
     message.includes("1929 ke arthik sankat ke karanon ko spasht karein")
   ) {
     return `
@@ -2329,16 +2362,22 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 7. औद्योगिक क्रांति और विश्व बाजार
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 7. औद्योगिक क्रांति और विश्व बाजार
+  // --------------------------------------------------------
 
   if (
-    message.includes("औद्योगिक क्रांति ने किस प्रकार विश्व बाजार के स्वरूप को विस्तृत किया") ||
+    message.includes(
+      "औद्योगिक क्रांति ने किस प्रकार विश्व बाजार के स्वरूप को विस्तृत किया",
+    ) ||
     message.includes("औद्योगिक क्रांति ने विश्व बाजार को कैसे विस्तृत किया") ||
-    message.includes("audyogik kranti ne kis prakar vishva bazar ke swaroop ko vistarit kiya") ||
-    message.includes("audyogik kranti ne kis parkar vishva bazar ke swaroop ko vistarit kiya") ||
-    message.includes("industrial kranti ne world market ko kaise badhaya")  ||
+    message.includes(
+      "audyogik kranti ne kis prakar vishva bazar ke swaroop ko vistarit kiya",
+    ) ||
+    message.includes(
+      "audyogik kranti ne kis parkar vishva bazar ke swaroop ko vistarit kiya",
+    ) ||
+    message.includes("industrial kranti ne world market ko kaise badhaya") ||
     message.includes("audyokik kranti ne vishva bazar ko kaise vistarit kiya")
   ) {
     return `
@@ -2375,10 +2414,9 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 8. विश्व बाजार का स्वरूप
-    // --------------------------------------------------------
-
+  // --------------------------------------------------------
+  // 8. विश्व बाजार का स्वरूप
+  // --------------------------------------------------------
 
   if (
     message.includes("विश्व बाजार के स्वरूप को समझाएँ") ||
@@ -2409,15 +2447,21 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 9. भूमंडलीकरण और बहुराष्ट्रीय कंपनियाँ
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 9. भूमंडलीकरण और बहुराष्ट्रीय कंपनियाँ
+  // --------------------------------------------------------
 
   if (
-    message.includes("भूमंडलीकरण में बहुराष्ट्रीय कंपनियों के योगदान को स्पष्ट करें") ||
+    message.includes(
+      "भूमंडलीकरण में बहुराष्ट्रीय कंपनियों के योगदान को स्पष्ट करें",
+    ) ||
     message.includes("भूमंडलीकरण में बहुराष्ट्रीय कंपनियों का योगदान") ||
-    message.includes("bhumandalikaran mein bahurashtriya kampaniyon ke yogdan ko spasht karein") ||
-    message.includes("bhumandalikaran mein bahuraashtriya companiyon ke yogdan ko spasht karein") ||
+    message.includes(
+      "bhumandalikaran mein bahurashtriya kampaniyon ke yogdan ko spasht karein",
+    ) ||
+    message.includes(
+      "bhumandalikaran mein bahuraashtriya companiyon ke yogdan ko spasht karein",
+    ) ||
     message.includes("globalization mein multinational companies ka yogdan") ||
     message.includes("bhumandalikaran mein bahurashtriya companiyon ka yogdan")
   ) {
@@ -2442,14 +2486,20 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 10. ग्रामीण और नगरीय जीवन
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 10. ग्रामीण और नगरीय जीवन
+  // --------------------------------------------------------
   if (
-    message.includes("ग्रामीण एवं नगरीय जीवन के बीच की भिन्नता को स्पष्ट करें") ||
+    message.includes(
+      "ग्रामीण एवं नगरीय जीवन के बीच की भिन्नता को स्पष्ट करें",
+    ) ||
     message.includes("ग्रामीण और नगरीय जीवन में अंतर") ||
-    message.includes("gramin evam nagariya jeevan ke beech ki bhinnata ko spasht karein") ||
-    message.includes("gramin evan nagariya jeevan ke beech ki bhinnata ko spasht karein") ||
+    message.includes(
+      "gramin evam nagariya jeevan ke beech ki bhinnata ko spasht karein",
+    ) ||
+    message.includes(
+      "gramin evan nagariya jeevan ke beech ki bhinnata ko spasht karein",
+    ) ||
     message.includes("gaon aur shahar ke jeevan mein antar") ||
     message.includes("gaon aur nagariya jeevan mein antar")
   ) {
@@ -2485,10 +2535,10 @@ if (
         </ol>
   `;
   }
-  
-    // --------------------------------------------------------
-    // 11. शहरी सामाजिक बदलाव
-    // --------------------------------------------------------
+
+  // --------------------------------------------------------
+  // 11. शहरी सामाजिक बदलाव
+  // --------------------------------------------------------
   if (
     message.includes("शहरी जीवन में किस प्रकार के सामाजिक बदलाव आए") ||
     message.includes("शहरीकरण के साथ सामाजिक बदलाव") ||
@@ -2541,16 +2591,20 @@ if (
 
         </ol>
 `;
-}
+  }
 
-    // --------------------------------------------------------
-    // 12. नगरीय जीवन और आधुनिकता
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 12. नगरीय जीवन और आधुनिकता
+  // --------------------------------------------------------
 
   if (
-    message.includes("नगरीय जीवन एवं आधुनिकता एक-दूसरे से अभिन्न रूप से कैसे जुड़े हुए हैं") ||
+    message.includes(
+      "नगरीय जीवन एवं आधुनिकता एक-दूसरे से अभिन्न रूप से कैसे जुड़े हुए हैं",
+    ) ||
     message.includes("नगरीय जीवन और आधुनिकता कैसे जुड़े हैं") ||
-    message.includes("nagariya jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hue hain") ||
+    message.includes(
+      "nagariya jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hue hain",
+    ) ||
     message.includes("urban life aur modernity kaise judi hai") ||
     message.includes("nagariya jeevan aur aadhunikta kaise jude hain")
   ) {
@@ -2576,9 +2630,9 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 13. शहरों की नई समस्याएँ
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 13. शहरों की नई समस्याएँ
+  // --------------------------------------------------------
   if (
     message.includes("शहर ने किन नई समस्याओं को जन्म दिया") ||
     message.includes("शहर ने किन नई समस्या का जन्म दिया") ||
@@ -2617,13 +2671,17 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 14. शहरों का विकास
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 14. शहरों का विकास
+  // --------------------------------------------------------
   if (
-    message.includes("शहरों की विकास की पृष्ठभूमि एवं उसके प्रक्रिया पर प्रकाश डालें") ||
+    message.includes(
+      "शहरों की विकास की पृष्ठभूमि एवं उसके प्रक्रिया पर प्रकाश डालें",
+    ) ||
     message.includes("शहरों के विकास की पृष्ठभूमि और प्रक्रिया") ||
-    message.includes("shaharon ki vikas ki prishthbhoomi evam uski prakriya par prakash dalein") ||
+    message.includes(
+      "shaharon ki vikas ki prishthbhoomi evam uski prakriya par prakash dalein",
+    ) ||
     message.includes("shaharon ka vikas kaise hua") ||
     message.includes("shaharon ke vikas ki prishthbhoomi aur prakriya")
   ) {
@@ -2683,16 +2741,26 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 15. उपनिवेशवाद
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 15. उपनिवेशवाद
+  // --------------------------------------------------------
 
   if (
-    message.includes("उपनिवेशवाद से आप क्या समझते हैं औद्योगीकरण ने उपनिवेशवाद को जन्म दिया कैसे") ||
-    message.includes("उपनिवेशवाद क्या है और औद्योगीकरण ने इसे कैसे जन्म दिया") ||
-    message.includes("upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm diya kaise") ||
-    message.includes("upniveshvad kya hai aur audyogikaran ne ise kaise janm diya") ||
-    message.includes("colonialism kya hai industrialization ne colonialism ko kaise janm diya")
+    message.includes(
+      "उपनिवेशवाद से आप क्या समझते हैं औद्योगीकरण ने उपनिवेशवाद को जन्म दिया कैसे",
+    ) ||
+    message.includes(
+      "उपनिवेशवाद क्या है और औद्योगीकरण ने इसे कैसे जन्म दिया",
+    ) ||
+    message.includes(
+      "upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm diya kaise",
+    ) ||
+    message.includes(
+      "upniveshvad kya hai aur audyogikaran ne ise kaise janm diya",
+    ) ||
+    message.includes(
+      "colonialism kya hai industrialization ne colonialism ko kaise janm diya",
+    )
   ) {
     return `
     <h2>उपनिवेशवाद</h2>
@@ -2723,13 +2791,17 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 16. कुटीर उद्योग
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 16. कुटीर उद्योग
+  // --------------------------------------------------------
   if (
-    message.includes("कुटीर उद्योग के महत्व और उसकी उपयोगिता पर प्रकाश डालें") ||
+    message.includes(
+      "कुटीर उद्योग के महत्व और उसकी उपयोगिता पर प्रकाश डालें",
+    ) ||
     message.includes("कुटीर उद्योग का महत्व और उपयोगिता") ||
-    message.includes("kutir udyog ke mahatva aur uski upyogita par prakash dalein") ||
+    message.includes(
+      "kutir udyog ke mahatva aur uski upyogita par prakash dalein",
+    ) ||
     message.includes("kutir udyog ka mahatva aur upyogita") ||
     message.includes("kutir udyog ka mahatva kya hai")
   ) {
@@ -2777,15 +2849,25 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 17. आधुनिक शहरों की स्थापना
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 17. आधुनिक शहरों की स्थापना
+  // --------------------------------------------------------
   if (
-    message.includes("आधुनिक शहरों की स्थापना निर्णायक रूप से किन तीन प्रक्रियाओं के द्वारा हुई") ||
-    message.includes("किन तीन प्रक्रियाओं के द्वारा आधुनिक शहरों की स्थापना निर्णायक रूप से हुई") ||
-    message.includes("aadhunik shaharon ki asthapna nirnayak roop se kin teen prakriyaon ke dwara hui") ||
-    message.includes("aadhunik shaharon ki sthapna nirnayak roop se kin teen prakriyaon ke dwara hui") ||
-    message.includes("kin teen prakriyaon ke dwara aadhunik shaharon ki sthapna nirnayak roop se hui")
+    message.includes(
+      "आधुनिक शहरों की स्थापना निर्णायक रूप से किन तीन प्रक्रियाओं के द्वारा हुई",
+    ) ||
+    message.includes(
+      "किन तीन प्रक्रियाओं के द्वारा आधुनिक शहरों की स्थापना निर्णायक रूप से हुई",
+    ) ||
+    message.includes(
+      "aadhunik shaharon ki asthapna nirnayak roop se kin teen prakriyaon ke dwara hui",
+    ) ||
+    message.includes(
+      "aadhunik shaharon ki sthapna nirnayak roop se kin teen prakriyaon ke dwara hui",
+    ) ||
+    message.includes(
+      "kin teen prakriyaon ke dwara aadhunik shaharon ki sthapna nirnayak roop se hui",
+    )
   ) {
     return `
     <h2>आधुनिक शहरों की स्थापना</h2>
@@ -2802,16 +2884,22 @@ if (
   `;
   }
 
-    // --------------------------------------------------------
-    // 18. फैक्टरी प्रणाली
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 18. फैक्टरी प्रणाली
+  // --------------------------------------------------------
 
   if (
-    message.includes("फैक्टरी प्रणाली के विकास के किन्हीं दो कारणों को बताएं") ||
+    message.includes(
+      "फैक्टरी प्रणाली के विकास के किन्हीं दो कारणों को बताएं",
+    ) ||
     message.includes("फैक्टरी प्रणाली के विकास के कारण") ||
-    message.includes("factory pranali ke vikas ke kinhi do karanon ko batayein") ||
+    message.includes(
+      "factory pranali ke vikas ke kinhi do karanon ko batayein",
+    ) ||
     message.includes("factory pranali ke vikas ke karan") ||
-    message.includes("factory pranali ke vikas ke kin hi do karanon ko vivran karein")
+    message.includes(
+      "factory pranali ke vikas ke kin hi do karanon ko vivran karein",
+    )
   ) {
     return `
     <h2>फैक्टरी प्रणाली के विकास के कारण</h2>
@@ -2822,9 +2910,9 @@ if (
         </ol>
   `;
   }
-    // --------------------------------------------------------
-    // 19. मध्यम वर्ग
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 19. मध्यम वर्ग
+  // --------------------------------------------------------
   if (
     message.includes("मध्यम वर्ग की उत्पत्ति कैसे हुई") ||
     message.includes("मध्यम वर्ग का उदय कैसे हुआ") ||
@@ -2842,15 +2930,23 @@ if (
         </p>
   `;
   }
-    // --------------------------------------------------------
-    // 20. अठारहवीं शताब्दी के भारतीय उद्योग
-    // --------------------------------------------------------
+  // --------------------------------------------------------
+  // 20. अठारहवीं शताब्दी के भारतीय उद्योग
+  // --------------------------------------------------------
   if (
-    message.includes("अठारहवीं शताब्दी में भारत के मुख्य उद्योग कौन-कौन से थे") ||
+    message.includes(
+      "अठारहवीं शताब्दी में भारत के मुख्य उद्योग कौन-कौन से थे",
+    ) ||
     message.includes("18वीं शताब्दी में भारत के मुख्य उद्योग") ||
-    message.includes("atharahvin shatabdi mein bharat ke mukhya udyog kaun kaun se the") ||
-    message.includes("atharahvin shatabdi mein bharat ke mukhya udyog kon kon se the") ||
-    message.includes("18th shatabdi mein bharat ke mukhya udyog kaun kaun se the") ||
+    message.includes(
+      "atharahvin shatabdi mein bharat ke mukhya udyog kaun kaun se the",
+    ) ||
+    message.includes(
+      "atharahvin shatabdi mein bharat ke mukhya udyog kon kon se the",
+    ) ||
+    message.includes(
+      "18th shatabdi mein bharat ke mukhya udyog kaun kaun se the",
+    ) ||
     message.includes("atharahvin shatabdi mein bharat ke mukhya udyog")
   ) {
     return `
@@ -2868,12 +2964,24 @@ if (
   // 21. शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया पर प्रकाश डालें।
   // --------------------------------------------------------
   if (
-    message.includes("शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया पर प्रकाश डालें।") ||
-    message.includes("शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया पर प्रकाश डालें") ||
-    message.includes("shaharon ke vikas ki prishthbhoomi evam prakriya par prakash dalein") ||
-    message.includes("saharon ke vikas ki pristhbumi evam prakriya par prakas dalein") ||
-    message.includes("shaharon ke vikas ki prishthbhoomi evam prakriya par prakash dalein") ||
-    message.includes("shaharon ke vikas ki prishthboomi evam prakriya par prakash daalein")
+    message.includes(
+      "शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया पर प्रकाश डालें।",
+    ) ||
+    message.includes(
+      "शहरों के विकास की पृष्ठभूमि एवं प्रक्रिया पर प्रकाश डालें",
+    ) ||
+    message.includes(
+      "shaharon ke vikas ki prishthbhoomi evam prakriya par prakash dalein",
+    ) ||
+    message.includes(
+      "saharon ke vikas ki pristhbumi evam prakriya par prakas dalein",
+    ) ||
+    message.includes(
+      "shaharon ke vikas ki prishthbhoomi evam prakriya par prakash dalein",
+    ) ||
+    message.includes(
+      "shaharon ke vikas ki prishthboomi evam prakriya par prakash daalein",
+    )
   ) {
     return `
   <h3>प्राचीन तथा मध्यकालीन नगर</h3><p>कृषि उत्पाद और सामान बेचने के लिए हाट और गंज विकसित हुए। इनके आसपास कस्बे और आगे शहर, नगर तथा महानगर बने।</p><h3>आधुनिक नगर</h3><p>औद्योगिक क्रांति के बाद कारखाने स्थापित हुए और रोजगार के लिए ग्रामीण आबादी शहरों की ओर आने लगी।</p><h3>मुख्य तत्व</h3><ol><li>औद्योगिक पूँजीवाद</li><li>उपनिवेशवाद</li><li>लोकतांत्रिक आदर्शों का विकास</li></ol>
@@ -2899,12 +3007,24 @@ if (
   // 23. उपनिवेशवाद से आप क्या समझते हैं? औद्योगीकरण ने उपनिवेशवाद को जन्म कैसे दिया?
   // --------------------------------------------------------
   if (
-    message.includes("उपनिवेशवाद से आप क्या समझते हैं? औद्योगीकरण ने उपनिवेशवाद को जन्म कैसे दिया?") ||
-    message.includes("उपनिवेशवाद से आप क्या समझते हैं औद्योगीकरण ने उपनिवेशवाद को जन्म कैसे दिया") ||
-    message.includes("upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm kaise diya") ||
-    message.includes("upnivesvad se ap kya samajhte hain audyogikaran ne upnivesvad ko janm kaise diya") ||
-    message.includes("upnivesvad se aap kya samajhte hain audyogikaran ne upnivesvad ko janm kaise diya") ||
-    message.includes("upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm kese diya")
+    message.includes(
+      "उपनिवेशवाद से आप क्या समझते हैं? औद्योगीकरण ने उपनिवेशवाद को जन्म कैसे दिया?",
+    ) ||
+    message.includes(
+      "उपनिवेशवाद से आप क्या समझते हैं औद्योगीकरण ने उपनिवेशवाद को जन्म कैसे दिया",
+    ) ||
+    message.includes(
+      "upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm kaise diya",
+    ) ||
+    message.includes(
+      "upnivesvad se ap kya samajhte hain audyogikaran ne upnivesvad ko janm kaise diya",
+    ) ||
+    message.includes(
+      "upnivesvad se aap kya samajhte hain audyogikaran ne upnivesvad ko janm kaise diya",
+    ) ||
+    message.includes(
+      "upniveshvad se aap kya samajhte hain audyogikaran ne upniveshvad ko janm kese diya",
+    )
   ) {
     return `
   <p><strong>उपनिवेशवाद:</strong> किसी दूसरे देश या भू-भाग पर कब्जा करके उसे अपने आर्थिक हितों के लिए उपयोग करना।</p><p>औद्योगिक देशों को कच्चे माल और तैयार माल के लिए बाजार चाहिए था। इसलिए उन्होंने एशिया और अफ्रीका के क्षेत्रों पर नियंत्रण स्थापित किया।</p>
@@ -2917,9 +3037,13 @@ if (
   if (
     message.includes("कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें।") ||
     message.includes("कुटीर उद्योग के महत्व और उपयोगिता पर प्रकाश डालें") ||
-    message.includes("kutir udyog ke mahatva aur upyogita par prakash daalein") ||
+    message.includes(
+      "kutir udyog ke mahatva aur upyogita par prakash daalein",
+    ) ||
     message.includes("kutir udyog ke mahatva aur upyogita par prakas dalein") ||
-    message.includes("kutir udyog ke mahatva aur upyogita par prakash dalein") ||
+    message.includes(
+      "kutir udyog ke mahatva aur upyogita par prakash dalein",
+    ) ||
     message.includes("kutir udyog ke mahatva aur upyogita par prakas daalein")
   ) {
     return `
@@ -2931,14 +3055,30 @@ if (
   // 25. बंबई शहर के विकास की समीक्षा एक औपनिवेशिक शहर के रूप में करें।
   // --------------------------------------------------------
   if (
-    message.includes("बंबई शहर के विकास की समीक्षा एक औपनिवेशिक शहर के रूप में करें।") ||
-    message.includes("बंबई शहर के विकास की समीक्षा एक औपनिवेशिक शहर के रूप में करें") ||
-    message.includes("bombay shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein") ||
-    message.includes("bombay sahar ke vikas ki samiksa ek aupnivesik sahar ke rup mein karein") ||
-    message.includes("bombay sahar ke vikas ki samiksha ek aupniveshik sahar ke roop mein karein") ||
-    message.includes("bombay shahar ke vikas ki sameeksha ek aupniveshik shahar ke roop mein karein") ||
-    message.includes("bambayi shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein") ||
-    message.includes("bambayi shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein")
+    message.includes(
+      "बंबई शहर के विकास की समीक्षा एक औपनिवेशिक शहर के रूप में करें।",
+    ) ||
+    message.includes(
+      "बंबई शहर के विकास की समीक्षा एक औपनिवेशिक शहर के रूप में करें",
+    ) ||
+    message.includes(
+      "bombay shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein",
+    ) ||
+    message.includes(
+      "bombay sahar ke vikas ki samiksa ek aupnivesik sahar ke rup mein karein",
+    ) ||
+    message.includes(
+      "bombay sahar ke vikas ki samiksha ek aupniveshik sahar ke roop mein karein",
+    ) ||
+    message.includes(
+      "bombay shahar ke vikas ki sameeksha ek aupniveshik shahar ke roop mein karein",
+    ) ||
+    message.includes(
+      "bambayi shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein",
+    ) ||
+    message.includes(
+      "bambayi shahar ke vikas ki samiksha ek aupniveshik shahar ke roop mein karein",
+    )
   ) {
     return `
   <h3>बंबई का विकास</h3><p>पुर्तगाल के नियंत्रण के बाद बंबई इंग्लैंड को मिला। 1819 के बाद ईस्ट इंडिया कंपनी ने इसे पश्चिमी प्रांत की राजधानी बनाया और आबादी बढ़ी।</p><h3>चाल</h3><p>गरीबों के लिए बहुमंजिली इमारतों में छोटे कमरे बनाए गए, जिनमें भीड़ और स्वच्छता की समस्याएँ थीं।</p><h3>भूमि विकास</h3><ol><li>सात द्वीपों को जोड़ा गया।</li><li>समुद्र का पानी रोकने के लिए तटबंध बनाए गए।</li><li>पहाड़ी क्षेत्रों को समतल किया गया।</li></ol>
@@ -2949,12 +3089,24 @@ if (
   // 26. शहरी जीवन एवं आधुनिकता एक-दूसरे से अभिन्न रूप से कैसे जुड़े हैं?
   // --------------------------------------------------------
   if (
-    message.includes("शहरी जीवन एवं आधुनिकता एक-दूसरे से अभिन्न रूप से कैसे जुड़े हैं?") ||
-    message.includes("शहरी जीवन एवं आधुनिकता एकदूसरे से अभिन्न रूप से कैसे जुड़े हैं") ||
-    message.includes("shahari jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hain") ||
-    message.includes("sahari jivan evam adunikta ek dusre se abinn rup se kaise jude hain") ||
-    message.includes("sahari jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hain") ||
-    message.includes("shahari jeevan evam adhunikta ek doosre se abhinn roop se kaise jude hain")
+    message.includes(
+      "शहरी जीवन एवं आधुनिकता एक-दूसरे से अभिन्न रूप से कैसे जुड़े हैं?",
+    ) ||
+    message.includes(
+      "शहरी जीवन एवं आधुनिकता एकदूसरे से अभिन्न रूप से कैसे जुड़े हैं",
+    ) ||
+    message.includes(
+      "shahari jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hain",
+    ) ||
+    message.includes(
+      "sahari jivan evam adunikta ek dusre se abinn rup se kaise jude hain",
+    ) ||
+    message.includes(
+      "sahari jeevan evam aadhunikta ek doosre se abhinn roop se kaise jude hain",
+    ) ||
+    message.includes(
+      "shahari jeevan evam adhunikta ek doosre se abhinn roop se kaise jude hain",
+    )
   ) {
     return `
   नई सुविधाएँ, घरेलू उपयोग की वस्तुएँ, नई डिजाइन और जीवन-शैली पहले शहरों में दिखाई देती थीं क्योंकि शहरों में संसाधन और सुविधाएँ अधिक उपलब्ध थीं। बाद में ये परिवर्तन गाँवों तक पहुँचे।
@@ -2965,12 +3117,24 @@ if (
   // 27. नगरों में विशेषाधिकार प्राप्त वर्ग अल्पसंख्यक हैं, ऐसी मान्यता क्यों बनी?
   // --------------------------------------------------------
   if (
-    message.includes("नगरों में विशेषाधिकार प्राप्त वर्ग अल्पसंख्यक हैं, ऐसी मान्यता क्यों बनी?") ||
-    message.includes("नगरों में विशेषाधिकार प्राप्त वर्ग अल्पसंख्यक हैं ऐसी मान्यता क्यों बनी") ||
-    message.includes("nagaron mein visheshadhikar prapt varg alpsankhyak hain aisi manyata kyu bani") ||
-    message.includes("nagaron mein visesadikar prapt varg alpsankhyak hain aisi manyata kyon bani") ||
-    message.includes("nagro mein visheshadhikar prapt varg alp-sankhyak hain aisi manyata kyon bani") ||
-    message.includes("nagaron mein viseshadhikar prapt varg alp-sankhyak hain aisi manyata kyon bani")
+    message.includes(
+      "नगरों में विशेषाधिकार प्राप्त वर्ग अल्पसंख्यक हैं, ऐसी मान्यता क्यों बनी?",
+    ) ||
+    message.includes(
+      "नगरों में विशेषाधिकार प्राप्त वर्ग अल्पसंख्यक हैं ऐसी मान्यता क्यों बनी",
+    ) ||
+    message.includes(
+      "nagaron mein visheshadhikar prapt varg alpsankhyak hain aisi manyata kyu bani",
+    ) ||
+    message.includes(
+      "nagaron mein visesadikar prapt varg alpsankhyak hain aisi manyata kyon bani",
+    ) ||
+    message.includes(
+      "nagro mein visheshadhikar prapt varg alp-sankhyak hain aisi manyata kyon bani",
+    ) ||
+    message.includes(
+      "nagaron mein viseshadhikar prapt varg alp-sankhyak hain aisi manyata kyon bani",
+    )
   ) {
     return `
   विशेषाधिकार प्राप्त वर्ग मुख्यतः पूँजीपति वर्ग था। उसकी संख्या कम थी, लेकिन पूँजी के कारण वह अनेक सुविधाएँ प्राप्त कर सकता था। इसलिए उसे विशेषाधिकार प्राप्त अल्पसंख्यक कहा गया।
@@ -2981,12 +3145,24 @@ if (
   // 28. नागरिक अधिकारों के प्रति नई चेतना किस प्रकार आंदोलनों और प्रयासों से बनी?
   // --------------------------------------------------------
   if (
-    message.includes("नागरिक अधिकारों के प्रति नई चेतना किस प्रकार आंदोलनों और प्रयासों से बनी?") ||
-    message.includes("नागरिक अधिकारों के प्रति नई चेतना किस प्रकार आंदोलनों और प्रयासों से बनी") ||
-    message.includes("nagrik adhikaron ke prati nai chetna kis prakar aandolanon aur prayason se bani") ||
-    message.includes("nagrik adikaron ke prati nai cetna kis prakar andolanon aur prayason se bani") ||
-    message.includes("nagrik adhikaron ke prati nai chetna kis tarah aandolanon aur prayason se bani") ||
-    message.includes("nagrik adhikaron ke prati nai chetna kis prakar aaandolanon aur prayason se bani?")
+    message.includes(
+      "नागरिक अधिकारों के प्रति नई चेतना किस प्रकार आंदोलनों और प्रयासों से बनी?",
+    ) ||
+    message.includes(
+      "नागरिक अधिकारों के प्रति नई चेतना किस प्रकार आंदोलनों और प्रयासों से बनी",
+    ) ||
+    message.includes(
+      "nagrik adhikaron ke prati nai chetna kis prakar aandolanon aur prayason se bani",
+    ) ||
+    message.includes(
+      "nagrik adikaron ke prati nai cetna kis prakar andolanon aur prayason se bani",
+    ) ||
+    message.includes(
+      "nagrik adhikaron ke prati nai chetna kis tarah aandolanon aur prayason se bani",
+    ) ||
+    message.includes(
+      "nagrik adhikaron ke prati nai chetna kis prakar aaandolanon aur prayason se bani?",
+    )
   ) {
     return `
   शहरी लोगों ने अपने हितों के लिए संगठन बनाए। महिलाओं ने मताधिकार के लिए और मजदूरों ने काम के घंटे तथा बेहतर परिस्थितियों के लिए आंदोलन किए। इससे नागरिक अधिकारों के प्रति नई चेतना विकसित हुई।
@@ -2997,12 +3173,24 @@ if (
   // 29. व्यवसायिक पूँजीवाद ने नगरों के विकास में कैसे योगदान दिया?
   // --------------------------------------------------------
   if (
-    message.includes("व्यवसायिक पूँजीवाद ने नगरों के विकास में कैसे योगदान दिया?") ||
-    message.includes("व्यवसायिक पूँजीवाद ने नगरों के विकास में कैसे योगदान दिया") ||
-    message.includes("vyavsayik punjivad ne nagaron ke vikas mein kaise yogdan diya") ||
-    message.includes("vyavsayik punjivad ne nagaron ke vikas mein kaise yogdan diya") ||
-    message.includes("vyavsayik punjivad ne nagro ke vikas mein kaise yogdan diya") ||
-    message.includes("vyavsayik punjivad ne nagaron ke vikas mein kese yogdan diya")
+    message.includes(
+      "व्यवसायिक पूँजीवाद ने नगरों के विकास में कैसे योगदान दिया?",
+    ) ||
+    message.includes(
+      "व्यवसायिक पूँजीवाद ने नगरों के विकास में कैसे योगदान दिया",
+    ) ||
+    message.includes(
+      "vyavsayik punjivad ne nagaron ke vikas mein kaise yogdan diya",
+    ) ||
+    message.includes(
+      "vyavsayik punjivad ne nagaron ke vikas mein kaise yogdan diya",
+    ) ||
+    message.includes(
+      "vyavsayik punjivad ne nagro ke vikas mein kaise yogdan diya",
+    ) ||
+    message.includes(
+      "vyavsayik punjivad ne nagaron ke vikas mein kese yogdan diya",
+    )
   ) {
     return `
   व्यवसायिक पूँजीवाद के कारण विद्यालय, अस्पताल, बैंक और उद्योग जैसी सुविधाएँ विकसित हुईं। व्यापार और निवेश बढ़ने से शहरों की अर्थव्यवस्था मजबूत हुई।
@@ -3013,12 +3201,24 @@ if (
   // 30. शहरों के उद्भव में मध्यम वर्ग की भूमिका किस प्रकार रही?
   // --------------------------------------------------------
   if (
-    message.includes("शहरों के उद्भव में मध्यम वर्ग की भूमिका किस प्रकार रही?") ||
-    message.includes("शहरों के उद्भव में मध्यम वर्ग की भूमिका किस प्रकार रही") ||
-    message.includes("shaharon ke udbhav mein madhyam varg ki bhoomika kis prakar rahi") ||
-    message.includes("saharon ke udbav mein madyam varg ki bumika kis prakar rahi") ||
-    message.includes("saharon ke udbhav mein madhyam varg ki bhoomika kis prakar rahi") ||
-    message.includes("shaharon ke udbhav mein madhyam varg ki bhoomika kis tarah rahi")
+    message.includes(
+      "शहरों के उद्भव में मध्यम वर्ग की भूमिका किस प्रकार रही?",
+    ) ||
+    message.includes(
+      "शहरों के उद्भव में मध्यम वर्ग की भूमिका किस प्रकार रही",
+    ) ||
+    message.includes(
+      "shaharon ke udbhav mein madhyam varg ki bhoomika kis prakar rahi",
+    ) ||
+    message.includes(
+      "saharon ke udbav mein madyam varg ki bumika kis prakar rahi",
+    ) ||
+    message.includes(
+      "saharon ke udbhav mein madhyam varg ki bhoomika kis prakar rahi",
+    ) ||
+    message.includes(
+      "shaharon ke udbhav mein madhyam varg ki bhoomika kis tarah rahi",
+    )
   ) {
     return `
   शहरों में शिक्षित मध्यम वर्ग उभरा। शिक्षक, वकील, चिकित्सक, इंजीनियर और क्लर्क जैसे पेशे बढ़े, जिससे शहरीकरण और सामाजिक परिवर्तन को बल मिला।
@@ -3029,12 +3229,24 @@ if (
   // 31. श्रमिक वर्ग का आगमन शहरों में किन परिस्थितियों के अंतर्गत हुआ?
   // --------------------------------------------------------
   if (
-    message.includes("श्रमिक वर्ग का आगमन शहरों में किन परिस्थितियों के अंतर्गत हुआ?") ||
-    message.includes("श्रमिक वर्ग का आगमन शहरों में किन परिस्थितियों के अंतर्गत हुआ") ||
-    message.includes("shramik varg ka aagman shaharon mein kin paristhitiyon ke antargat hua") ||
-    message.includes("sramik varg ka agman saharon mein kin paristitiyon ke antargat hua") ||
-    message.includes("shramik varg ka aagman saharon mein kin paristhitiyon ke antargat hua") ||
-    message.includes("shramik varg ka aagman shaharon me kin paristhitiyon ke antargat hua")
+    message.includes(
+      "श्रमिक वर्ग का आगमन शहरों में किन परिस्थितियों के अंतर्गत हुआ?",
+    ) ||
+    message.includes(
+      "श्रमिक वर्ग का आगमन शहरों में किन परिस्थितियों के अंतर्गत हुआ",
+    ) ||
+    message.includes(
+      "shramik varg ka aagman shaharon mein kin paristhitiyon ke antargat hua",
+    ) ||
+    message.includes(
+      "sramik varg ka agman saharon mein kin paristitiyon ke antargat hua",
+    ) ||
+    message.includes(
+      "shramik varg ka aagman saharon mein kin paristhitiyon ke antargat hua",
+    ) ||
+    message.includes(
+      "shramik varg ka aagman shaharon me kin paristhitiyon ke antargat hua",
+    )
   ) {
     return `
   बड़े उद्योगों में मजदूरों की आवश्यकता बढ़ी। गाँवों में रोजगार और भूमि की कमी के कारण भूमिहीन तथा बेरोजगार लोग काम की तलाश में शहरों की ओर आए।
@@ -3062,9 +3274,15 @@ if (
   if (
     message.includes("असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें।") ||
     message.includes("असहयोग आंदोलन के कारण एवं परिणाम का वर्णन करें") ||
-    message.includes("asahyog aandolan ke karan evam parinaam ka varnan karein") ||
-    message.includes("asahyog andolan ke karan evam parinam ka varnan karein") ||
-    message.includes("asahyog aandolan ke karan evam parinam ka varnan karein") ||
+    message.includes(
+      "asahyog aandolan ke karan evam parinaam ka varnan karein",
+    ) ||
+    message.includes(
+      "asahyog andolan ke karan evam parinam ka varnan karein",
+    ) ||
+    message.includes(
+      "asahyog aandolan ke karan evam parinam ka varnan karein",
+    ) ||
     message.includes("asahyog aandolan ke karan avam parinaam ka varnan karein")
   ) {
     return `
@@ -3078,9 +3296,13 @@ if (
   if (
     message.includes("सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें।") ||
     message.includes("सविनय अवज्ञा आंदोलन के कारणों की विवेचना करें") ||
-    message.includes("savinay avagya aandolan ke karanon ki vivechana karein") ||
+    message.includes(
+      "savinay avagya aandolan ke karanon ki vivechana karein",
+    ) ||
     message.includes("savinay avagya aandolan ke karanon ki vivechna karein") ||
-    message.includes("savinay avagya aaandolan ke karanon ki vivechana karein") ||
+    message.includes(
+      "savinay avagya aaandolan ke karanon ki vivechana karein",
+    ) ||
     message.includes("savinay avagya aandolan ke karanon ki vivechna karein")
   ) {
     return `
@@ -3092,12 +3314,24 @@ if (
   // 35. भारतीय राष्ट्रीय आंदोलन में गांधीजी के योगदान की विवेचना करें।
   // --------------------------------------------------------
   if (
-    message.includes("भारतीय राष्ट्रीय आंदोलन में गांधीजी के योगदान की विवेचना करें।") ||
-    message.includes("भारतीय राष्ट्रीय आंदोलन में गांधीजी के योगदान की विवेचना करें") ||
-    message.includes("bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechana karein") ||
-    message.includes("bharatiya raastriya andolan mein gandhiji ke yogdan ki vivechana karein") ||
-    message.includes("bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechna karein") ||
-    message.includes("bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechna karein")
+    message.includes(
+      "भारतीय राष्ट्रीय आंदोलन में गांधीजी के योगदान की विवेचना करें।",
+    ) ||
+    message.includes(
+      "भारतीय राष्ट्रीय आंदोलन में गांधीजी के योगदान की विवेचना करें",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechana karein",
+    ) ||
+    message.includes(
+      "bharatiya raastriya andolan mein gandhiji ke yogdan ki vivechana karein",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechna karein",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya aandolan mein gandhiji ke yogdan ki vivechna karein",
+    )
   ) {
     return `
   <ol><li><strong>चंपारण सत्याग्रह:</strong> किसानों की समस्या को लेकर सत्याग्रह।</li><li><strong>असहयोग आंदोलन:</strong> इसे व्यापक जनभागीदारी वाला आंदोलन बनाया।</li><li><strong>सविनय अवज्ञा:</strong> दांडी मार्च और नमक कानून के विरोध के माध्यम से आंदोलन चलाया।</li><li><strong>भारत छोड़ो आंदोलन:</strong> 1942 में अंग्रेजों से भारत छोड़ने की माँग के साथ आंदोलन।</li></ol>
@@ -3124,12 +3358,24 @@ if (
   // 37. भारतीय राष्ट्रीय कांग्रेस की स्थापना किन परिस्थितियों में हुई?
   // --------------------------------------------------------
   if (
-    message.includes("भारतीय राष्ट्रीय कांग्रेस की स्थापना किन परिस्थितियों में हुई?") ||
-    message.includes("भारतीय राष्ट्रीय कांग्रेस की स्थापना किन परिस्थितियों में हुई") ||
-    message.includes("bharatiya rashtriya congress ki sthapna kin paristhitiyon mein hui") ||
-    message.includes("bharatiya raashtriya congress ki sthapna kin paristhitiyon mein hui") ||
-    message.includes("bharatiya rashtriya congress ki sthapana kin paristhitiyon mein hui") ||
-    message.includes("bharatiya rashtriya congress ki sthapna kin paristhitiyon me hui")
+    message.includes(
+      "भारतीय राष्ट्रीय कांग्रेस की स्थापना किन परिस्थितियों में हुई?",
+    ) ||
+    message.includes(
+      "भारतीय राष्ट्रीय कांग्रेस की स्थापना किन परिस्थितियों में हुई",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya congress ki sthapna kin paristhitiyon mein hui",
+    ) ||
+    message.includes(
+      "bharatiya raashtriya congress ki sthapna kin paristhitiyon mein hui",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya congress ki sthapana kin paristhitiyon mein hui",
+    ) ||
+    message.includes(
+      "bharatiya rashtriya congress ki sthapna kin paristhitiyon me hui",
+    )
   ) {
     return `
   दमनकारी औपनिवेशिक नीतियों और बढ़ते राजनीतिक असंतोष के बीच ए. ओ. ह्यूम के प्रयासों से 28 दिसंबर 1885 को भारतीय राष्ट्रीय कांग्रेस की स्थापना हुई। डब्ल्यू. सी. बनर्जी इसके प्रथम अध्यक्ष बने।
@@ -3158,9 +3404,15 @@ if (
   if (
     message.includes("स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें।") ||
     message.includes("स्वराज पार्टी की स्थापना और उद्देश्य की विवेचना करें") ||
-    message.includes("swaraj party ki sthapna aur uddeshya ki vivechana karein") ||
-    message.includes("swaraj party ki sthapna aur uddeshya ki vivechna karein") ||
-    message.includes("swaraj party ki sthapana aur uddeshya ki vivechana karein") ||
+    message.includes(
+      "swaraj party ki sthapna aur uddeshya ki vivechana karein",
+    ) ||
+    message.includes(
+      "swaraj party ki sthapna aur uddeshya ki vivechna karein",
+    ) ||
+    message.includes(
+      "swaraj party ki sthapana aur uddeshya ki vivechana karein",
+    ) ||
     message.includes("swaraj party ki sthapna aur uddeshya ki vivechna karein")
   ) {
     return `
@@ -3219,13 +3471,27 @@ if (
   // 43. प्रथम विश्व युद्ध का भारतीय राष्ट्रीय आंदोलन के साथ अंतर्संबंधों की विवेचना करें।
   // --------------------------------------------------------
   if (
-    message.includes("प्रथम विश्व युद्ध का भारतीय राष्ट्रीय आंदोलन के साथ अंतर्संबंधों की विवेचना करें।") ||
-    message.includes("प्रथम विश्व युद्ध का भारतीय राष्ट्रीय आंदोलन के साथ अंतर्संबंधों की विवेचना करें") ||
-    message.includes("pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechana karein") ||
-    message.includes("pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechna karein") ||
-    message.includes("pratam visva yudd ka baratiya rastriya andolan ke sat antarsambandon ki vivecana karein") ||
-    message.includes("pratham vishva yuddh ka bharatiya rashtriya aaandolan ke saath antarsambandhon ki vivechana karein.") ||
-    message.includes("pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechna karein.")
+    message.includes(
+      "प्रथम विश्व युद्ध का भारतीय राष्ट्रीय आंदोलन के साथ अंतर्संबंधों की विवेचना करें।",
+    ) ||
+    message.includes(
+      "प्रथम विश्व युद्ध का भारतीय राष्ट्रीय आंदोलन के साथ अंतर्संबंधों की विवेचना करें",
+    ) ||
+    message.includes(
+      "pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechana karein",
+    ) ||
+    message.includes(
+      "pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechna karein",
+    ) ||
+    message.includes(
+      "pratam visva yudd ka baratiya rastriya andolan ke sat antarsambandon ki vivecana karein",
+    ) ||
+    message.includes(
+      "pratham vishva yuddh ka bharatiya rashtriya aaandolan ke saath antarsambandhon ki vivechana karein.",
+    ) ||
+    message.includes(
+      "pratham vishva yuddh ka bharatiya rashtriya aandolan ke saath antarsambandhon ki vivechna karein.",
+    )
   ) {
     return `
   <ol><li>ब्रिटेन ने भारतीय सहयोग पाने के लिए युद्ध के बाद राजनीतिक सुधारों का आश्वासन दिया।</li><li>भारतीय नेताओं के एक हिस्से ने ब्रिटेन का सहयोग किया।</li><li>होमरूल आंदोलन से स्वशासन की माँग तेज हुई।</li><li>विदेशों में गदर पार्टी जैसी क्रांतिकारी गतिविधियाँ हुईं।</li><li>कांग्रेस के विभिन्न समूहों और मुस्लिम लीग के बीच 1916 का समझौता हुआ।</li></ol>
@@ -3289,15 +3555,33 @@ if (
   // 47. राष्ट्रपति निक्सन की हिन्द-चीन में शांति के संबंध में पाँच सूत्री योजना क्या थी?
   // --------------------------------------------------------
   if (
-    message.includes("राष्ट्रपति निक्सन की हिन्द-चीन में शांति के संबंध में पाँच सूत्री योजना क्या थी?") ||
-    message.includes("राष्ट्रपति निक्सन की हिन्दचीन में शांति के संबंध में पाँच सूत्री योजना क्या थी") ||
-    message.includes("rashtrapati nixon ki hind-china mein shanti ke sambandh mein paanch sutri yojana kya thi") ||
-    message.includes("rashtrapati nixon ki hind-china mein shanti ke sambandh mein paanch sutri yojna kya thi") ||
-    message.includes("rashtrapati nikson ki hind-china mein shanti ke sambandh mein paanch sutri yojana kya thi") ||
-    message.includes("rashtrapati nikson ki hind-china mein shanti ke sambandh mein paanch sutri yojna kya thi") ||
-    message.includes("rastrapati nixon ki hindcina mein santi ke samband mein panc sutri yojana kya ti") ||
-    message.includes("rashtrapati nixon ki hind-china me shanti ke sambandh me paanch sutri yojana kya thi") ||
-    message.includes("rastrapati nixon ki hindcina me santi ke samband me panc sutri yojana kya ti")
+    message.includes(
+      "राष्ट्रपति निक्सन की हिन्द-चीन में शांति के संबंध में पाँच सूत्री योजना क्या थी?",
+    ) ||
+    message.includes(
+      "राष्ट्रपति निक्सन की हिन्दचीन में शांति के संबंध में पाँच सूत्री योजना क्या थी",
+    ) ||
+    message.includes(
+      "rashtrapati nixon ki hind-china mein shanti ke sambandh mein paanch sutri yojana kya thi",
+    ) ||
+    message.includes(
+      "rashtrapati nixon ki hind-china mein shanti ke sambandh mein paanch sutri yojna kya thi",
+    ) ||
+    message.includes(
+      "rashtrapati nikson ki hind-china mein shanti ke sambandh mein paanch sutri yojana kya thi",
+    ) ||
+    message.includes(
+      "rashtrapati nikson ki hind-china mein shanti ke sambandh mein paanch sutri yojna kya thi",
+    ) ||
+    message.includes(
+      "rastrapati nixon ki hindcina mein santi ke samband mein panc sutri yojana kya ti",
+    ) ||
+    message.includes(
+      "rashtrapati nixon ki hind-china me shanti ke sambandh me paanch sutri yojana kya thi",
+    ) ||
+    message.includes(
+      "rastrapati nixon ki hindcina me santi ke samband me panc sutri yojana kya ti",
+    )
   ) {
     return `
   <ol><li>सेनाएँ युद्ध बंद करके यथास्थान रहें।</li><li>अंतरराष्ट्रीय पर्यवेक्षक युद्धविराम की निगरानी करें।</li><li>कोई देश सैन्य शक्ति न बढ़ाए।</li><li>सभी लड़ाइयाँ बंद रहें।</li><li>अंतिम लक्ष्य पूरे हिन्द-चीन में संघर्ष का अंत हो।</li></ol>
@@ -3308,15 +3592,33 @@ if (
   // 48. फ्रांसीसी शासन के साथ-साथ उसके द्वारा किए गए सकारात्मक कार्यों की समीक्षा करें।
   // --------------------------------------------------------
   if (
-    message.includes("फ्रांसीसी शासन के साथ-साथ उसके द्वारा किए गए सकारात्मक कार्यों की समीक्षा करें।") ||
-    message.includes("फ्रांसीसी शासन के साथसाथ उसके द्वारा किए गए सकारात्मक कार्यों की समीक्षा करें।") ||
-    message.includes("french shasan ke sath-sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein") ||
-    message.includes("fransisi shasan ke sath-sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein") ||
-    message.includes("fransisi shasan ke sath-sath uske dwara kiye gaye sakaratmak karyo ki samiksha karein") ||
-    message.includes("fransisi shasan ke sath sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein") ||
-    message.includes("fransisi shasan ke sath sath uske dwara kiye gaye sakaratmak karyo ki samiksha karein") ||
-    message.includes("frenc sasan ke satsat uske dwara kiye gaye sakaratmak karyon ki samiksa karein") ||
-    message.includes("french shasan ke saath-saath uske dwara kiye gaye sakaratmak karyon ki sameeksha karein")
+    message.includes(
+      "फ्रांसीसी शासन के साथ-साथ उसके द्वारा किए गए सकारात्मक कार्यों की समीक्षा करें।",
+    ) ||
+    message.includes(
+      "फ्रांसीसी शासन के साथसाथ उसके द्वारा किए गए सकारात्मक कार्यों की समीक्षा करें।",
+    ) ||
+    message.includes(
+      "french shasan ke sath-sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein",
+    ) ||
+    message.includes(
+      "fransisi shasan ke sath-sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein",
+    ) ||
+    message.includes(
+      "fransisi shasan ke sath-sath uske dwara kiye gaye sakaratmak karyo ki samiksha karein",
+    ) ||
+    message.includes(
+      "fransisi shasan ke sath sath uske dwara kiye gaye sakaratmak karyon ki samiksha karein",
+    ) ||
+    message.includes(
+      "fransisi shasan ke sath sath uske dwara kiye gaye sakaratmak karyo ki samiksha karein",
+    ) ||
+    message.includes(
+      "frenc sasan ke satsat uske dwara kiye gaye sakaratmak karyon ki samiksa karein",
+    ) ||
+    message.includes(
+      "french shasan ke saath-saath uske dwara kiye gaye sakaratmak karyon ki sameeksha karein",
+    )
   ) {
     return `
   <ol><li>नगर और बंदरगाहों का विकास।</li><li>सिंचाई और कृषि क्षेत्र का विकास।</li><li>सड़क और रेल जैसी आधारभूत संरचना का विस्तार।</li></ol><p>इन कार्यों का उद्देश्य औपनिवेशिक हित था, लेकिन उनसे कुछ बुनियादी सुविधाओं का विस्तार भी हुआ।</p>
@@ -3406,10 +3708,14 @@ if (
     message.includes("rasayanik hathiyar aur agent orange ka varnan karein") ||
     message.includes("rashayanik hathiyar aur agent orange ka varnan karein") ||
     message.includes("rasayanik hathiyaar aur agent orange ka varnan karein") ||
-    message.includes("rashayanik hathiyaar aur agent orange ka varnan karein") ||
+    message.includes(
+      "rashayanik hathiyaar aur agent orange ka varnan karein",
+    ) ||
     message.includes("rasayanik hatiyar aur agent orange ka varnan karein") ||
     message.includes("rasayanik hathiyar aur agent orange ka varnan kare") ||
-    message.includes("rasayanik hathiyar aur agent orange ke bare mein batayein")
+    message.includes(
+      "rasayanik hathiyar aur agent orange ke bare mein batayein",
+    )
   ) {
     return `
   रासायनिक हथियार ऐसे पदार्थ हैं जिनका उपयोग जीवों को नुकसान पहुँचाने के लिए किया जाता है। वियतनाम युद्ध में एजेंट ऑरेंज का उपयोग जंगलों की वनस्पति नष्ट करने के लिए किया गया, जिससे जंगलों और खेतों को भारी नुकसान हुआ।
@@ -3433,8 +3739,12 @@ if (
   }
 
   if (
-    message.includes("Bihar Board Class 10 ke liye agle 3 mahine ka revision plan") ||
-    message.includes("class 10th Bihar Board examination revision plan for next three months") ||
+    message.includes(
+      "Bihar Board Class 10 ke liye agle 3 mahine ka revision plan",
+    ) ||
+    message.includes(
+      "class 10th Bihar Board examination revision plan for next three months",
+    ) ||
     message.includes("3 months study plan to get 90% + in 10th BSEB") ||
     message.includes("Bihar Board 10th ke liye 90% marks kaise laayein") ||
     message.includes("class 10 ka 3 month study plan") ||
@@ -3763,7 +4073,6 @@ if (
     `;
   }
 
-
   // --------------------------------------------------------
   // PASTED Q&A — NEWTON'S THIRD LAW (MathJax only in this answer)
   // --------------------------------------------------------
@@ -3972,9 +4281,6 @@ if (
     `;
   }
 
-
-
-
   if (
     message.includes("give me practice questions for 10th as pyqs") ||
     message.includes("give me practice questions for class 10") ||
@@ -4175,8 +4481,6 @@ if (
     `;
   }
 
-
-
   // WHO RUNS / MANAGES BRILLIANT COACHING CENTER?
   if (
     message.includes("who runs brilliant coaching") ||
@@ -4199,10 +4503,6 @@ if (
   `;
   }
 
-
-
-
-
   if (
     message.includes("who created you") ||
     message.includes("who create you") ||
@@ -4212,7 +4512,6 @@ if (
     message.includes("you developed by whom") ||
     message.includes("who made you")
   ) {
-
     skipThinkingForCurrentResponse = true;
     return `
       <p>
@@ -4416,127 +4715,148 @@ if (fullscreenButton && aiTutorWindow) {
    width, while allowing the company name to remain fully visible.
    ========================================================= */
 function syncMyelinBrandWidth() {
-  document.querySelectorAll('.ai-tutor-window .company-name').forEach((company) => {
-    const title = company.querySelector(':scope > strong');
-    const status = company.querySelector(':scope > .ai-online-status');
+  document
+    .querySelectorAll(".ai-tutor-window .company-name")
+    .forEach((company) => {
+      const title = company.querySelector(":scope > strong");
+      const status = company.querySelector(":scope > .ai-online-status");
 
-    if (!title || !status) return;
+      if (!title || !status) return;
 
-    // Temporarily use natural widths so responsive font sizes are measured correctly.
-    company.style.width = 'max-content';
-    title.style.width = 'max-content';
-    status.style.width = 'max-content';
+      // Temporarily use natural widths so responsive font sizes are measured correctly.
+      company.style.width = "max-content";
+      title.style.width = "max-content";
+      status.style.width = "max-content";
 
-    const targetWidth = Math.max(title.scrollWidth, status.scrollWidth);
+      const targetWidth = Math.max(title.scrollWidth, status.scrollWidth);
 
-    // Both lines receive exactly the same rendered width.
-    company.style.width = `${targetWidth}px`;
-    title.style.width = `${targetWidth}px`;
-    status.style.width = `${targetWidth}px`;
-  });
+      // Both lines receive exactly the same rendered width.
+      company.style.width = `${targetWidth}px`;
+      title.style.width = `${targetWidth}px`;
+      status.style.width = `${targetWidth}px`;
+    });
 }
 
-window.addEventListener('load', () => {
+window.addEventListener("load", () => {
   requestAnimationFrame(syncMyelinBrandWidth);
 });
 
-window.addEventListener('resize', () => {
+window.addEventListener("resize", () => {
   requestAnimationFrame(syncMyelinBrandWidth);
 });
 
 // Re-sync after the custom fullscreen class changes.
 if (fullscreenButton && aiTutorWindow) {
-  fullscreenButton.addEventListener('click', () => {
+  fullscreenButton.addEventListener("click", () => {
     requestAnimationFrame(syncMyelinBrandWidth);
   });
 }
-
 
 /* =========================================================
    MOBILE SIDEBAR + VIRTUAL KEYBOARD AWARE COMPOSER
    Uses VisualViewport where supported (iOS/Android browsers).
    ========================================================= */
 (() => {
-  const sidebarToggle = document.getElementById('mobileSidebarToggle');
-  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-  const windowEl = document.querySelector('.ai-tutor-window');
-  const composer = document.getElementById('textInputArea');
-  const input = document.getElementById('chatInput');
+  const sidebarToggle = document.getElementById("mobileSidebarToggle");
+  const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+  const windowEl = document.querySelector(".ai-tutor-window");
+  const composer = document.getElementById("textInputArea");
+  const input = document.getElementById("chatInput");
 
   function closeSidebar() {
-    document.body.classList.remove('sidebar-open');
+    document.body.classList.remove("sidebar-open");
     if (sidebarToggle) {
-      sidebarToggle.setAttribute('aria-expanded', 'false');
-      sidebarToggle.setAttribute('aria-label', 'Open navigation');
+      sidebarToggle.setAttribute("aria-expanded", "false");
+      sidebarToggle.setAttribute("aria-label", "Open navigation");
       sidebarToggle.innerHTML = '<i class="fa-solid fa-bars"></i>';
     }
   }
-  if (sidebarToggle) sidebarToggle.addEventListener('click', () => {
-    const open = document.body.classList.toggle('sidebar-open');
-    sidebarToggle.setAttribute('aria-expanded', String(open));
-    sidebarToggle.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-    sidebarToggle.innerHTML = open ? '<i class="fa-solid fa-xmark"></i>' : '<i class="fa-solid fa-bars"></i>';
-  });
-  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebar);
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') {
+  if (sidebarToggle)
+    sidebarToggle.addEventListener("click", () => {
+      const open = document.body.classList.toggle("sidebar-open");
+      sidebarToggle.setAttribute("aria-expanded", String(open));
+      sidebarToggle.setAttribute(
+        "aria-label",
+        open ? "Close navigation" : "Open navigation",
+      );
+      sidebarToggle.innerHTML = open
+        ? '<i class="fa-solid fa-xmark"></i>'
+        : '<i class="fa-solid fa-bars"></i>';
+    });
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeSidebar);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
       closeSidebar();
-      if (windowEl && windowEl.classList.contains('fullscreen')) {
-        windowEl.classList.remove('fullscreen');
-        document.body.classList.remove('ai-tutor-fullscreen');
-        const icon = document.querySelector('#aiFullscreenButton i');
-        if (icon) { icon.classList.remove('fa-compress'); icon.classList.add('fa-expand'); }
-        const button = document.getElementById('aiFullscreenButton');
-        if (button) { button.title = 'Fullscreen'; button.setAttribute('aria-label', 'Open AI Tutor fullscreen'); }
+      if (windowEl && windowEl.classList.contains("fullscreen")) {
+        windowEl.classList.remove("fullscreen");
+        document.body.classList.remove("ai-tutor-fullscreen");
+        const icon = document.querySelector("#aiFullscreenButton i");
+        if (icon) {
+          icon.classList.remove("fa-compress");
+          icon.classList.add("fa-expand");
+        }
+        const button = document.getElementById("aiFullscreenButton");
+        if (button) {
+          button.title = "Fullscreen";
+          button.setAttribute("aria-label", "Open AI Tutor fullscreen");
+        }
       }
     }
   });
 
   if (!windowEl || !composer || !input) return;
   let keyboardOpen = false;
-  const mobileQuery = window.matchMedia('(max-width: 900px)');
+  const mobileQuery = window.matchMedia("(max-width: 900px)");
 
   function updateKeyboardLayout() {
     const vv = window.visualViewport;
     const viewportHeight = vv ? vv.height : window.innerHeight;
     const viewportOffset = vv ? vv.offsetTop : 0;
-    const keyboardHeight = Math.max(0, window.innerHeight - viewportHeight - viewportOffset);
+    const keyboardHeight = Math.max(
+      0,
+      window.innerHeight - viewportHeight - viewportOffset,
+    );
     const focused = document.activeElement === input;
     const isOpen = mobileQuery.matches && focused && keyboardHeight > 100;
     keyboardOpen = isOpen;
-    windowEl.classList.toggle('keyboard-open', isOpen);
-    windowEl.style.setProperty('--keyboard-inset', `${keyboardHeight}px`);
+    windowEl.classList.toggle("keyboard-open", isOpen);
+    windowEl.style.setProperty("--keyboard-inset", `${keyboardHeight}px`);
     if (isOpen) {
       requestAnimationFrame(() => {
-        const body = document.getElementById('aiChatBody');
+        const body = document.getElementById("aiChatBody");
         if (body) body.scrollTop = body.scrollHeight;
       });
     }
   }
-  input.addEventListener('focus', () => {
+  input.addEventListener("focus", () => {
     // Let the browser begin opening its native keyboard before measuring.
     setTimeout(updateKeyboardLayout, 60);
     setTimeout(updateKeyboardLayout, 250);
     setTimeout(updateKeyboardLayout, 500);
   });
-  input.addEventListener('blur', () => {
+  input.addEventListener("blur", () => {
     keyboardOpen = false;
-    windowEl.classList.remove('keyboard-open');
-    windowEl.style.setProperty('--keyboard-inset', '0px');
+    windowEl.classList.remove("keyboard-open");
+    windowEl.style.setProperty("--keyboard-inset", "0px");
   });
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', updateKeyboardLayout);
-    window.visualViewport.addEventListener('scroll', updateKeyboardLayout);
+    window.visualViewport.addEventListener("resize", updateKeyboardLayout);
+    window.visualViewport.addEventListener("scroll", updateKeyboardLayout);
   }
-  window.addEventListener('resize', updateKeyboardLayout);
-  window.addEventListener('orientationchange', () => setTimeout(updateKeyboardLayout, 250));
-  document.addEventListener('focusin', event => { if (event.target === input) updateKeyboardLayout(); });
-  document.addEventListener('focusout', event => {
-    if (event.target === input) setTimeout(() => {
-      if (document.activeElement !== input) {
-        windowEl.classList.remove('keyboard-open');
-        windowEl.style.setProperty('--keyboard-inset', '0px');
-      }
-    }, 80);
+  window.addEventListener("resize", updateKeyboardLayout);
+  window.addEventListener("orientationchange", () =>
+    setTimeout(updateKeyboardLayout, 250),
+  );
+  document.addEventListener("focusin", (event) => {
+    if (event.target === input) updateKeyboardLayout();
+  });
+  document.addEventListener("focusout", (event) => {
+    if (event.target === input)
+      setTimeout(() => {
+        if (document.activeElement !== input) {
+          windowEl.classList.remove("keyboard-open");
+          windowEl.style.setProperty("--keyboard-inset", "0px");
+        }
+      }, 80);
   });
 })();

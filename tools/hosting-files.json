@@ -193,6 +193,7 @@
   "js/legacy-ai-tutor-mathjax.js",
   "js/legacy-ai-tutor.js",
   "js/page-loading.js",
+  "js/prepaint.js",
   "js/pages/admin-admission.js",
   "js/pages/admin-alumni.js",
   "js/pages/admin-announcements.js",
