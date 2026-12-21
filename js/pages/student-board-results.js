@@ -42,27 +42,18 @@ const topper = (row, index) => {
             ${row.batch_year ? `<p class="batch">Batch <strong class="batch-year">${esc(row.batch_year)}</strong></p>` : ""}
         </div></article>`;
 };
+// Same ranking as the welcome page: highest marks first, newer batch wins a tie.
+const topTen = (level) =>
+  data
+    .filter((row) => row.level === level)
+    .sort((a, b) => b.marks - a.marks || b.batch_year - a.batch_year)
+    .slice(0, 10);
 const block = (level, name) => {
-  const rows = data.filter((row) => row.level === level);
-  const years = [...new Set(rows.map((row) => row.batch_year))]
-    .sort()
-    .reverse();
+  const cards = topTen(level).map(topper).join("");
   return `<section class="board-results-section">
         <div class="section-heading"><div><span class="section-label">Our Achievers</span><h2>${name}</h2></div>
             <div class="trophy-heading-icon" aria-hidden="true"><i class="fa-solid fa-medal"></i></div></div>
-        ${
-          years
-            .map(
-              (
-                year,
-              ) => `<h3 class="results-batch">${year ? "Batch " + esc(year) : "Batch not recorded"}</h3>
-        <div class="topper-grid">${rows
-          .filter((row) => row.batch_year === year)
-          .map(topper)
-          .join("")}</div>`,
-            )
-            .join("") || empty("fa-trophy", "No results yet.")
-        }
+        ${cards ? `<div class="topper-grid">${cards}</div>` : empty("fa-trophy", "No results yet.")}
     </section>`;
 };
 if (data) {
