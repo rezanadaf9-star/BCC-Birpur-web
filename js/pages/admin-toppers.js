@@ -103,8 +103,9 @@ function form(t = {}) {
     <div><label class="f">School note (optional)</label><input class="input" id="sn" value="${esc(t.school_note || "")}"></div>
     <div><label class="f">Photo</label><input class="input" id="ph" type="file" accept="image/*" style="padding-top:10px"></div>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pub" ${t.is_published === false ? "" : "checked"}> Show on website</label>
-    <p id="err" style="color:var(--red);font-size:13px"></p><button class="btn y" id="ok">Save</button></div>`,
+    <p id="err" style="color:var(--red);font-size:13px"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn ghost" id="close">Close</button><button class="btn y" id="ok">Save</button></div></div>`,
   );
+  $("#close", m).onclick = () => m.remove();
   $("#ok", m).onclick = async () => {
     const v = (id) => $("#" + id, m).value.trim(),
       err = (x) => ($("#err", m).textContent = x);

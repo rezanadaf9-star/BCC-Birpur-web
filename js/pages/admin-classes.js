@@ -149,6 +149,7 @@ async function manage(c) {
         features_updated_at: new Date().toISOString(),
       });
       c.features = features;
+      m.remove();
       toast(
         "Saved. Students of this class see the change next time they open the app.",
         "ok",

@@ -96,7 +96,7 @@ function form(ev = {}, total = 0) {
     <label style="display:flex;gap:8px;align-items:center;padding-top:26px"><input type="checkbox" id="pub" ${ev.is_published === false ? "" : "checked"}> Show on website</label></div>
     <div><label class="f">Photos (first is the cover)</label><div id="thumbs" class="ev-thumbs"></div>
     <input class="input" id="ph" type="file" accept="image/*" multiple style="padding-top:10px;margin-top:8px"></div>
-    <p id="err" style="color:var(--red);font-size:13px"></p><button class="btn y" id="ok">Save</button></div>`,
+    <p id="err" style="color:var(--red);font-size:13px"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn ghost" id="close">Close</button><button class="btn y" id="ok">Save</button></div></div>`,
   );
   let added = []; // new files chosen in this dialog: {file, url}
   const draw = () => {
@@ -150,6 +150,7 @@ function form(ev = {}, total = 0) {
     draw();
   };
   draw();
+  $("#close", m).onclick = () => m.remove();
   $("#ok", m).onclick = async () => {
     const err = (x) => ($("#err", m).textContent = x),
       title = $("#t", m).value.trim();

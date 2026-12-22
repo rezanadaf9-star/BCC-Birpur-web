@@ -25,9 +25,8 @@ export function modal(html) {
   const bg = document.createElement("div");
   bg.className = "modal-bg";
   bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
-  bg.addEventListener("click", (e) => {
-    if (e.target === bg) bg.remove();
-  });
+  // Clicking or tapping outside must not close the popup (typed details would be lost).
+  // Each popup closes from its own Close / Cancel button, or after a successful save.
   document.body.append(bg);
   return bg;
 }
