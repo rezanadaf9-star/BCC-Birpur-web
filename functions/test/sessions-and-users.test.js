@@ -587,6 +587,31 @@ describe("account activity for private callables and Storage sessions", () => {
     }
   });
 
+  it("limits inactive cleanup to other owned sessions and rejects revoked callers", async () => {
+    const owner = await accountFor("student", "inactive-owner");
+    const foreign = await accountFor("student", "foreign-owner");
+    const second = await login(owner.email, "android");
+    await owner.profile.update({ is_active: false });
+    const revoke = (status, token, sessionId) =>
+      assertCallStatus(status, "revokeMySession", token, { sessionId });
+    await revoke(401, null, second.reg.sessionId);
+    await revoke(400, owner.token, owner.session.id);
+    await revoke(400, owner.token, "../invalid");
+    const outside = await revoke(200, owner.token, foreign.session.id);
+    assert.strictEqual(outside.result.ok, false);
+    assert.strictEqual((await foreign.session.get()).get("revoked_at"), null);
+    await assertCallStatus(200, "currentSessionId", foreign.token);
+    const removed = await revoke(200, owner.token, second.reg.sessionId);
+    assert.strictEqual(removed.result.ok, true);
+    await revoke(401, second.token, owner.session.id);
+    await assertCallStatus(403, "getAdmissionSignature", owner.token);
+    await assertCallStatus(401, "getAdmissionSignature", null);
+    await assertCallStatus(403, "currentSessionId", owner.token);
+    await assertCallStatus(403, "touchSession", owner.token);
+    assert.strictEqual((await owner.session.get()).get("revoked_at"), null);
+    assert.deepStrictEqual((await owner.profile.get()).get("storage_session_ids"), [owner.session.id]);
+  });
+
   it("lets an inactive user revoke an owned device and log out without restoring private access", async () => {
     const { email, token, profile, session } = await accountFor(
       "student",
@@ -612,6 +637,9 @@ describe("account activity for private callables and Storage sessions", () => {
       [],
     );
     await profile.update({ is_active: true });
+    await assertCallStatus(401, "registerSession", token, {
+      platform: "web", portal: "student"
+    });
     await assertCallStatus(401, "currentSessionId", token);
   });
 
@@ -921,8 +949,15 @@ describe("Teacher meeting scope", () => {
           adminUser.token,
         )
       ).status,
-      200,
+      400,
     );
+    // An explicit meeting grant cannot supersede current class assignments.
+    await db.doc(`users/${replacementId}`).update({
+      "teacher.assignments": [{ class_no: 10 }],
+      "teacher.assigned_class_nos": [10],
+    });
+    assert.equal((await call("setMeetingStaff",
+      { id, teacher_id: replacementId, manage: true }, adminUser.token)).status, 200);
     assert.equal(
       (
         await call(
@@ -1323,5 +1358,68 @@ describe("student portal counts", () => {
         Object.keys(fixtures).map((path) => db.doc(path).delete()),
       );
     }
+  });
+});
+
+describe("Security regression checks", () => {
+  it("blocks stale teacher calls and removes all indexed sessions on reassignment", async function () {
+    this.timeout(60000);
+    const id = await makeUser("teacher", "scope@bcc.test", {
+      teacher: { assignments: [{ class_no: 10 }] },
+    });
+    await makeUser("admin", "scope-admin@bcc.test");
+    const { token } = await login("scope@bcc.test");
+    const adminLogin = await login("scope-admin@bcc.test");
+    const ref = db.doc("users/" + id);
+    const change = { action: "set-teacher-classes", user_id: id, assignments: [{ class_no: 11 }] };
+    assert.equal((await call("adminUsers", change, token)).status, 403);
+    assert.equal((await call("adminUsers", { ...change, user_id: "a/sessions/b" }, adminLogin.token)).status, 400);
+    const invalid = await fetch(FN("getAdmissionSignature"), {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Firebase-AppCheck": "invalid" },
+      body: JSON.stringify({ data: {} }),
+    });
+    assert.equal(invalid.status, 401); // invalid attestation never substitutes for Auth
+    await ref.update({ "teacher.assignments": [{ class_no: 12 }], "teacher.assigned_class_nos": [12] });
+    const post = { scope: "class", class_no: 10, body: "test", message: "test" };
+    assert.equal((await call("postDiscussionMessage", post, token)).status, 403);
+    assert.equal((await call("adminUsers", change, adminLogin.token)).status, 200);
+    const account = await ref.get();
+    assert.deepStrictEqual(account.get("teacher.assigned_class_nos"), [11]);
+    assert.deepStrictEqual(account.get("storage_session_ids"), []);
+    assert((await ref.collection("sessions").where("revoked_at", "==", null).get()).empty);
+    assert.equal((await call("postDiscussionMessage", { ...post, class_no: 11 }, token)).status, 401);
+  });
+
+  it("denies prior-class attendance even when the student is now on the teacher roster", async () => {
+    const sid = await makeUser("student", "transfer@bcc.test", { student: { class_no: 10 } });
+    await makeUser("teacher", "newclass@bcc.test", { teacher: { assignments: [{ class_no: 10 }] } });
+    const { token } = await login("newclass@bcc.test");
+    const record = db.doc(`users/${sid}/attendance/2025-01`);
+    await record.set({ class_no: 9, days: { "2025-01-01": "present" } });
+    const month = { student_id: sid, month: "2025-01" };
+    assert.equal((await call("attendanceMonth", month, token)).status, 403);
+    assert.equal((await call("attendanceSummary", { ...month, from: "2025-01-01", to: "2025-01-02" }, token)).status, 403);
+    assert.equal((await call("attendanceNotice", { student: sid, month: month.month }, token)).status, 403);
+    await record.update({ class_no: 10 });
+    assert.equal((await call("attendanceMonth", month, token)).status, 200);
+  });
+
+  it("deduplicates concurrent partial payment retries and rejects mismatched reuse", async function () {
+    this.timeout(60000);
+    const sid = await makeUser("student", "fee-test@bcc.test", { student: { class_no: 10 } });
+    await makeUser("admin", "payment-admin@bcc.test");
+    const invoice = db.doc("fee_invoices/" + sid + "_2026-12_tuition");
+    await invoice.set({ amount: 500, adjustment: 0, paid: 0 });
+    const { token } = await login("payment-admin@bcc.test");
+    const data = { student_id: sid, period: "2026-12", method: "cash", paid_on: "2026-12-01",
+      request_id: require("node:crypto").randomUUID(), items: [{ category: "Tuition", amount: 50 }] };
+    const pay = (d) => call("recordFeePayment", d, token);
+    const replies = await Promise.all([pay(data), pay(data)]);
+    assert.deepStrictEqual(replies.map(r => r.status), [200, 200]);
+    assert.equal(replies[0].body.result.receipt_no, replies[1].body.result.receipt_no);
+    assert.equal((await pay({ ...data, method: "upi" })).status, 409);
+    assert.equal((await invoice.get()).get("paid"), 50);
+    const events = await db.collection("audit_log").where("target", "==", sid).get();
+    assert.equal(events.docs.filter(d => d.get("action") === "fee_payment").length, 1);
   });
 });

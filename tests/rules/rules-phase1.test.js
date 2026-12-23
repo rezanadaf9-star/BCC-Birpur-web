@@ -38,7 +38,7 @@ const file = {
   note: "bcc-content/notes/10/phase1.pdf",
   otherNote: "bcc-content/notes/12/phase1.pdf",
   featureNote: "bcc-content/notes/11/phase1.pdf",
-  staffNote: "bcc-content/notes/13/phase1.pdf",
+  staffNote: "bcc-content/notes/9/phase1.pdf",
   homework: "bcc-content/homework/12/phase1.pdf",
   answer: `answer-sheets/${STUDENT}/phase1.pdf`,
   peerAnswer: `answer-sheets/${PEER}/phase1.pdf`,
@@ -147,10 +147,10 @@ describe("Phase 1 authorization coverage", () => {
             records: {},
           }),
         ),
-        ...[10, 11, 12, 13].map((classNo) =>
+        ...[10, 11, 12, 9].map((classNo) =>
           setDoc(record(context, `classes/${classNo}`), {
             class_no: classNo,
-            features: { notes: classNo !== 13 },
+            features: { notes: classNo !== 9 },
           }),
         ),
         setDoc(record(context, "notes/phase1-feature"), {
@@ -158,7 +158,7 @@ describe("Phase 1 authorization coverage", () => {
           title: "Synthetic note",
         }),
         setDoc(record(context, "notes/phase1-staff"), {
-          class_no: 13,
+          class_no: 9,
           title: "Synthetic staff note",
         }),
         setDoc(record(context, "fee_invoices/phase1"), {
@@ -306,10 +306,17 @@ describe("Phase 1 authorization coverage", () => {
 
   it("preserves Notes metadata and file access for authorized staff when the class feature is disabled", async () => {
     const path = "notes/phase1-staff";
-    for (const context of [teacher([13]), admin()]) {
+    const assign = classNo => env.withSecurityRulesDisabled(context =>
+      updateDoc(record(context, `users/${TEACHER}`), {
+        teacher: { assignments: [{ class_no: classNo }], assigned_class_nos: [classNo] }
+      }));
+    await assign(9);
+    for (const context of [teacher([9]), admin()]) {
       await expectRecord(context, path);
       await assertFails(getBytes(object(context, file.staffNote)));
     }
+    await assign(10);
+    await assertFails(getDocFromServer(record(teacher([9]), path)));
     await assertFails(getDocFromServer(record(teacher(), path)));
     await assertFails(getBytes(object(teacher(), file.staffNote)));
   });

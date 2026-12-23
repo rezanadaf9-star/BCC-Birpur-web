@@ -152,3 +152,33 @@ test("admin password verification keeps legacy behavior until explicit secret cu
     }
   }
 });
+
+test("publication verifies file signatures and rejects false MIME claims", async () => {
+  const { validUpload } = require("../../functions/lib/upload-header");
+  for (const [ext, contentType, hex] of [
+    ["pdf", "application/pdf", "255044462d"],
+    ["png", "image/png", "89504e470d0a1a0a"],
+    ["jpg", "image/jpeg", "ffd8ff"],
+  ]) {
+    const meta = { size: 50, contentType };
+    const file = { download: async () => [Buffer.from(hex, "hex")] };
+    assert.equal(await validUpload(file, meta, ext), true);
+    assert.equal(await validUpload(file, { ...meta, contentType: "text/html" }, ext), false);
+    assert.equal(await validUpload({ download: async () => [Buffer.from("<html>")] }, meta, ext), false);
+  }
+});
+
+test("App Check provider errors do not block the account slot", () => {
+  const app = { name: "main" };
+  const ctx = {
+    CONFIG: { APP_CHECK_SITE_KEY: "synthetic" },
+    getApps: () => [app],
+    ReCaptchaV3Provider: class {},
+    initializeAppCheck: () => { throw new Error("provider unavailable"); },
+    console: { warn() {} },
+  };
+  const code = source("js/core/firebase-client.js");
+  vm.runInNewContext("const checkedApps = new WeakSet();" +
+    code.slice(code.indexOf("function open("), code.indexOf("/** Point")), ctx);
+  assert.equal(ctx.open("main"), app);
+});

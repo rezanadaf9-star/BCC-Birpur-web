@@ -8,6 +8,7 @@ const {
   auth,
   HttpsError,
   callOpts,
+  throttle,
   nowIso,
   pad2,
   authEmail,
@@ -21,6 +22,7 @@ const {
   validSessionId,
   audit,
   revokeAllSessions,
+  revokeSessions,
   currentSession,
 } = require("./common");
 
@@ -360,7 +362,8 @@ async function createParent(actor, b) {
 }
 
 async function setStatus(actor, b) {
-  const id = String(b.user_id || "");
+  const id = b.user_id;
+  if (!validSessionId(id)) throw bad("Invalid account.");
   if (!id || typeof b.is_active !== "boolean")
     throw bad("User and status are required.");
   const ref = db.doc(`users/${id}`);
@@ -402,7 +405,8 @@ async function setStatus(actor, b) {
 }
 
 async function resetPassword(actor, adminUid, b, kind) {
-  const id = String(b.user_id || "");
+  const id = b.user_id;
+  if (!validSessionId(id)) throw bad("Invalid account.");
   const password = String(b.password || genPassword());
   if (!id || password.length < 8)
     throw bad(
@@ -443,20 +447,35 @@ async function resetPassword(actor, adminUid, b, kind) {
 }
 
 async function setTeacherClasses(actor, b) {
-  const id = String(b.user_id || "");
+  const id = b.user_id;
+  if (!validSessionId(id)) throw bad("Invalid account.");
+  if (!Array.isArray(b.assignments))
+    throw bad("Invalid teacher or assignments.");
   const assignments = cleanAssignments(b.assignments);
   const ref = db.doc(`users/${id}`);
   const s = await ref.get();
   if (!s.exists || s.get("role") !== "teacher")
     throw new HttpsError("not-found", "Teacher account not found.");
-  await ref.update({
-    "teacher.assignments": assignments,
-    "teacher.assigned_class_nos": assignments.map((a) => a.class_no),
-    push_cleanup_version: pendingPushCleanup(),
+  // Commit the assignment, Storage index and session revocations together before Auth.
+  await revokeSessions(id, {
+    profilePatch: {
+      "teacher.assignments": assignments,
+      "teacher.assigned_class_nos": assignments.map((a) => a.class_no),
+      push_cleanup_version: pendingPushCleanup(),
+    },
   });
-  const u = { ...s.data(), teacher: { ...s.get("teacher"), assignments } };
-  await auth.setCustomUserClaims(id, claimsFromUser(u));
-  await revokeAllSessions(id); // new class list lives in the token: teacher signs in again
+  try {
+    await auth.revokeRefreshTokens(id);
+    // Use the latest committed profile if another administrator saved concurrently.
+    const latest = (await ref.get()).data();
+    if (latest?.role !== "teacher") throw new Error("Account changed");
+    await auth.setCustomUserClaims(id, claimsFromUser(latest));
+  } catch {
+    console.error("Teacher assignment committed but Auth synchronization failed.");
+    await audit(actor, "teacher_auth_sync_failed", id, null);
+    throw new HttpsError("unavailable",
+      "Classes changed and sessions closed. Check current assignments and save again to sync login.");
+  }
   await audit(actor, "teacher_classes_set", id, {
     classes: assignments.map((a) => a.class_no),
   });
@@ -465,6 +484,7 @@ async function setTeacherClasses(actor, b) {
 
 exports.adminUsers = onCall(adminUserOptions, async (request) => {
   const me = await requireSession(request, ["admin"]);
+  throttle(me.uid, "account-management", 120, 60000);
   const b = request.data || {};
   if (b.action === "set-status") return setStatus(me.uid, b);
   if (b.action === "reset-student-password")
@@ -494,6 +514,7 @@ exports.adminUsers = onCall(adminUserOptions, async (request) => {
     return { ok: true };
   }
   if (b.action === "set-teacher-classes") return setTeacherClasses(me.uid, b);
+  if (b.action) throw bad("Unsupported account action.");
   if (b.type === "teacher") return createTeacher(me.uid, b);
   if (b.type === "student") return createStudent(me.uid, b);
   if (b.type === "parent") return createParent(me.uid, b);
@@ -504,7 +525,8 @@ exports.adminUsers = onCall(adminUserOptions, async (request) => {
 exports.updateStudent = onCall(callOpts, async (request) => {
   const me = await requireSession(request, ["admin"]);
   const b = request.data || {};
-  const id = String(b.user_id || "");
+  const id = b.user_id;
+  if (!validSessionId(id)) throw bad("Invalid account.");
   const ref = db.doc(`users/${id}`);
   const s = await ref.get();
   if (!s.exists || s.get("role") !== "student")
@@ -540,7 +562,8 @@ exports.updateStudent = onCall(callOpts, async (request) => {
 exports.updateTeacher = onCall(callOpts, async (request) => {
   const me = await requireSession(request, ["admin"]);
   const b = request.data || {};
-  const id = String(b.user_id || "");
+  const id = b.user_id;
+  if (!validSessionId(id)) throw bad("Invalid account.");
   const ref = db.doc(`users/${id}`);
   const s = await ref.get();
   if (!s.exists || s.get("role") !== "teacher")
@@ -565,6 +588,7 @@ exports.setProfilePhoto = onCall(callOpts, async (request) => {
   const me = await requireSession(request);
   const b = request.data || {};
   const target = b.user_id ? String(b.user_id) : me.uid;
+  if (!validSessionId(target)) throw bad("Invalid photo owner.");
   if (target !== me.uid && me.role !== "admin")
     throw new HttpsError("permission-denied", "You cannot change this photo.");
   const ref = db.doc(`users/${target}`);
@@ -586,6 +610,7 @@ exports.uploadWebProfilePhoto = onCall(callOpts, async (request) => {
   const ref = db.doc(`users/${target}`);
   if (!(await ref.get()).exists)
     throw new HttpsError("not-found", "Account not found.");
+  throttle(me.uid, "profile-upload", 60, 60000);
   const bytes = jpegBytes(b.image_b64);
   const path = `${target}.jpg`;
   await admin

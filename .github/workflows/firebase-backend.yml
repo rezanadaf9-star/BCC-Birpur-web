@@ -1,7 +1,11 @@
-name: Deploy Firebase backend (rules, indexes, functions)
+name: Deploy one approved Firebase backend target
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: One approved target (firestore:rules, firestore:indexes, storage, or functions:NAME)
+        required: true
+        type: string
       project:
         description: Type the production Firebase project ID
         required: true
@@ -27,12 +31,33 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: npm ci --ignore-scripts
+      - name: Validate a single target
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          [[ "$TARGET" =~ ^(firestore:rules|firestore:indexes|storage|functions:[A-Za-z][A-Za-z0-9_]*)$ ]] || exit 1
+      - run: npm ci --ignore-scripts --omit=optional
       - run: npm --prefix functions ci --ignore-scripts
-      - run: node --test tests/local/handover-security.test.js
+      - run: node --test tests/local/handover-security.test.js tests/local/build-security.test.js tests/local/assignment-sync.test.js
       - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: ${{ vars.BCC_WIF_PROVIDER }}
           service_account: ${{ vars.BCC_DEPLOY_SERVICE_ACCOUNT }}
           project_id: brilliant-coaching-centr-ef15b
-      - run: ./node_modules/.bin/firebase deploy --only firestore,storage,functions --project brilliant-coaching-centr-ef15b --non-interactive
+      - name: Provision verified signature for Functions only
+        if: startsWith(inputs.target, 'functions:')
+        shell: bash
+        env:
+          VERSION: ${{ vars.BCC_SIGNATURE_VERSION }}
+          BCC_SIGNATURE_SHA256: ${{ vars.BCC_SIGNATURE_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$VERSION" =~ ^[1-9][0-9]*$ ]] || exit 1
+          workdir="$(mktemp -d "$RUNNER_TEMP/bcc.XXXXXXXX")"
+          gcloud secrets versions access "$VERSION" --project=brilliant-coaching-centr-ef15b --secret=bcc-principal-signature --out-file="$workdir/signature.png"
+          node tools/provision-signature.cjs < "$workdir/signature.png"
+      - name: Deploy approved target
+        env:
+          TARGET: ${{ inputs.target }}
+        run: ./node_modules/.bin/firebase deploy --only "$TARGET" --project brilliant-coaching-centr-ef15b --non-interactive

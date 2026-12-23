@@ -16,6 +16,7 @@ const {
   assignedClasses,
   requireSession,
   requireRegisteredSession,
+  throttle,
   validSessionId,
   activeAccount,
   unrevokedSession,
@@ -84,6 +85,7 @@ exports.registerSession = onCall(loginOpts, async (request) => {
   const data = request.data || {};
   if (data.cancelAttempt !== undefined)
     return cancelAttempt(uid, data.cancelAttempt);
+  throttle(uid, "session-register", 30, 60000);
   const platform = data.platform;
   const portal = data.portal;
   if (!PLATFORMS.includes(platform)) throw bad("Unsupported platform.");
@@ -134,6 +136,9 @@ exports.registerSession = onCall(loginOpts, async (request) => {
       "This account is paused. Please contact the centre.",
       { reason: "inactive" },
     );
+  // A BCC session token must never bootstrap its own replacement after revocation.
+  if (request.auth.token?.bsid !== undefined)
+    throw new HttpsError("unauthenticated", "Sign in again with your credentials.");
   const limit = SESSION_LIMITS[u.role] || 2;
 
   const sessionsCol = db.collection(`users/${uid}/sessions`);
@@ -153,7 +158,6 @@ exports.registerSession = onCall(loginOpts, async (request) => {
     console.error(
       "registerSession: createCustomToken failed:",
       e && e.code,
-      e && e.message,
     );
     throw new HttpsError("unavailable", "Login is temporarily unavailable.", {
       reason: "token_signing",
@@ -177,7 +181,7 @@ exports.registerSession = onCall(loginOpts, async (request) => {
         await b.commit();
       }
     } catch (e) {
-      console.warn("session prune skipped", e.message);
+      console.warn("session prune skipped");
     }
   })();
   let replaced,
@@ -312,6 +316,7 @@ exports.logoutSession = onCall(callOpts, async (request) => {
 
 /** Sign out another of my own devices. */
 exports.revokeMySession = onCall(callOpts, async (request) => {
+  // Cleanup only. An inactive owner may reduce access, never refresh it.
   const me = await requireRegisteredSession(request);
   const id = request.data?.sessionId;
   if (!validSessionId(id) || id === me.token.bsid)

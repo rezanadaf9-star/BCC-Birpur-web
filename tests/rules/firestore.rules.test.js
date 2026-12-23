@@ -64,7 +64,7 @@ describe("Existing Firestore rules", () => {
         full_name: "T",
         login_id: "t@x.in",
         is_active: true,
-        teacher: { assignments: [{ class_no: 10 }] },
+        teacher: { assignments: [{ class_no: 10 }], assigned_class_nos: [10] },
       });
       await setDoc(doc(db, "users/stu10a/sessions/s1"), {
         platform: "web",

@@ -15,6 +15,7 @@ const {
   str,
   bad,
   requireSession,
+  currentClassAccess,
   super15Grant,
   audit,
   createRateLimited,
@@ -36,7 +37,7 @@ const EXT = [
 const bucket = () => admin.storage().bucket();
 const isMember = async (uid) => {
   const s = await db.doc(`super15_members/${uid}`).get();
-  return s.exists && s.get("is_active") !== false;
+  return s.exists && s.get("is_active") === true;
 };
 
 exports.postDiscussionMessage = onCall(callOpts, async (request) => {
@@ -70,7 +71,7 @@ exports.postDiscussionMessage = onCall(callOpts, async (request) => {
           "permission-denied",
           "Group discussion is not switched on for your class.",
         );
-    } else if (me.role === "teacher" && !(me.token.classes || []).includes(c))
+    } else if (me.role === "teacher" && !currentClassAccess(me, c))
       throw new HttpsError("permission-denied", "Not your class.");
     row.class_no = c;
   } else if (scope === "super15") {

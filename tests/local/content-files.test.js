@@ -580,6 +580,10 @@ const mk = async (uid, role, o = {}) => {
       const par2 = await mk("par2", "parent", {
         profile: { parent: { children: ["zzz"] } },
       });
+      await denies(read(t10, p), "permission-denied"); // no publication record yet
+      await db.doc("answer_sheets/sheet1").set({
+        student_id: "s10", class_no: 10, file_path: "s10/sheet1.pdf"
+      });
       for (const w of [s10, par, adm, t10]) await serves(read(w, p));
       for (const w of [sOther, par2, t9])
         await denies(read(w, p), "permission-denied");

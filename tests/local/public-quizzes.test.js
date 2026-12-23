@@ -312,6 +312,18 @@ const quiz = (id, o) =>
       assert.ok(notes.includes(d.id));
     },
   );
+  await t("Submit", "Closed and scheduled public quizzes stay unavailable on submission",
+    "failed-precondition", async () => {
+      for (const quiz_id of ["ended", "soon"])
+        await fails(PQ.submitPublicQuiz(anon({ quiz_id, answers: {},
+          attempt_id: require("crypto").randomUUID() })), "failed-precondition");
+    });
+  await t("Submit", "One marker per public attempt", "duplicate denied", async () => {
+    const payload = { quiz_id: "pub1", attempt_id: require("crypto").randomUUID(), answers: {} };
+    await PQ.submitPublicQuiz(anon(payload));
+    await fails(PQ.submitPublicQuiz(anon(payload)), "already-exists");
+    await fails(PQ.submitPublicQuiz(anon({ ...payload, attempt_id: "bad" })), "invalid-argument");
+  });
   const failed = results.filter((r) => !r.pass).length;
   console.log(
     `\nPUBLIC QUIZ TESTS: ${results.length - failed}/${results.length} passed`,

@@ -68,6 +68,7 @@ exports.readStudentPhoto = onCall(callOpts, async (request) => {
   const requester = requesterSnapshot.data();
   if (
     requester?.is_active !== true ||
+    requester.role !== request.auth.token.role ||
     !sessionSnapshot.exists ||
     sessionSnapshot.get("revoked_at") !== null
   )

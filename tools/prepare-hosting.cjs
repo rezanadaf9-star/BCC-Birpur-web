@@ -21,6 +21,16 @@ if (
   );
 }
 
+// Preflight the complete manifest before replacing the previous local build.
+require("./hosting-guard.cjs").validate(root, publicFiles);
+if (!config.includes('appId: "1:927417717695:web:2b97fc8e05d5f491cec70a"') ||
+    !config.includes(placeholder)) throw new Error("Unexpected Web App Check configuration.");
+if (process.env.BCC_REQUIRE_APP_CHECK_SITE_KEY === "true" && !siteKey)
+  throw new Error("A registered public Web site key is required for this build.");
+if (siteKey && [process.env.RECAPTCHA_SECRET_KEY, process.env.RECAPTCHA_SECRET,
+    process.env.BCC_AUTH_API_KEY, process.env.WEB_API_KEY].includes(siteKey))
+  throw new Error("A server credential cannot be used as the public site key.");
+console.log(siteKey ? "Web App Check site key supplied." : "Web App Check inactive: no public site key.");
 fs.rmSync(destination, { recursive: true, force: true });
 fs.mkdirSync(destination);
 for (const file of publicFiles) {

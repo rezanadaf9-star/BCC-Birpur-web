@@ -3,7 +3,7 @@
 //   listPublicQuizzes()                         -> cards: class, subject, title, time, number of questions
 //   startPublicQuiz({quiz_id})                  -> the questions WITHOUT correct answers
 //   submitPublicQuiz({quiz_id, answers})        -> the score and the answers with explanations (graded here, never in the browser)
-// Nothing is stored per attempt (no account, no leaderboard), so an unlimited number of visitors costs no writes.
+// Each accepted submission creates one attempt marker. No student leaderboard writes.
 // The countdown runs in the visitor's browser. That is acceptable here because the answers are shown after submitting anyway and no marks are recorded.
 // Quizzes for enrolled students (audience 'bcc') are never returned by these functions.
 const { onCall } = require("./safe-call");
@@ -77,9 +77,11 @@ exports.listPublicQuizzes = onCall(
 );
 
 // One submission for each attempt ID.
-function attemptRef(quizId, attemptId) {
+function validateAttempt(attemptId) {
   if (typeof attemptId !== "string" || !/^[0-9a-f-]{36}$/.test(attemptId))
     throw bad("Please refresh the page and try again.");
+}
+function attemptRef(quizId, attemptId) {
   return db.doc(`quizzes/${quizId}/public_attempts/${attemptId}`);
 }
 
@@ -87,7 +89,8 @@ exports.startPublicQuiz = onCall(
   { ...callOpts, memory: "256MiB" },
   async (request) => {
     throttle(ipOf(request), "pquiz-start", 30, 60000);
-    const q = await publicQuiz(request.data && request.data.quiz_id);
+    validateAttempt(request.data?.attempt_id);
+    const q = await publicQuiz(request.data.quiz_id);
     if ((await attemptRef(q.id, request.data.attempt_id).get()).exists)
       throw new HttpsError("already-exists", "Quiz already attempted.");
     const pack = await _loadPack(q.id);
@@ -125,9 +128,8 @@ exports.submitPublicQuiz = onCall(
   { ...callOpts, memory: "256MiB" },
   async (request) => {
     throttle(ipOf(request), "pquiz-submit", 30, 60000);
-    const q = await _loadQuiz(request.data && request.data.quiz_id);
-    if (q.audience !== "public")
-      throw new HttpsError("not-found", "This quiz is not available.");
+    validateAttempt(request.data?.attempt_id);
+    const q = await publicQuiz(request.data.quiz_id);
     const given = request.data.answers;
     if (
       !given ||

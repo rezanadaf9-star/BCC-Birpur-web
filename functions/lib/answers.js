@@ -1,6 +1,7 @@
 "use strict";
 // Scanned answer sheets: private per student. Files: Storage  answer-sheets/{studentId}/{uuid}.{pdf|jpg|jpeg|png}. Metadata: answer_sheets/{id}.
 const { onCall } = require("./safe-call");
+const { validUpload } = require("./upload-header");
 const {
   admin,
   db,
@@ -11,6 +12,7 @@ const {
   str,
   bad,
   requireSession,
+  currentClassAccess,
   audit,
 } = require("./common");
 const EXT = ["pdf", "jpg", "jpeg", "png"],
@@ -22,16 +24,17 @@ exports.saveAnswerSheet = onCall(callOpts, async (request) => {
   const b = request.data || {};
   const sid = String(b.student_id || ""),
     path = String(b.file_path || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(sid)) throw bad("Invalid student.");
   const u = await db.doc(`users/${sid}`).get();
   if (!u.exists || u.get("role") !== "student")
     throw new HttpsError("not-found", "Student not found.");
   const classNo = u.get("student.class_no");
-  if (!(me.role === "admin" || (me.token.classes || []).includes(classNo)))
+  if (!currentClassAccess(me, classNo))
     throw new HttpsError(
       "permission-denied",
       "You are not allowed to upload for this class.",
     );
-  if (!path.startsWith(`${sid}/`) || path.includes(".."))
+  if (!path.startsWith(`${sid}/`) || !/^[A-Za-z0-9_-]{1,100}\.(pdf|jpe?g|png)$/.test(path.slice(sid.length + 1)))
     throw bad("Invalid file.");
   const ext = path.split(".").pop().toLowerCase();
   const f = bucket().file(`answer-sheets/${path}`);
@@ -42,6 +45,7 @@ exports.saveAnswerSheet = onCall(callOpts, async (request) => {
     await f.delete().catch(() => {});
     throw bad("Only PDF, JPG and PNG files up to 15 MB are allowed.");
   }
+  if (!(await validUpload(f, m, ext))) throw bad("The file content does not match its type.");
   const ref = await db.collection("answer_sheets").add({
     student_id: sid,
     class_no: classNo,
@@ -58,9 +62,9 @@ exports.saveAnswerSheet = onCall(callOpts, async (request) => {
 });
 exports.deleteAnswerSheet = onCall(callOpts, async (request) => {
   const me = await requireSession(request, ["admin"]);
-  const ref = db.doc(
-      `answer_sheets/${String((request.data && request.data.id) || "")}`,
-    ),
+  const id = request.data?.id;
+  if (typeof id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw bad("Invalid sheet.");
+  const ref = db.doc(`answer_sheets/${id}`),
     s = await ref.get();
   if (!s.exists) return { ok: true };
   await ref.delete();

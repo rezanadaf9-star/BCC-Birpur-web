@@ -81,3 +81,6 @@ functions/private-assets/principal-signature.png
 /.bcc-local-backups/
 
 /bcc-reset-deploy.cjs
+
+/audit/
+/.build-test-*/

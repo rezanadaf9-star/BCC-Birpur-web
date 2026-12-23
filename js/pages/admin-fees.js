@@ -154,6 +154,7 @@ if (!classNo) {
           ) / 100,
       }))
       .filter((i) => i.due > 0);
+    const paymentRequestId = crypto.randomUUID();
     formModal({
       title: `Record payment: ${r.s.profiles.full_name}`,
       submitLabel: "Confirm money received",
@@ -200,6 +201,7 @@ if (!classNo) {
           }))
           .filter((i) => i.amount > 0);
         const data = await fn("recordFeePayment", {
+          request_id: paymentRequestId,
           student_id: r.s.user_id,
           period,
           method: v.method,

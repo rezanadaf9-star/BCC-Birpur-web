@@ -409,6 +409,10 @@ const file = (name, text = "hello") => store.set(name, Buffer.from(text));
     "as listed",
     async () => {
       file("answer-sheets/s10/a.pdf", "sheet");
+      const sheet = db.doc("answer_sheets/s10_original");
+      await sheet.set({ student_id: "s10", file_path: "s10/a.pdf", class_no: 9 });
+      assert.equal(await code(open("t10", "s10/a.pdf", "answer-sheets")), "permission-denied");
+      await sheet.update({ class_no: 10 });
       await user("s10b", { role: "student", student: { class_no: 10 } });
       await user("t9", {
         role: "teacher",

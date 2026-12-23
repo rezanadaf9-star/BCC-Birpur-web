@@ -206,7 +206,7 @@ exports.recordFeePayment = onCall(callOpts, async (request) => {
   const b = request.data || {};
   const sid = String(b.student_id || ""),
     period = String(b.period || "");
-  if (!sid || !isMonth(period)) throw bad("Student and month are required.");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(sid) || !isMonth(period)) throw bad("Student and month are required.");
   if (!["cash", "upi"].includes(b.method)) throw bad("Invalid payment method.");
   if (!Array.isArray(b.items) || !b.items.length || b.items.length > 30)
     throw bad("Provide 1 to 30 payment lines.");
@@ -234,9 +234,30 @@ exports.recordFeePayment = onCall(callOpts, async (request) => {
   const u = await db.doc(`users/${sid}`).get();
   if (!u.exists || u.get("role") !== "student")
     throw new HttpsError("not-found", "Student not found.");
-  const payRef = db.collection("fee_payments").doc(),
+  // Older clients omit request_id. New forms retain one ID through transport retries.
+  if (b.request_id !== undefined && (typeof b.request_id !== "string" ||
+    !/^[a-f0-9-]{36}$/.test(b.request_id))) throw bad("Invalid payment request.");
+  const payments = db.collection("fee_payments");
+  const payRef = b.request_id
+    ? payments.doc(require("node:crypto").createHash("sha256")
+      .update(JSON.stringify([me.uid, b.request_id])).digest("hex"))
+    : payments.doc(),
     counter = db.doc("counters/receipt");
   const out = await db.runTransaction(async (tx) => {
+    if (b.request_id) {
+      const prior = await tx.get(payRef);
+      if (prior.exists) {
+        const p = prior.data();
+        if (p.recorded_by !== me.uid || p.student_id !== sid || p.period !== period ||
+            p.method !== b.method || p.paid_on !== paid_on ||
+            p.upi_ref !== str(b.upi_ref, "UPI reference", { max: 60 }) ||
+            p.remarks !== str(b.remarks, "Remarks", { max: 200 }) ||
+            p.items.length !== items.length || items.some((item, i) =>
+              item.amount !== p.items[i].amount || item.category !== p.items[i].category))
+          throw new HttpsError("already-exists", "This payment request has different details.");
+        return { replay: true, payment: p };
+      }
+    }
     const refs = items.map((i) =>
       db.doc(`fee_invoices/${sid}_${period}_${slug(i.category)}`),
     );
@@ -285,6 +306,10 @@ exports.recordFeePayment = onCall(callOpts, async (request) => {
       created_at: nowIso(),
     };
     tx.set(payRef, pay);
+    tx.set(db.collection("audit_log").doc(), {
+      actor: me.uid, action: "fee_payment", target: sid, created_at: pay.created_at,
+      details: { payment: payRef.id, total, method: b.method },
+    });
     tx.set(
       statsRef,
       {
@@ -295,11 +320,7 @@ exports.recordFeePayment = onCall(callOpts, async (request) => {
     );
     return pay;
   });
-  await audit(me.uid, "fee_payment", sid, {
-    payment: payRef.id,
-    total: out.total_amount,
-    method: b.method,
-  });
+  if (out.replay) return { id: payRef.id, ...out.payment };
   return { id: payRef.id, ...out };
 });
 

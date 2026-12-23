@@ -834,6 +834,7 @@ exports.processQuizBoards = onSchedule(
 exports.studentMonitoring = onCall(callOpts, async (request) => {
   const me = await requireSession(request, ["admin", "teacher"]);
   const sid = String((request.data && request.data.student_id) || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(sid)) throw bad("Invalid student.");
   const u = await db.doc(`users/${sid}`).get();
   if (!u.exists || u.get("role") !== "student")
     throw new HttpsError("not-found", "Student not found.");
@@ -843,7 +844,7 @@ exports.studentMonitoring = onCall(callOpts, async (request) => {
   const { currentSession } = require("./common");
   const sess = await currentSession().catch(() => null);
   const [att, sheet, qa] = await Promise.all([
-    summaryFor(sid, u.get("student.class_no")).catch(() => null),
+    summaryFor(sid, u.get("student.class_no"), undefined, undefined, me).catch(() => null),
     sess ? db.doc(`gradesheets/${sess.id}_${sid}`).get() : null,
     db
       .collectionGroup("attempts")
@@ -853,12 +854,12 @@ exports.studentMonitoring = onCall(callOpts, async (request) => {
       .get(),
   ]);
   const decl =
-    sheet && sheet.exists
+    sheet && sheet.exists && classAccess(me, sheet.get("student.class_no"))
       ? (sheet.get("exams") || []).filter(
           (e) => e.declared && e.cum_pct != null,
         )
       : [];
-  const attempts = qa.docs.map((d) => d.data());
+  const attempts = qa.docs.filter((d) => classAccess(me, d.get("class_no"))).map((d) => d.data());
   return {
     attendance: att,
     latest_result: decl.length

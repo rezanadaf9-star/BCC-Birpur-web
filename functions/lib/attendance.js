@@ -123,8 +123,14 @@ async function effectiveCalendarForRange(classNo, from, to) {
   return result;
 }
 
+function checkRecordClass(me, classNo) {
+  if (me?.role === "teacher" && !currentClassAccess(me, classNo))
+    throw new HttpsError("permission-denied", "This attendance belongs to another class.");
+}
+
 async function canSeeStudent(me, studentId) {
-  if (me.uid === studentId) return { ok: true };
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(studentId)) throw bad("Invalid student.");
+  if (me.role === "student" && me.uid === studentId) return { ok: true };
   const s = await db.doc(`users/${studentId}`).get();
   if (!s.exists || s.get("role") !== "student")
     throw new HttpsError("not-found", "Student not found.");
@@ -287,7 +293,7 @@ exports.getClassAttendance = onCall(callOpts, async (request) => {
   return { marks: s.exists ? s.get("marks") : {}, calendar: dayCalendar };
 });
 
-async function summaryFor(studentId, classNoFallback, from, to) {
+async function summaryFor(studentId, classNoFallback, from, to, viewer) {
   const sess = await currentSession().catch(() => null);
   from = from || (sess && sess.starts_on) || "1970-01-01";
   to = to || (sess && sess.ends_on) || "2999-12-31";
@@ -308,6 +314,7 @@ async function summaryFor(studentId, classNoFallback, from, to) {
 
   stuDocs.forEach((doc, i) => {
     if (!doc.exists) return;
+    checkRecordClass(viewer, doc.get("class_no"));
     classByMonth[months[i]] = doc.get("class_no");
     Object.entries(doc.get("days") || {}).forEach(([date, status]) => {
       if (date >= from && date <= to) marksByDate[date] = status;
@@ -382,7 +389,7 @@ exports.attendanceSummary = onCall(hotOpts, async (request) => {
           })()
       : null;
   const u = info.user || (await db.doc(`users/${sid}`).get()).data();
-  return summaryFor(sid, u.student.class_no, from, to);
+  return summaryFor(sid, u.student.class_no, from, to, me);
 });
 
 /** A student's records for one month (own, linked child, or staff). Returns {by_date}. */
@@ -399,6 +406,7 @@ exports.attendanceMonth = onCall(hotOpts, async (request) => {
   await canSeeStudent(me, sid);
 
   const s = await db.doc(`users/${sid}/attendance/${ym}`).get();
+  if (s.exists) checkRecordClass(me, s.get("class_no"));
   const studentDoc = await db.doc(`users/${sid}`).get();
   const classNo =
     s.exists && s.get("class_no") !== undefined
@@ -503,7 +511,8 @@ exports.attendanceNotice = onCall(callOpts, async (request) => {
   ]);
 
   const days = (mDoc.exists && mDoc.get("days")) || {};
-  const cls = (mDoc.exists && mDoc.get("class_no")) ?? u.student.class_no;
+  if (mDoc.exists) checkRecordClass(me, mDoc.get("class_no"));
+  const cls = mDoc.get("class_no") ?? u.student.class_no;
 
   const calendar = await effectiveCalendarForRange(cls, from, to);
   const holidays = Object.keys(calendar)

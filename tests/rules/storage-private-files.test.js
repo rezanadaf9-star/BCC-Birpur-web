@@ -107,6 +107,14 @@ describe("private files: direct reads closed, uploads follow LIVE assignments, r
       getDownloadURL(ref(ctx("adm", "admin").storage(), paths[0])),
     );
   });
+  it("rejects mismatched extensions, disguised files and empty documents", async () => {
+    const storage = ctx("adm", "admin").storage();
+    for (const prefix of ["answer-sheets/s10/", "bcc-content/notes/10/"]) {
+      for (const name of ["x.html", "x.png", "x.exe.pdf"])
+        await assertFails(uploadBytes(ref(storage, prefix + name), one, pdf));
+      await assertFails(uploadBytes(ref(storage, prefix + "empty.pdf"), new Uint8Array(0), pdf));
+    }
+  });
   it("admin and the assigned teacher can upload notes and homework", async () => {
     await assertSucceeds(
       uploadBytes(

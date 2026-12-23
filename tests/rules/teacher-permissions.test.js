@@ -28,6 +28,28 @@ describe("Teacher rankings and conduct", () => {
       .firestore();
   const get = (db, path) => getDocFromServer(doc(db, path));
 
+  it("uses the current profile for student, exam, quiz and material reads", async () => {
+    const stale = client("reassigned", "teacher", { classes: [10] });
+    const current = client("teacher", "teacher", { classes: [10] });
+    const paths = ["users/student", "exams/test", "quizzes/test", "notes/test",
+      "homework/test", "answer_sheets/test", "quizzes/test/questions/one"];
+    await env.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await updateDoc(doc(db, "users/student"), { "student.class_no": 10 });
+      for (const path of paths.slice(1)) await setDoc(doc(db, path), { class_no: 10, student_id: "student" });
+    });
+    for (const path of paths) {
+      await assertFails(get(stale, path));
+      await assertSucceeds(get(current, path));
+    }
+    const link = { class_no: 10, created_by: "teacher", title: "Test", url: "https://example.org" };
+    await assertSucceeds(setDoc(doc(current, "notebooklm_resources/allowed"), link));
+    await assertFails(setDoc(doc(current, "notebooklm_resources/extra"), { ...link, role: "admin" }));
+    await assertFails(setDoc(doc(stale, "notebooklm_resources/x"), {
+      class_no: 10, created_by: "reassigned", title: "Test", url: "https://example.org"
+    }));
+  });
+
   before(async () => {
     env = await initializeTestEnvironment({
       projectId: "demo-bcc-hardening",

@@ -1,5 +1,5 @@
 "use strict";
-// Shared helpers. Nothing here trusts the client: role, class and session are read from the verified token
+// Shared helpers. Nothing here trusts the client: role, class and session are read from the current account
 // and re-checked against Firestore where an action is sensitive.
 const admin = require("firebase-admin");
 const { FieldValue } = require("firebase-admin/firestore");
@@ -59,7 +59,7 @@ const nowIso = () => new Date().toISOString();
 /** Today in India (IST), as YYYY-MM-DD. */
 const istToday = () =>
   new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-/** Admin, or a teacher assigned to this class (read from the verified token). */
+/** Admin, or a teacher assigned to this class (read from the current account). */
 function assignedClasses(profile) {
   const assignments = profile?.teacher?.assignments;
   if (
@@ -80,9 +80,7 @@ const currentClassAccess = (me, classNo) =>
   me.role === "admin" ||
   (me.role === "teacher" && assignedClasses(me.profile).includes(classNo));
 
-const classAccess = (me, c) =>
-  me.role === "admin" ||
-  (me.role === "teacher" && (me.token.classes || []).includes(c));
+const classAccess = currentClassAccess;
 const chunk = (a, n) => {
   const o = [];
   for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n));
@@ -100,10 +98,10 @@ function throttle(uid, bucket, max = 10, ms = 30000) {
       "You are sending too fast. Please wait a moment.",
     );
   a.push(now);
+  // Keep memory and per-request work bounded even during bursts of unique keys.
+  hits.delete(k);
   hits.set(k, a);
-  if (hits.size > 5000)
-    for (const [x, v] of hits)
-      if (!v.length || now - v[v.length - 1] > ms) hits.delete(x);
+  if (hits.size > 5000) hits.delete(hits.keys().next().value);
 }
 /** Apply a per-account window across instances in the same transaction as the message write. */
 async function createRateLimited(uid, scope, max, collection, data) {
@@ -333,7 +331,7 @@ async function notify({
   } catch (e) {
     if (e.code === 6) return false; // already sent: stop here, no second push
     // A notification problem must never fail the save that triggered it (the lecture/quiz is already stored).
-    console.error("notify: could not store notification:", e && e.message);
+    console.error("Notice storage failed.");
     return false;
   }
   try {

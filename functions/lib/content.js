@@ -4,6 +4,7 @@
 //   files live in Storage at  bcc-content/{type}/{classNo}/{uuid}.{pdf|jpg|jpeg|png}  (file_path stores everything after "bcc-content/"; storage rules: only that class and its staff can read them)
 //   lectures/{id}/comments/{id}    discussion under a lecture
 const { onCall } = require("./safe-call");
+const { validUpload } = require("./upload-header");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { convertDocx } = require("./bcc-enotes-docx");
 const { validateBlocks } = require("./bcc-enotes");
@@ -30,10 +31,17 @@ const TYPES = ["lectures", "notes", "homework"];
 const FILE_EXT = ["pdf", "jpg", "jpeg", "png", "docx"],
   MAX_WORD_BYTES = 6 * 1024 * 1024,
   MAX_BYTES = 15 * 1024 * 1024;
-const LINK_OK = {
-  gdrive: /(drive|docs)\.google\.com/i,
-  onedrive: /(onedrive\.live\.com|1drv\.ms|sharepoint\.com|onedrive\.com)/i,
-};
+function validShare(provider, link) {
+  try {
+    const url = new URL(link);
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+    if (provider === "gdrive") return ["drive.google.com", "docs.google.com"].includes(url.hostname);
+    return provider === "onedrive" && (["onedrive.live.com", "1drv.ms", "onedrive.com"].includes(url.hostname)
+      || url.hostname.endsWith(".sharepoint.com"));
+  } catch {
+    return false;
+  }
+}
 const YT = /(?:youtu\.be\/|v=|embed\/|live\/|shorts\/)([A-Za-z0-9_-]{11})/;
 const istText = (iso) =>
   new Date(iso).toLocaleString("en-IN", {
@@ -60,7 +68,7 @@ async function checkFile(path, type, classNo) {
   if (
     typeof path !== "string" ||
     !path.startsWith(prefix) ||
-    path.includes("..")
+    !/^[A-Za-z0-9_-]{1,100}\.[a-z]+$/.test(path.slice(prefix.length))
   )
     throw bad("Invalid file.");
   const ext = path.split(".").pop().toLowerCase();
@@ -78,6 +86,8 @@ async function checkFile(path, type, classNo) {
         : "Files may be up to 15 MB.",
     );
   }
+  if (ext !== "docx" && !(await validUpload(f, m, ext)))
+    throw bad("The file content does not match its type.");
   if (ext === "docx") {
     let document;
     try {
@@ -163,7 +173,7 @@ exports.saveContent = onCall(callOpts, async (request) => {
       row.youtube_url = String(b.youtube_url).trim();
     } else {
       const l = String(b.link_url || "").trim();
-      if (!/^https:\/\//i.test(l) || !LINK_OK[src].test(l))
+      if (!validShare(src, l))
         throw bad(
           `That does not look like a ${src === "gdrive" ? "Google Drive" : "OneDrive"} link.`,
         );
@@ -191,7 +201,7 @@ exports.saveContent = onCall(callOpts, async (request) => {
       });
     } else {
       const l = String(b.link_url || "").trim();
-      if (!/^https:\/\//i.test(l) || !LINK_OK[src].test(l))
+      if (!validShare(src, l))
         throw bad(
           `That does not look like a ${src === "gdrive" ? "Google Drive" : "OneDrive"} link.`,
         );
@@ -262,7 +272,7 @@ exports.updateContent = onCall(callOpts, async (request) => {
   if (b.link_url !== undefined && b.link_url !== "") {
     const k = s.get("source_type");
     const l = String(b.link_url).trim();
-    if (!LINK_OK[k] || !/^https:\/\//i.test(l) || !LINK_OK[k].test(l))
+    if (!validShare(k, l))
       throw bad("That does not look like a valid share link for this item.");
     patch.link_url = l;
   }

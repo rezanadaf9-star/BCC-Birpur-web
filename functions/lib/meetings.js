@@ -66,7 +66,11 @@ function authorizedHost(me, m) {
 function staffGrant(me, m, permission) {
   if (me.role !== "teacher" || m.staff_grants?.[me.uid]?.[permission] !== true)
     return false;
-  if (m.kind !== "super15") return true;
+  if (m.kind !== "super15") {
+    const classes = hostScope(m);
+    return Array.isArray(classes) && classes.length > 0 &&
+      classes.every((c) => currentClassAccess(me, c));
+  }
   return super15Grant(
     me,
     permission === "manage" ? "manage_meetings" : "meetings",
@@ -91,7 +95,7 @@ async function featureOn(classNo, key) {
 }
 async function isSuper15(uid) {
   const s = await db.doc(`super15_members/${uid}`).get();
-  return s.exists && s.get("is_active") !== false;
+  return s.exists && s.get("is_active") === true;
 }
 /** Can this person see or join this stored meeting? */
 async function eligible(me, id, m) {
@@ -102,7 +106,7 @@ async function eligible(me, id, m) {
     if (canReadRoster(me, m) || staffGrant(me, m, "join")) return true;
     const classes = hostScope(m);
     return (
-      Array.isArray(classes) && classes.some((c) => currentClassAccess(me, c))
+      Array.isArray(classes) && classes.length > 0 && classes.every((c) => currentClassAccess(me, c))
     );
   }
   if (me.role !== "student") return false;
@@ -412,6 +416,11 @@ exports.setMeetingStaff = onCall(callOpts, async (request) => {
     const teacher = await db.doc(`users/${b.teacher_id}`).get();
     if (teacher.get("role") !== "teacher" || teacher.get("is_active") !== true)
       throw bad("Choose an active teacher.");
+    if (m.kind !== "super15" && !staffGrant(
+      { role: "teacher", uid: b.teacher_id, profile: teacher.data() },
+      { ...m, staff_grants: { [b.teacher_id]: grant } },
+      Object.keys(grant).find((key) => grant[key]),
+    )) throw bad("Choose a teacher currently assigned to all meeting classes.");
   }
   await m.ref.update(
     new FieldPath("staff_grants", b.teacher_id),

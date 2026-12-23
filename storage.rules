@@ -49,12 +49,17 @@ service firebase.storage {
       allow read: if true;
       allow write: if isAdmin() && isImage();
     }
-    function isDoc() { return request.resource.contentType in ['application/pdf', 'image/jpeg', 'image/png'] && request.resource.size < 15 * 1024 * 1024; }
+    function isDoc(file) {
+      return request.resource.size > 0 && request.resource.size < 15 * 1024 * 1024
+        && ((file.matches('[A-Za-z0-9_-]{1,100}[.]pdf') && request.resource.contentType == 'application/pdf')
+          || (file.matches('[A-Za-z0-9_-]{1,100}[.]jpe?g') && request.resource.contentType == 'image/jpeg')
+          || (file.matches('[A-Za-z0-9_-]{1,100}[.]png') && request.resource.contentType == 'image/png'));
+    }
     // fee QR code: students and parents see it, only the admin changes it
     match /bcc-content/fees/{file} { allow read: if false; allow write: if isAdmin() && isImage(); }
 
     function isWord(file) {
-      return file.matches('.*[.]docx$')
+      return file.matches('[A-Za-z0-9_-]{1,100}[.]docx') && request.resource.size > 0
         && request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         && request.resource.size <= 6 * 1024 * 1024;
     }
@@ -63,7 +68,7 @@ service firebase.storage {
     // Read = NEVER from the browser (readContentFile checks the account, session, role and class). Upload = admin, or a teacher currently assigned to that class. Delete/replace = server only.
     match /bcc-content/{type}/{classNo}/{file} {
       allow read: if false;
-      allow create: if resource == null && signedIn() && type in ['notes', 'homework'] && ((isDoc() && !file.matches('.*[.]docx[.]json$')) || isWord(file))
+      allow create: if resource == null && signedIn() && type in ['notes', 'homework'] && (isDoc(file) || isWord(file))
         && (isAdmin() || currentTeacherScopeIncludes(int(classNo)));
       allow update, delete: if false;
     }
@@ -77,7 +82,7 @@ service firebase.storage {
     function stuClass(sid) { return firestore.get(/databases/(default)/documents/users/$(sid)).data.student.class_no; }
     match /answer-sheets/{studentId}/{file} {
       allow read: if false; // served by readContentFile (student / linked parent / admin / teacher of the student's class)
-      allow create: if hasSessionClaim() && isDoc() && (isAdmin()
+      allow create: if hasSessionClaim() && isDoc(file) && (isAdmin()
         || (request.auth.token.role == 'teacher' && signedInForResourceLookup() && currentTeacherScopeIncludes(stuClass(studentId))));
       allow update, delete: if false;
     }

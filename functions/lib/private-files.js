@@ -14,6 +14,7 @@ const {
   db,
   HttpsError,
   callOpts,
+  throttle,
   requireSession,
   assignedClasses,
   validSessionId,
@@ -117,10 +118,13 @@ async function authorise(me, path) {
         owner.exists && owner.get("role") === "student"
           ? owner.get("student.class_no")
           : null;
-      if (
-        Number.isInteger(classNo) &&
-        assignedClasses(me.profile).includes(classNo)
-      )
+      const classes = assignedClasses(me.profile);
+      if (!classes.includes(classNo)) throw denied();
+      // A transferred student's former class may differ from the current roster.
+      const sheets = await db.collection("answer_sheets")
+        .where("file_path", "==", studentId + "/" + m[2]).limit(2).get();
+      if (!sheets.empty && sheets.docs.every((sheet) =>
+        sheet.get("student_id") === studentId && classes.includes(sheet.get("class_no"))))
         return;
     }
     throw denied();
@@ -146,6 +150,7 @@ exports.readContentFile = onCall(
     if (request.auth && !validSessionId(request.auth.token.bsid))
       throw new HttpsError("unauthenticated", "Please sign in again.");
     const me = await requireSession(request);
+    throttle(me.uid, "content-chunks", 180, 60000);
     const offset = data.offset === undefined ? 0 : data.offset;
     if (!Number.isInteger(offset) || offset < 0)
       throw bad("Invalid file position.");
