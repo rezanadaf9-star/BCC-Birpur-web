@@ -39,8 +39,9 @@ export function forget(id) {
 }
 /** Is the login session of the signed-in user of the CURRENT slot still active (not replaced on another device)? */
 export async function sessionIsActive() {
-  const { doc, getDoc } =
-    await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js");
+  const { doc, getDoc } = await import(
+    "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js"
+  );
   const u = FB.auth.currentUser;
   if (!u) return false;
   const sid = (await u.getIdTokenResult()).claims.bsid;

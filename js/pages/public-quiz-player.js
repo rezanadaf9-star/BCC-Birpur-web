@@ -4,8 +4,17 @@
 // by the server (submitPublicQuiz) only when the visitor submits.
 import { call } from "../core/firebase-client.js";
 import { label as classLabel } from "../core/classes.js";
-import { createTouchQuiz, leaveGuard, isTouchDevice } from "../shared/quiz-touch.js";
-import { playCelebration, soundOn, setSound } from "../shared/celebrate.js";
+import {
+  createTouchQuiz,
+  leaveGuard,
+  isTouchDevice,
+} from "../shared/quiz-touch.js";
+import {
+  getAttempt,
+  startAttempt,
+  finishAttempt,
+} from "../shared/public-attempts.js";
+import { playCelebration } from "../shared/celebrate.js";
 const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
@@ -31,6 +40,7 @@ const friendly = (e) => {
   const c = String((e && e.code) || "");
   if (c.includes("resource-exhausted"))
     return "Too many requests. Please wait a minute and try again.";
+  if (c.includes("already-exists")) return "Quiz already attempted.";
   if (c.includes("not-found")) return "This quiz is not available any more.";
   if (c.includes("failed-precondition"))
     return (e && e.message) || "This quiz is not open right now.";
@@ -46,16 +56,8 @@ async function showResult(res, questions, keyToClear) {
   const a = res.result;
   root.innerHTML =
     head("Quiz result") +
-    `<div class="res"><div class="card" style="text-align:center"><div class="res-emoji" style="font-size:44px">${a.score >= a.total_marks * 0.6 ? "🎉" : "📘"}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="sndBtn" type="button" aria-label="Toggle result sound"><i class="fa-solid ${soundOn() ? "fa-volume-high" : "fa-volume-xmark"}"></i></button><a class="btn y" href="quiz-public.html?id=${encodeURIComponent(a.quiz_id)}">Try again</a><a class="btn ghost" href="${HOME}">Back to Study Notes</a></div></div>
+    `<div class="res"><div class="card" style="text-align:center"><div class="res-emoji" style="font-size:44px">${a.score >= a.total_marks * 0.6 ? "🎉" : "📘"}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn ghost" href="${HOME}">Back to Study Notes</a></div></div>
     <div class="card"><h3 style="margin-bottom:6px">Answers and explanations</h3>${res.questions.map((q, i) => `<div class="rv"><b>${i + 1}. ${esc(q.question_text)}</b><div style="margin:6px 0">${q.selected_option ? `Your answer: <span class="${q.status === "correct" ? "ok" : "bad"}">${q.selected_option}. ${esc(q["option_" + q.selected_option.toLowerCase()] || "")} ${q.status === "correct" ? "✓" : "✕"}</span>` : '<span style="color:var(--muted)">Not attempted</span>'}</div>${q.status !== "correct" ? `<div>Correct answer: <span class="ok">${q.correct_option}. ${esc(q["option_" + q.correct_option.toLowerCase()] || "")}</span></div>` : ""}${q.explanation ? `<div style="color:var(--muted);margin-top:4px">${esc(q.explanation)}</div>` : ""}</div>`).join("")}</div></div>`;
-  const sb = document.getElementById("sndBtn");
-  if (sb)
-    sb.onclick = () => {
-      const on = !soundOn();
-      setSound(on);
-      sb.innerHTML = `<i class="fa-solid ${on ? "fa-volume-high" : "fa-volume-xmark"}"></i>`;
-      if (on) playCelebration(true);
-    };
   playCelebration(a.score >= a.total_marks * 0.6);
   try {
     sessionStorage.removeItem(keyToClear);
@@ -70,10 +72,19 @@ async function toggleFullscreen() {
 }
 
 if (!quizId) message("Quiz", "Choose a quiz from the Study Notes page.");
+else if (getAttempt(quizId)?.done)
+  message(
+    "Quiz",
+    `Quiz already attempted. Attempt ID: ${getAttempt(quizId).id.slice(0, 8)}`,
+  );
 else {
   let session;
+  const attemptId = startAttempt(quizId);
   try {
-    session = await call("startPublicQuiz", { quiz_id: quizId });
+    session = await call("startPublicQuiz", {
+      quiz_id: quizId,
+      attempt_id: attemptId,
+    });
   } catch (e) {
     message("Quiz", friendly(e));
     await new Promise(() => {}); // the message stays on screen; nothing else runs
@@ -123,12 +134,12 @@ else {
     });
   else
     root.innerHTML =
-    `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
-    head(
-      quiz.title,
-      `<div class="qz-chip" id="tm"><i class="fa-regular fa-clock" style="font-size:24px"></i><div><b id="tv">--:--</b><small>TIME</small></div></div><div class="qz-chip"><b>${Q.length}</b><small>QUESTIONS</small></div>`,
-    ) +
-    `<div class="qz-wrap"><main class="qz-main"></main><aside class="qz-side"></aside></div>`;
+      `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
+      head(
+        quiz.title,
+        `<div class="qz-chip" id="tm"><i class="fa-regular fa-clock" style="font-size:24px"></i><div><b id="tv">--:--</b><small>TIME</small></div></div><div class="qz-chip"><b>${Q.length}</b><small>QUESTIONS</small></div>`,
+      ) +
+      `<div class="qz-wrap"><main class="qz-main"></main><aside class="qz-side"></aside></div>`;
   const main = root.querySelector(".qz-main"),
     side = root.querySelector(".qz-side");
   function draw() {
@@ -200,17 +211,29 @@ else {
       const r = await call("submitPublicQuiz", {
         quiz_id: quizId,
         answers: ans,
+        attempt_id: attemptId,
       });
+      finishAttempt(quizId);
       guard?.clear();
       if (view) view.destroy();
-      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else if (document.fullscreenElement)
+        document.exitFullscreen().catch(() => {});
       await showResult(r, Q, KEY);
     } catch (e) {
+      if (String(e?.code).includes("already-exists")) {
+        finishAttempt(quizId);
+        guard?.clear();
+        view?.destroy();
+        return message("Quiz", friendly(e));
+      }
       done = false;
       if (guard?.hasLeft()) {
         if (!document.hidden)
           view
-            .dialog(`You left the quiz, so it must be submitted. ${friendly(e)}`, "Try again")
+            .dialog(
+              `You left the quiz, so it must be submitted. ${friendly(e)}`,
+              "Try again",
+            )
             .then(() => submit("tab-switch"));
         return;
       }

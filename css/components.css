@@ -3227,5 +3227,20 @@ video {
 }
 
 /* Optional photo reminder */
-.photo-reminder { position: fixed; right: 16px; bottom: 16px; z-index: 10000; max-width: min(340px, calc(100vw - 32px)); padding: 16px; border-radius: 14px; border-left: 4px solid #ffe600; background: #fff; color: #1b1464; box-shadow: 0 10px 30px #06141b4d; }
-:root[data-theme="dark"] .photo-reminder { background: #253745; color: #fff; }
+.photo-reminder {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 10000;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 14px;
+  border-left: 4px solid #ffe600;
+  background: #fff;
+  color: #1b1464;
+  box-shadow: 0 10px 30px #06141b4d;
+}
+:root[data-theme="dark"] .photo-reminder {
+  background: #253745;
+  color: #fff;
+}

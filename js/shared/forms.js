@@ -36,7 +36,10 @@ export function formModal({
   m.querySelector("[data-x]").onclick = () => m.remove();
   for (const id of PERSON_NAME_FIELDS) {
     const input = m.querySelector("#f_" + id);
-    input?.addEventListener("blur", () => (input.value = formatPersonName(input.value)));
+    input?.addEventListener(
+      "blur",
+      () => (input.value = formatPersonName(input.value)),
+    );
   }
   m.querySelector("[data-ok]").onclick = async () => {
     const vals = {};

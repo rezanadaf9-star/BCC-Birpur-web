@@ -2,8 +2,12 @@ import { requireRole, ROOT } from "../core/auth.js";
 import { fn } from "../shared/api.js";
 import { myFeatures } from "../core/permissions.js";
 import { esc } from "../shared/ui.js";
-import { createTouchQuiz, leaveGuard, isTouchDevice } from "../shared/quiz-touch.js";
-import { playCelebration, soundOn, setSound } from "../shared/celebrate.js";
+import {
+  createTouchQuiz,
+  leaveGuard,
+  isTouchDevice,
+} from "../shared/quiz-touch.js";
+import { playCelebration } from "../shared/celebrate.js";
 document.documentElement.dataset.role = "student";
 document.head.append(
   Object.assign(document.createElement("link"), {
@@ -32,7 +36,7 @@ async function result(attemptId, local = {}, fresh = false) {
     ans = Object.fromEntries(r.answers.map((x) => [x.question_id, x]));
   root.innerHTML =
     head("Quiz result") +
-    `<div class="res"><div class="card" style="text-align:center"><div class="res-emoji" style="font-size:44px">${a.score >= a.total_marks * 0.6 ? "🎉" : "📘"}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn ghost" id="sndBtn" type="button" aria-label="Toggle result sound"><i class="fa-solid ${soundOn() ? "fa-volume-high" : "fa-volume-xmark"}"></i></button><a class="btn y" href="leaderboard.html?quiz=${a.quiz_id}">Leaderboard</a><a class="btn ghost" href="quizzes.html">Back to quizzes</a></div></div>
+    `<div class="res"><div class="card" style="text-align:center"><div class="res-emoji" style="font-size:44px">${a.score >= a.total_marks * 0.6 ? "🎉" : "📘"}</div><h2 style="margin:6px 0">${num(a.score)} / ${num(a.total_marks)}</h2><p style="color:var(--muted)">${a.correct_count} correct · ${a.wrong_count} wrong · ${a.unattempted_count} not attempted</p><div style="margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a class="btn y" href="leaderboard.html?quiz=${a.quiz_id}">Leaderboard</a><a class="btn ghost" href="quizzes.html">Back to quizzes</a></div></div>
     <div class="card"><h3 style="margin-bottom:6px">Answers and explanations</h3>${
       r.review_available_at
         ? "<p>Answer review opens when the quiz closes.</p>"
@@ -44,14 +48,6 @@ async function result(attemptId, local = {}, fresh = false) {
             })
             .join("")
     }</div></div>`;
-  const sb = document.getElementById("sndBtn");
-  if (sb)
-    sb.onclick = () => {
-      const on = !soundOn();
-      setSound(on);
-      sb.innerHTML = `<i class="fa-solid ${on ? "fa-volume-high" : "fa-volume-xmark"}"></i>`;
-      if (on) playCelebration(true);
-    };
   if (fresh) playCelebration(a.score >= a.total_marks * 0.6); // only right after submitting, never when an old result is reopened
 }
 // A function declaration, so the side panel can use it before this line runs.
@@ -117,12 +113,12 @@ else {
     });
   else
     root.innerHTML =
-    `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
-    head(
-      quiz.title,
-      `<div class="qz-chip" id="tm"><i class="fa-regular fa-clock" style="font-size:24px"></i><div><b id="tv">--:--</b><small>TIME</small></div></div><div class="qz-chip"><b>${Q.length}</b><small>QUESTIONS</small></div>`,
-    ) +
-    `<div class="qz-wrap"><main class="qz-main"></main><aside class="qz-side"></aside></div>`;
+      `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
+      head(
+        quiz.title,
+        `<div class="qz-chip" id="tm"><i class="fa-regular fa-clock" style="font-size:24px"></i><div><b id="tv">--:--</b><small>TIME</small></div></div><div class="qz-chip"><b>${Q.length}</b><small>QUESTIONS</small></div>`,
+      ) +
+      `<div class="qz-wrap"><main class="qz-main"></main><aside class="qz-side"></aside></div>`;
   const main = root.querySelector(".qz-main"),
     side = root.querySelector(".qz-side");
   function draw() {
@@ -212,7 +208,10 @@ else {
       if (guard?.hasLeft()) {
         if (!document.hidden)
           view
-            .dialog(`You left the quiz, so it must be submitted. ${e.message}`, "Try again")
+            .dialog(
+              `You left the quiz, so it must be submitted. ${e.message}`,
+              "Try again",
+            )
             .then(() => submit("tab-switch"));
         return;
       }

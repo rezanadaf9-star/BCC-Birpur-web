@@ -42,14 +42,12 @@ function setUp() {
   listenForClicks();
   listenForToasts();
   listenForStudentWaits();
-  addMuteButton();
 }
 
-const isMuted = () => localStorage.getItem("bcc-muted") === "1";
 let audio;
 
 function chime(notes, wave = "sine") {
-  if (isMuted() || !audio) return;
+  if (!audio) return;
   notes.forEach((frequency, index) => {
     const start = audio.currentTime + index * 0.09;
     const tone = audio.createOscillator();
@@ -112,7 +110,10 @@ function widen(button) {
   if (button.matches("[data-word-download], .lp-poster")) return;
   const content = [...button.querySelectorAll(".fx-result > *")];
   if (!content.length) return;
-  const needed = content.reduce((sum, item) => sum + item.getBoundingClientRect().width, 36);
+  const needed = content.reduce(
+    (sum, item) => sum + item.getBoundingClientRect().width,
+    36,
+  );
   if (needed <= button.offsetWidth) return;
   button.dataset.fxWide = "";
   button.style.minWidth = button.style.width = `${Math.ceil(needed)}px`;
@@ -130,8 +131,11 @@ function showWave(button, kind, label) {
     button.matches(".chat-send") || /^post$/i.test(button.textContent.trim());
   const text = plain
     ? label.replace("…", "")
-    : kind === "dots" ? "●●●" : label.replace("…", "...");
-  const characters = kind === "fly" && !plain ? ["➤", "\u00a0", ...text] : [...text];
+    : kind === "dots"
+      ? "●●●"
+      : label.replace("…", "...");
+  const characters =
+    kind === "fly" && !plain ? ["➤", "\u00a0", ...text] : [...text];
   wave.innerHTML = characters
     .map(
       (character, index) =>
@@ -230,10 +234,10 @@ function finish(current) {
   }
   paint(shown, failed ? "failed" : "done", label);
   showResult(shown, label, failed);
-  // Errors buzz, and phones that support it also vibrate (muting turns off both).
+  // Errors buzz, and phones that support it also vibrate.
   if (failed) {
     chime([150, 120], "square");
-    if (!isMuted()) navigator.vibrate?.([90, 60, 90]);
+    navigator.vibrate?.([90, 60, 90]);
   }
   if (!failed) chime(SOUNDS[current.done] || [784, 1175]);
   if (!failed && current.animation === "dots") confetti(shown);
@@ -302,31 +306,4 @@ function listenForToasts() {
   document.addEventListener("bcc:toast", (event) => {
     if (session && event.detail === "err") session.failed = true;
   });
-}
-
-// Mute control beside the theme button.
-function addMuteButton() {
-  const watcher = new MutationObserver(() => {
-    const theme = document.querySelector("#themeBtn");
-    if (!theme) return;
-    watcher.disconnect();
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.className = theme.className;
-    toggle.id = "soundBtn";
-    const draw = () => {
-      toggle.textContent = isMuted() ? "🔇" : "🔊";
-      toggle.setAttribute(
-        "aria-label",
-        isMuted() ? "Turn sounds on" : "Mute sounds",
-      );
-    };
-    toggle.onclick = () => {
-      localStorage.setItem("bcc-muted", isMuted() ? "0" : "1");
-      draw();
-    };
-    draw();
-    theme.before(toggle);
-  });
-  watcher.observe(document.documentElement, { childList: true, subtree: true });
 }

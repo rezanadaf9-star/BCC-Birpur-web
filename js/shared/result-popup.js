@@ -1,15 +1,10 @@
 import { fn } from "./api.js";
 import { modal, esc } from "./ui.js";
-import { soundOn } from "./celebrate.js";
 
 /** Plays both celebration clips from the same instant, once per popup. If the browser blocks autoplay, the first tap or key starts them. */
 function celebrateOnce(popup) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (
-    !Ctx ||
-    !soundOn() ||
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  )
+  if (!Ctx || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
     return;
   const ctx = new Ctx();
   const clips = Promise.all(

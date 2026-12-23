@@ -2,22 +2,7 @@
 // Called only right after a quiz has been submitted and its result is on screen. Browsers allow sound here because the student has just
 // clicked Submit; if a browser still blocks it, nothing happens. The student can mute it from the result card (remembered in this browser).
 const KEY = "bcc-quiz-sound";
-export const soundOn = () => {
-  try {
-    return localStorage.getItem(KEY) !== "off";
-  } catch (e) {
-    return true;
-  }
-};
-export const setSound = (on) => {
-  try {
-    localStorage.setItem(KEY, on ? "on" : "off");
-  } catch (e) {
-    /* ignore */
-  }
-};
 export function playCelebration(good = true) {
-  if (!soundOn()) return false;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return false;

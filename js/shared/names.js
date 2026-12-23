@@ -12,7 +12,10 @@ export function formatPersonName(name) {
       if (!singleCase) return word;
       return word
         .toLowerCase()
-        .replace(/(^|[-'’.(])(\p{L})/gu, (_, mark, letter) => mark + letter.toUpperCase());
+        .replace(
+          /(^|[-'’.(])(\p{L})/gu,
+          (_, mark, letter) => mark + letter.toUpperCase(),
+        );
     })
     .join(" ");
 }

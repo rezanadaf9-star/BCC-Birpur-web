@@ -334,5 +334,7 @@
   "teacher/timetable.html",
   "css/ui-refine.css",
   "quiz-public.html",
-  "js/pages/public-quiz-player.js"
+  "js/pages/public-quiz-player.js",
+  "js/shared/public-attempts.js",
+  "css/liquid-glass.css"
 ]

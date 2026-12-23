@@ -1,3 +1,4 @@
+import { getAttempt } from "../shared/public-attempts.js";
 // Public eNotes site (no login): library + reader. Only articles whose visibility is "public" can be read (Firestore rules enforce it).
 import { rows as qrows, one, col, query, where } from "../core/db.js";
 import { mountLibrary } from "../shared/bcc-enotes-library.js";
@@ -62,12 +63,13 @@ async function showQuizzes() {
         <div class="pq-grid">${list
           .map((q) => {
             const soon = q.starts_at;
+            const attempt = getAttempt(q.id);
             const open = `<span class="pq-cta"><span>Start quiz</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>`;
             const inner = `<div class="pq-chips"><span class="pq-chip"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>${esc(classLabel(q.class_no))}</span>${q.subject_name ? `<span class="pq-chip pq-chip-alt"><i class="fa-solid fa-book" aria-hidden="true"></i>${esc(q.subject_name)}</span>` : ""}</div>
             <h3>${esc(q.title)}</h3>
             <ul class="pq-meta"><li><i class="fa-regular fa-clock" aria-hidden="true"></i>${q.duration_minutes} min</li><li><i class="fa-regular fa-circle-question" aria-hidden="true"></i>${q.question_count} questions</li><li><i class="fa-solid fa-language" aria-hidden="true"></i>${lang(q.language_mode)}</li></ul>
-            ${soon ? `<span class="pq-cta pq-soon"><span>Opens ${esc(fmtDate(q.starts_at))}</span></span>` : open}`;
-            return soon
+            ${attempt?.done ? `<span class="pq-cta pq-soon"><span>Quiz attempted</span></span><small>Attempt ID: ${esc(attempt.id.slice(0, 8))}</small>` : soon ? `<span class="pq-cta pq-soon"><span>Opens ${esc(fmtDate(q.starts_at))}</span></span>` : open}`;
+            return soon || attempt?.done
               ? `<div class="pq-card is-soon">${inner}</div>`
               : `<a class="pq-card" href="${new URL(`quiz-public.html?id=${encodeURIComponent(q.id)}`, site).href}">${inner}</a>`;
           })
@@ -79,6 +81,8 @@ const fail = (msg) => {
 try {
   if (page === "library") {
     showQuizzes();
+    // Coming back from a quiz must show its new status.
+    addEventListener("pageshow", (event) => event.persisted && showQuizzes());
     const rows = await qrows(
       query(col("bcc_enotes_articles"), where("visibility", "==", "public")),
     );

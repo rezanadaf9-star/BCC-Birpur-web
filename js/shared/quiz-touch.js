@@ -10,17 +10,30 @@ const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
     (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
   );
 const num = (v) => Math.round(Number(v) * 100) / 100;
 const fsElement = () =>
   document.fullscreenElement || document.webkitFullscreenElement;
 
-export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vis, onChange, onSubmit }) {
+export function createTouchQuiz({
+  root,
+  logo,
+  title,
+  quiz,
+  questions: Q,
+  ans,
+  vis,
+  onChange,
+  onSubmit,
+}) {
   const de = document.documentElement,
     canFull = !!(de.requestFullscreen || de.webkitRequestFullscreen),
     off = new AbortController(),
-    on = (target, type, f) => target?.addEventListener(type, f, { signal: off.signal });
+    on = (target, type, f) =>
+      target?.addEventListener(type, f, { signal: off.signal });
   let cur = 0,
     lang = quiz.language_mode === "hi" ? "hi" : "en";
 
@@ -61,7 +74,10 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
   // If even the smallest size is too big, the card scrolls.
   function fitText() {
     const s = getComputedStyle(card),
-      room = card.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom),
+      room =
+        card.clientHeight -
+        parseFloat(s.paddingTop) -
+        parseFloat(s.paddingBottom),
       fits = (px) => {
         fit.style.fontSize = px + "px";
         return fit.offsetHeight <= room;
@@ -72,7 +88,8 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
       fit.classList.add("two"); // very short screen: options in two columns
       if (!fits(12)) fit.classList.remove("two"); // still too long: one column, and the card scrolls
     }
-    let lo = 12, hi = Math.max(14, Math.min(26, app.clientHeight / 22));
+    let lo = 12,
+      hi = Math.max(14, Math.min(26, app.clientHeight / 22));
     for (let i = 0; i < 8; i++) {
       const mid = (lo + hi) / 2;
       if (fits(mid)) lo = mid;
@@ -90,7 +107,8 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
     const rows = Math.max(3, Math.min(5, Math.floor((h + gap) / (25 + gap))));
     const width = (grid.clientWidth - gap * (cols - 1)) / cols;
     grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-    grid.style.gridAutoRows = Math.max(25, Math.min((h - gap * (rows - 1)) / rows, width)) + "px";
+    grid.style.gridAutoRows =
+      Math.max(25, Math.min((h - gap * (rows - 1)) / rows, width)) + "px";
   }
 
   function layout() {
@@ -111,10 +129,14 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
       opts = ["a", "b", "c", "d"].filter((k) => q["option_" + k]);
     $(".qt-no").textContent = `Question ${cur + 1}`;
     fit.innerHTML = `<h2>${esc(txt("question_text"))}</h2><div class="qt-opts">${opts.map((k) => `<button type="button" class="qt-opt ${ans[q.id] === k.toUpperCase() ? "sel" : ""}" data-o="${k.toUpperCase()}"><span class="l">${k.toUpperCase()}</span><span>${esc(txt("option_" + k))}</span></button>`).join("")}</div>`;
-    app.querySelectorAll("[data-l]").forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
+    app
+      .querySelectorAll("[data-l]")
+      .forEach((b) => b.classList.toggle("on", b.dataset.l === lang));
     $(".qt-prev").disabled = cur === 0;
-    $(".qt-next").innerHTML = `${cur === Q.length - 1 ? "Review" : "Next"} <i class="fa-solid fa-arrow-right"></i>`;
-    $(".qt-side h3 small").textContent = `${Object.keys(ans).length} / ${Q.length}`;
+    $(".qt-next").innerHTML =
+      `${cur === Q.length - 1 ? "Review" : "Next"} <i class="fa-solid fa-arrow-right"></i>`;
+    $(".qt-side h3 small").textContent =
+      `${Object.keys(ans).length} / ${Q.length}`;
     cells.forEach((c, i) => {
       c.className = `${ans[Q[i].id] ? "att" : vis.has(i) ? "vis" : ""}${i === cur ? " cur" : ""}`;
     });
@@ -172,9 +194,13 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
     } else if (b.matches(".qt-submit")) onSubmit();
     else if (b.matches(".qt-full")) {
       if (fsElement())
-        return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        return (document.exitFullscreen || document.webkitExitFullscreen).call(
+          document,
+        );
       try {
-        await (de.requestFullscreen || de.webkitRequestFullscreen).call(de, { navigationUI: "hide" });
+        await (de.requestFullscreen || de.webkitRequestFullscreen).call(de, {
+          navigationUI: "hide",
+        });
         await screen.orientation?.lock?.("landscape");
       } catch {
         /* not allowed here: the rotated layout still works */
@@ -184,7 +210,8 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
 
   const full = () => {
     const i = $(".qt-full i");
-    if (i) i.className = `fa-solid ${fsElement() ? "fa-compress" : "fa-expand"}`;
+    if (i)
+      i.className = `fa-solid ${fsElement() ? "fa-compress" : "fa-expand"}`;
     layout();
   };
   on(window, "resize", layout);
@@ -213,7 +240,9 @@ export function createTouchQuiz({ root, logo, title, quiz, questions: Q, ans, vi
       try {
         screen.orientation?.unlock?.();
         if (fsElement())
-          (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {});
+          (document.exitFullscreen || document.webkitExitFullscreen)
+            .call(document)
+            ?.catch?.(() => {});
       } catch {
         /* nothing to undo */
       }
@@ -255,7 +284,10 @@ export function leaveGuard({ key, ans, expires, isDone, submit, onRestore }) {
     if (isDone() || leftAt) return;
     leftAt = Date.now();
     try {
-      localStorage.setItem(key, JSON.stringify({ ans, exp: expires, at: leftAt }));
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ans, exp: expires, at: leftAt }),
+      );
     } catch {
       /* private mode: the timer and the check on return still work */
     }
@@ -268,7 +300,9 @@ export function leaveGuard({ key, ans, expires, isDone, submit, onRestore }) {
     leftAt = 0;
     forget();
   };
-  document.addEventListener("visibilitychange", () => (document.hidden ? leave() : back()));
+  document.addEventListener("visibilitychange", () =>
+    document.hidden ? leave() : back(),
+  );
   window.addEventListener("pagehide", leave);
   window.addEventListener("pageshow", () => document.hidden || back());
   window.addEventListener("online", () => due && send());
