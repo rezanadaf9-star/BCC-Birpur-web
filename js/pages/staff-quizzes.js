@@ -62,7 +62,7 @@ else if (!quizId) {
       ),
     );
     $("#list").innerHTML = (data || []).length
-      ? `<div class="table-wrap"><table class="t"><thead><tr><th>Title</th><th>Type</th><th>Questions</th><th>Time</th><th>Window</th><th>Status</th><th></th></tr></thead><tbody>${data.map((q) => `<tr><td>${esc(q.title)} ${q.audience === "public" ? '<span class="tag y" title="Open to everyone on the public Study Notes page">Public</span>' : ""}</td><td>${esc(q.quiz_type)}</td><td>${q.question_count ?? 0}</td><td>${q.duration_minutes} min</td><td style="font-size:12.5px">${q.start_at ? fmtIST(q.start_at) : "Anytime"}<br>${q.end_at ? "to " + fmtIST(q.end_at) : ""}</td><td><span class="tag ${q.is_active ? "g" : "o"}">${q.is_active ? "Active" : "Off"}</span></td><td><a class="btn ghost sm" href="?class=${classNo}&quiz=${q.id}">Open</a></td></tr>`).join("")}</tbody></table></div>`
+      ? `<div class="table-wrap"><table class="t"><thead><tr><th>Title</th><th>Type</th><th>Questions</th><th>Time</th><th>Window</th><th>Status</th><th></th></tr></thead><tbody>${data.map((q) => `<tr><td>${esc(q.title)} ${q.audience === "public" ? '<span class="tag y" title="Open to everyone on the public Study Notes page">Public</span>' : ""}</td><td>${esc(q.quiz_type)}</td><td>${q.question_count ?? 0}</td><td>${q.duration_auto ? (q.question_count ? q.duration_minutes + " min (auto)" : "Auto") : q.duration_minutes + " min"}</td><td style="font-size:12.5px">${q.start_at ? fmtIST(q.start_at) : "Anytime"}<br>${q.end_at ? "to " + fmtIST(q.end_at) : ""}</td><td><span class="tag ${q.is_active ? "g" : "o"}">${q.is_active ? "Active" : "Off"}</span></td><td><a class="btn ghost sm" href="?class=${classNo}&quiz=${q.id}">Open</a></td></tr>`).join("")}</tbody></table></div>`
       : empty("fa-list-check", "No quizzes yet.");
   };
   $("#new").onclick = () =>
@@ -94,10 +94,11 @@ else if (!quizId) {
         },
         {
           id: "dur",
-          label: "Duration (minutes)",
+          label: "Time (minutes)",
           type: "number",
           min: 1,
-          value: 30,
+          placeholder: "Automatic",
+          hint: "Leave empty for 1 minute per question",
           half: true,
         },
         {
@@ -143,7 +144,7 @@ else if (!quizId) {
           subject_id: v.sub || null,
           title: v.title,
           quiz_type: v.type,
-          duration_minutes: Number(v.dur),
+          duration_minutes: v.dur === "" ? null : Number(v.dur),
           start_at: istInputToIso(v.st),
           end_at: istInputToIso(v.en),
           language_mode: v.lang,
@@ -413,10 +414,12 @@ else if (!quizId) {
           },
           {
             id: "dur",
-            label: "Duration (minutes)",
+            label: "Time (minutes)",
             type: "number",
             min: 1,
-            value: q.duration_minutes,
+            value: q.duration_auto ? "" : q.duration_minutes,
+            placeholder: "Automatic",
+            hint: "Leave empty for 1 minute per question",
             half: true,
           },
           {
@@ -472,7 +475,7 @@ else if (!quizId) {
             title: v.title,
             quiz_type: v.type,
             subject_id: v.sub || null,
-            duration_minutes: Number(v.dur),
+            duration_minutes: v.dur === "" ? null : Number(v.dur),
             language_mode: v.lang,
             start_at: istInputToIso(v.st),
             end_at: istInputToIso(v.en),

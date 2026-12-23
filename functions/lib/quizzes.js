@@ -45,6 +45,8 @@ const iso = (v, label) => {
 const MAX_QUESTIONS = 150,
       MAX_BOARD_ROWS = 2500,
       packCache = new Map();
+const autoMinutes = count => Math.max(1, count || 0);
+const timeFor = (snap, count) => (snap.get('duration_auto') ? { duration_minutes: autoMinutes(count) } : {});
 async function rebuildPack(quizId) {
     const qs = (await db.collection(`quizzes/${quizId}/questions`).orderBy('position').get()).docs.map(d => ({ id: d.id, ...d.data() }));
     const pack = { full: qs, n: qs.length, updated_at: nowIso() };
@@ -96,7 +98,9 @@ exports.createQuiz = onCall(callOpts, async request => {
     const classNo = int(b.class_no, 'Class', { min: -3, max: 12 });
     if (!classAccess(me, classNo))
         throw new HttpsError('permission-denied', 'You are not allowed to create quizzes for this class.');
-    const dur = int(b.duration_minutes, 'Duration', { min: 1, max: 600 });
+    // An empty time means automatic: one minute for every question.
+    const auto = b.duration_minutes == null || b.duration_minutes === '';
+    const dur = auto ? 1 : int(b.duration_minutes, 'Duration', { min: 1, max: 600 });
     if (!TYPES.includes(b.quiz_type) || !LANGS.includes(b.language_mode)) throw bad('Choose the quiz type and language.');
     let subjectName = null;
     if (b.subject_id) {
@@ -117,6 +121,7 @@ exports.createQuiz = onCall(callOpts, async request => {
         title: str(b.title, 'Title', { min: 1, max: 160 }),
         quiz_type: b.quiz_type,
         duration_minutes: dur,
+        duration_auto: auto,
         language_mode: b.language_mode,
         start_at,
         end_at,
@@ -149,7 +154,9 @@ exports.updateQuiz = onCall(callOpts, async request => {
     const me = await requireSession(request, ['admin']);
     const b = request.data || {};
     const q = await loadQuiz(b.id);
-    const dur = int(b.duration_minutes, 'Duration', { min: 1, max: 600 });
+    // An empty time means automatic: one minute for every question.
+    const auto = b.duration_minutes == null || b.duration_minutes === '';
+    const dur = auto ? 1 : int(b.duration_minutes, 'Duration', { min: 1, max: 600 });
     if (!TYPES.includes(b.quiz_type) || !LANGS.includes(b.language_mode)) throw bad('Choose the quiz type and language.');
     const cm = Number(b.correct_marks),
           wm = Number(b.wrong_marks);
@@ -170,7 +177,8 @@ exports.updateQuiz = onCall(callOpts, async request => {
         quiz_type: b.quiz_type,
         subject_id: b.subject_id || null,
         subject_name: subjectName,
-        duration_minutes: dur,
+        duration_minutes: auto ? autoMinutes(q.question_count) : dur,
+        duration_auto: auto,
         language_mode: b.language_mode,
         start_at,
         end_at,
@@ -238,7 +246,7 @@ exports.saveQuestion = onCall(callOpts, async request => {
         const pos = s.get('next_position') || 1,
               n = (s.get('question_count') || 0) + 1;
         tx.set(ref, { position: pos, ...data });
-        tx.update(q.ref, { next_position: pos + 1, question_count: n, total_marks: r2(n * s.get('correct_marks')) });
+        tx.update(q.ref, { next_position: pos + 1, question_count: n, total_marks: r2(n * s.get('correct_marks')), ...timeFor(s, n) });
     });
     await rebuildPack(q.id);
     return { id: ref.id };
@@ -252,7 +260,7 @@ exports.deleteQuestion = onCall(callOpts, async request => {
         if (!s.exists) return;
         const n = Math.max(0, (qq.get('question_count') || 0) - 1);
         tx.delete(ref);
-        tx.update(q.ref, { question_count: n, total_marks: r2(n * qq.get('correct_marks')) });
+        tx.update(q.ref, { question_count: n, total_marks: r2(n * qq.get('correct_marks')), ...timeFor(qq, n) });
     });
     await rebuildPack(q.id);
     await audit(me.uid, 'question_deleted', q.id, null);
@@ -278,7 +286,7 @@ exports.importQuestions = onCall({ ...callOpts, timeoutSeconds: 120 }, async req
         let pos = s.get('next_position') || 1;
         const n = (s.get('question_count') || 0) + clean.length;
         clean.forEach(c => tx.set(db.collection(`quizzes/${q.id}/questions`).doc(), { position: pos++, ...c }));
-        tx.update(q.ref, { next_position: pos, question_count: n, total_marks: r2(n * s.get('correct_marks')) });
+        tx.update(q.ref, { next_position: pos, question_count: n, total_marks: r2(n * s.get('correct_marks')), ...timeFor(s, n) });
     });
     await rebuildPack(q.id);
     return { imported: clean.length };

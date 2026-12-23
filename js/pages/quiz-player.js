@@ -2,6 +2,7 @@ import { requireRole, ROOT } from "../core/auth.js";
 import { fn } from "../shared/api.js";
 import { myFeatures } from "../core/permissions.js";
 import { esc } from "../shared/ui.js";
+import { createTouchQuiz, leaveGuard, isTouchDevice } from "../shared/quiz-touch.js";
 import { playCelebration, soundOn, setSound } from "../shared/celebrate.js";
 document.documentElement.dataset.role = "student";
 document.head.append(
@@ -99,7 +100,23 @@ else {
       sessionStorage.setItem(KEY, JSON.stringify({ ans, vis: [...vis] }));
   const canHi = quiz.language_mode !== "en",
     txt = (q, k) => (lang === "hi" && q[k + "_hi"] ? q[k + "_hi"] : q[k]);
-  root.innerHTML =
+  const touch = isTouchDevice();
+  let view = null,
+    guard = null;
+  if (touch)
+    view = createTouchQuiz({
+      root,
+      logo: `${ROOT}bcc-assets/logo.png`,
+      title: quiz.title,
+      quiz,
+      questions: Q,
+      ans,
+      vis,
+      onChange: () => persist(),
+      onSubmit: () => submit("manual"),
+    });
+  else
+    root.innerHTML =
     `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
     head(
       quiz.title,
@@ -109,6 +126,7 @@ else {
   const main = root.querySelector(".qz-main"),
     side = root.querySelector(".qz-side");
   function draw() {
+    if (view) return view.draw();
     vis.add(cur);
     const q = Q[cur],
       opts = ["a", "b", "c", "d"].filter((k) => q["option_" + k]);
@@ -161,13 +179,14 @@ else {
     if (reason === "manual") {
       const left = Q.length - Object.keys(ans).length;
       asking = true;
-      const okc = confirm(
-        left
-          ? `${left} question(s) are not attempted. Submit the quiz now?`
-          : "Submit the quiz now?",
-      );
+      const text = left
+        ? `${left} question(s) are not attempted. Submit the quiz now?`
+        : "Submit the quiz now?";
+      const okc = view
+        ? await view.dialog(text, "Submit quiz", "Keep answering")
+        : confirm(text);
       asking = false;
-      if (!okc) return;
+      if (!okc || done) return;
     }
     done = true;
     clearInterval(timer);
@@ -183,11 +202,23 @@ else {
         hidden_count: hiddenCount,
       });
       sessionStorage.removeItem(KEY);
+      guard?.clear();
+      view?.destroy();
       await result(r.attempt.id, {}, true);
     } catch (e) {
       done = false;
-      alert(e.message);
-      if (/expired|already/i.test(e.message)) location.href = "quizzes.html";
+      const over = /expired|already/i.test(e.message);
+      if (over) guard?.clear();
+      if (guard?.hasLeft()) {
+        if (!document.hidden)
+          view
+            .dialog(`You left the quiz, so it must be submitted. ${e.message}`, "Try again")
+            .then(() => submit("tab-switch"));
+        return;
+      }
+      if (view) await view.dialog(e.message, "OK");
+      else alert(e.message);
+      if (over) location.href = "quizzes.html";
     }
   }
   const tick = () => {
@@ -199,51 +230,50 @@ else {
   };
   const timer = setInterval(tick, 1000);
   tick();
-  // Anti-cheating (your decision D5).
-  // Desktop: leaving the quiz tab, switching windows or losing focus submits the quiz at once.
-  // Phones: a locked screen and an app switch look the same to the browser. So the screen is kept awake during the quiz (it will not dim or lock by itself),
-  // a quick glance away (20 seconds or less) is ignored, and the quiz is submitted only when the page comes back after being hidden for LONGER than 20 seconds.
-  // How many times and how long the page was hidden is always recorded and shown to the teacher.
-  const phone =
-      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-      (navigator.maxTouchPoints > 1 && matchMedia("(pointer:coarse)").matches),
-    GRACE = 20000;
+  // Anti-cheating.
+  // Desktop: leaving the tab, switching windows or losing focus submits at once.
+  // Phones and tablets: the page hidden for more than 20 seconds (see leaveGuard).
   let hiddenMs = 0,
     hiddenCount = 0,
-    hiddenAt = 0,
     wake = null;
   const keepAwake = async () => {
     try {
-      if (phone && "wakeLock" in navigator && !done)
+      // the screen must not dim or lock by itself, because that would submit the quiz
+      if (touch && "wakeLock" in navigator && !done)
         wake = await navigator.wakeLock.request("screen");
     } catch {
       /* not supported: nothing else to do */
     }
   };
   keepAwake();
-  lockLandscape(); // only some browsers allow this; failure is harmless
-  document.addEventListener("visibilitychange", () => {
-    if (done) return;
-    if (document.hidden) {
-      if (phone) {
-        hiddenAt = Date.now();
-        hiddenCount++;
-      } else submit("tab-switch");
-    } else if (phone) {
-      const away = hiddenAt ? Date.now() - hiddenAt : 0;
-      hiddenAt = 0;
-      hiddenMs += away;
-      keepAwake();
-      if (away > GRACE) submit("tab-switch-phone");
-    }
-  });
-  if (!phone)
+  if (touch) {
+    guard = leaveGuard({
+      key: KEY + "-left",
+      ans,
+      expires,
+      isDone: () => done,
+      onRestore: draw,
+      submit: (away) => {
+        hiddenMs = away;
+        hiddenCount = 1;
+        submit("tab-switch");
+      },
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !done) keepAwake();
+    });
+  } else {
+    lockLandscape(); // only some browsers allow this; failure is harmless
+    document.addEventListener("visibilitychange", () => {
+      if (!done && document.hidden) submit("tab-switch");
+    });
     window.addEventListener("blur", () => {
       if (!done && !asking)
         setTimeout(() => {
           if (!done && !asking && !document.hasFocus()) submit("tab-switch");
         }, 250);
     });
+  }
   history.pushState({ q: 1 }, "");
   window.addEventListener("popstate", () => {
     if (!done) {
@@ -258,4 +288,5 @@ else {
     }
   };
   draw();
+  guard?.resume();
 }

@@ -261,6 +261,8 @@
   "js/shared/bcc-enotes-render.js",
   "js/shared/bcc-enotes-youtube.js",
   "js/shared/celebrate.js",
+  "js/shared/quiz-touch.js",
+  "css/quiz-touch.css",
   "js/shared/chat-ui.js",
   "js/shared/classes-ui.js",
   "js/shared/credentials.js",

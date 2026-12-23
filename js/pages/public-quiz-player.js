@@ -4,6 +4,7 @@
 // by the server (submitPublicQuiz) only when the visitor submits.
 import { call } from "../core/firebase-client.js";
 import { label as classLabel } from "../core/classes.js";
+import { createTouchQuiz, leaveGuard, isTouchDevice } from "../shared/quiz-touch.js";
 import { playCelebration, soundOn, setSound } from "../shared/celebrate.js";
 const esc = (s) =>
   String(s ?? "").replace(
@@ -105,7 +106,23 @@ else {
   const canHi = quiz.language_mode !== "en",
     txt = (q, k) => (lang === "hi" && q[k + "_hi"] ? q[k + "_hi"] : q[k]);
   document.title = `${quiz.title} · Practice Quiz`;
-  root.innerHTML =
+  const touch = isTouchDevice();
+  let view = null,
+    guard = null;
+  if (touch)
+    view = createTouchQuiz({
+      root,
+      logo: new URL("bcc-assets/logo.png", site).href,
+      title: quiz.title,
+      quiz,
+      questions: Q,
+      ans,
+      vis,
+      onChange: () => persist(),
+      onSubmit: () => submit("manual"),
+    });
+  else
+    root.innerHTML =
     `<div class="rot">Rotate your phone to landscape for the best quiz view.</div>` +
     head(
       quiz.title,
@@ -115,6 +132,7 @@ else {
   const main = root.querySelector(".qz-main"),
     side = root.querySelector(".qz-side");
   function draw() {
+    if (view) return view.draw();
     vis.add(cur);
     const q = Q[cur],
       opts = ["a", "b", "c", "d"].filter((k) => q["option_" + k]);
@@ -166,14 +184,13 @@ else {
     if (done) return;
     if (reason === "manual") {
       const left = Q.length - Object.keys(ans).length;
-      if (
-        !confirm(
-          left
-            ? `${left} question(s) are not attempted. Submit the quiz now?`
-            : "Submit the quiz now?",
-        )
-      )
-        return;
+      const text = left
+        ? `${left} question(s) are not attempted. Submit the quiz now?`
+        : "Submit the quiz now?";
+      const okc = view
+        ? await view.dialog(text, "Submit quiz", "Keep answering")
+        : confirm(text);
+      if (!okc || done) return;
     }
     done = true;
     clearInterval(timer);
@@ -184,11 +201,21 @@ else {
         quiz_id: quizId,
         answers: ans,
       });
-      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      guard?.clear();
+      if (view) view.destroy();
+      else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       await showResult(r, Q, KEY);
     } catch (e) {
       done = false;
-      alert(friendly(e));
+      if (guard?.hasLeft()) {
+        if (!document.hidden)
+          view
+            .dialog(`You left the quiz, so it must be submitted. ${friendly(e)}`, "Try again")
+            .then(() => submit("tab-switch"));
+        return;
+      }
+      if (view) await view.dialog(friendly(e), "OK");
+      else alert(friendly(e));
       root.querySelector("#sub")?.removeAttribute("disabled");
     }
   }
@@ -207,5 +234,15 @@ else {
       e.returnValue = "";
     }
   };
+  if (touch)
+    guard = leaveGuard({
+      key: KEY + "-left",
+      ans,
+      expires,
+      isDone: () => done,
+      onRestore: draw,
+      submit: () => submit("tab-switch"),
+    });
   draw();
+  guard?.resume();
 }
