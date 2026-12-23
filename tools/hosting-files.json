@@ -1,5 +1,9 @@
 [
   "css/portal-theme.css",
+  "css/feedback.css",
+  "js/shared/feedback.js",
+  "js/shared/names.js",
+  "js/shared/photo-reminder.js",
   "bcc-assets/sounds/popper.wav",
   "bcc-assets/sounds/celebration.wav",
   "admin/admission.html",

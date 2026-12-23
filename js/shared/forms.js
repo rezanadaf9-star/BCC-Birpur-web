@@ -1,3 +1,4 @@
+import { formatPersonName, PERSON_NAME_FIELDS } from "./names.js";
 import { modal, esc } from "./ui.js";
 /** Build a form dialog from a field list. Fields: {id,label,type,options,value,required,hint,half,placeholder,min,max,accept}.
  *  onSubmit(values, modalEl) may throw; the message is shown in the dialog. Resolves values: files arrive as File, checkbox as boolean, multi-checkbox as array. */
@@ -33,6 +34,10 @@ export function formModal({
   );
   m.querySelector(".modal").style.maxWidth = "640px";
   m.querySelector("[data-x]").onclick = () => m.remove();
+  for (const id of PERSON_NAME_FIELDS) {
+    const input = m.querySelector("#f_" + id);
+    input?.addEventListener("blur", () => (input.value = formatPersonName(input.value)));
+  }
   m.querySelector("[data-ok]").onclick = async () => {
     const vals = {};
     for (const f of fields) {
@@ -47,6 +52,8 @@ export function formModal({
             : f.type === "multi"
               ? [...el.querySelectorAll("input:checked")].map((i) => i.value)
               : el.value.trim();
+      if (PERSON_NAME_FIELDS.includes(f.id))
+        vals[f.id] = formatPersonName(vals[f.id]);
       if (
         f.required &&
         (vals[f.id] === "" ||

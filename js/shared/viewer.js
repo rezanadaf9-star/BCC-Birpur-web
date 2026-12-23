@@ -1,3 +1,4 @@
+import { tracked, showLoading, clearLoading } from "./feedback.js";
 import { fileBlobUrl, readStoredFile } from "../core/storage.js";
 import { esc, toast } from "./ui.js";
 import { safeWebUrl } from "./safe-url.js";
@@ -131,7 +132,17 @@ export async function openViewer(
   item,
   { allowDownload = true, storageBucket } = {},
 ) {
-  const info = await classify(item, storageBucket);
+  // Student portal: keep the tapped button busy while the file is being fetched.
+  const opener = document.activeElement?.closest?.("button.btn, a.btn");
+  const waiting =
+    document.documentElement.dataset.role === "student" ? opener : null;
+  if (waiting) showLoading(waiting, "Opening…");
+  let info;
+  try {
+    info = await classify(item, storageBucket);
+  } finally {
+    if (waiting) clearLoading(waiting);
+  }
   if (info.kind === "error") return toast(info.message, "err");
   if (info.kind === "none")
     return toast("This item has no file or link attached.", "err");
@@ -226,7 +237,7 @@ export async function openViewer(
       download.disabled = true;
       try {
         const link = document.createElement("a");
-        link.href = await fileBlobUrl(info.path);
+        link.href = await tracked(fileBlobUrl)(info.path);
         link.download = info.name;
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);

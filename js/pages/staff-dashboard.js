@@ -1,3 +1,4 @@
+import { showPhotoReminder } from "../shared/photo-reminder.js";
 import { mountShell } from "../shared/shell.js";
 import { fn } from "../shared/api.js";
 import { $, esc, inr, empty } from "../shared/ui.js";
@@ -86,4 +87,13 @@ $("#cls").innerHTML = classCards(
   $("#recent").innerHTML = all.length
     ? `<div class="table-wrap"><table class="t"><tbody>${all.map((x) => `<tr><td><span class="tag">${x.kind}</span></td><td>${esc(x.title)}</td><td>${x.class_no > 0 ? "Class " + x.class_no : { "-3": "Nursery", "-2": "LKG", "-1": "UKG" }[x.class_no]}</td><td>${new Date(x.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}</td><td><a class="btn ghost sm" href="${x.href}?class=${x.class_no}">Open</a></td></tr>`).join("")}</tbody></table></div>`
     : empty("fa-cloud-arrow-up", "Nothing uploaded yet.");
+}
+
+// Optional admin photo reminder, shown once on each browser.
+if (
+  document.documentElement.dataset.role === "admin" &&
+  !localStorage.getItem("bcc-admin-photo-reminder")
+) {
+  localStorage.setItem("bcc-admin-photo-reminder", "shown");
+  showPhotoReminder("admin");
 }

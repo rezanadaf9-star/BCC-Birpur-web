@@ -51,7 +51,7 @@ async function classFeatures() {
     return new Set();
   }
 }
-/** Is the signed-in student a Super 15 member? (cached 10 minutes) */
+/** Is the signed-in student a BCC 15 member? (cached 10 minutes) */
 export async function isSuper15Member() {
   const me = await getMe();
   if (!me || me.role !== "student") return false;

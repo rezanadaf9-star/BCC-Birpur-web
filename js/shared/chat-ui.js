@@ -141,7 +141,7 @@ export function wireChat(root, send) {
   box.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      go().catch(() => {});
+      btn.click();
     }
   });
   btn.addEventListener("click", () => go().catch(() => {}));

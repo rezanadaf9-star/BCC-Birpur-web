@@ -24,7 +24,7 @@ const role = document.documentElement.dataset.role,
 const { me, content } = await mountShell({
   role,
   active: "super15.html",
-  title: "Super 15 Batch",
+  title: "BCC 15 Batch",
   subtitle: "Connecting Center",
 });
 const can = (key) => isAdmin || me.teacher?.super15?.[key] === true;
@@ -53,7 +53,7 @@ async function renderMeetings(panel) {
     data = (await fn("myMeetings", { kind: "super15" })).meetings;
   } catch {}
   panel.innerHTML =
-    `<div class="card-head"><h3>Super 15 meetings</h3><a class="btn y sm" href="meetings.html">${isAdmin ? "Schedule / manage" : "All meetings"}</a></div>` +
+    `<div class="card-head"><h3>BCC 15 meetings</h3><a class="btn y sm" href="meetings.html">${isAdmin ? "Schedule / manage" : "All meetings"}</a></div>` +
     ((data || []).length
       ? data
           .map(
@@ -61,7 +61,7 @@ async function renderMeetings(panel) {
               `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:14px;background:var(--yellow-wash);margin-bottom:10px"><div><b>${esc(m.title)}</b><div style="font-size:13px;color:var(--muted)">${m.speaker ? esc(m.speaker) + " · " : ""}${m.start_at ? fmtIST(m.start_at) : ""}</div></div>${m.status === "live" ? `<button class="btn red" data-j="${m.id}"><i class="fa-solid fa-video"></i> Join live</button>` : '<span class="tag o">Not started</span>'}</div>`,
           )
           .join("")
-      : empty("fa-video", "No Super 15 meeting scheduled."));
+      : empty("fa-video", "No BCC 15 meeting scheduled."));
   panel.querySelectorAll("[data-j]").forEach(
     (b) =>
       (b.onclick = () =>
@@ -74,8 +74,8 @@ async function renderMeetings(panel) {
 }
 function renderChat(panel) {
   panel.innerHTML = chatMarkup({
-    title: "Super 15",
-    sub: "Group chat for Super 15 members",
+    title: "BCC 15",
+    sub: "Group chat for BCC 15 members",
     icon: "fa-bolt",
   });
   panel.querySelector("#chatBody").innerHTML =
@@ -203,7 +203,7 @@ async function addStudents() {
     const have = new Set(ex.map((x) => x.student_id));
     const list = st.filter((s) => !have.has(s.user_id));
     formModal({
-      title: "Add to Super 15",
+      title: "Add to BCC 15",
       intro: "Only Class 10 and Class 12 students can be added.",
       fields: [
         {
@@ -227,7 +227,7 @@ async function addStudents() {
 }
 const uploadMaterial = () =>
   formModal({
-    title: "Upload to Super 15",
+    title: "Upload to BCC 15",
     fields: [
       { id: "title", label: "Title", required: true },
       {

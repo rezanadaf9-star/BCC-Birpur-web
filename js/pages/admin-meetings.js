@@ -28,14 +28,14 @@ const classes = await activeClasses(),
   KINDS = {
     ptm: "PTM",
     motivational: "Motivational session",
-    super15: "Super 15 class",
+    super15: "BCC 15 class",
   };
 let tab = "now";
 content.innerHTML = `<section class="card"><div class="card-head"><h3>Meetings</h3><button class="btn y" id="new"><i class="fa-solid fa-plus"></i>Schedule or start a meeting</button></div>
   <div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn sm" data-t="now">Live &amp; upcoming</button><button class="btn sm ghost" data-t="old">History</button></div><div id="list">${skeleton(3)}</div></section><div id="stage"></div>`;
 const audLabel = (m) =>
   m.kind === "super15"
-    ? "Super 15 batch"
+    ? "BCC 15 batch"
     : m.audience === "all"
       ? "All classes"
       : m.audience === "students"

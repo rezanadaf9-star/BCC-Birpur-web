@@ -18,12 +18,12 @@ import { chatMarkup, drawChat, wireChat } from "../shared/chat-ui.js";
 const { me, content } = await mountShell({
   role: "student",
   active: "super15.html",
-  title: "Super 15",
+  title: "BCC 15",
   subtitle: "Connecting Center",
 });
 const ok = await isSuper15Member();
 if (!ok) {
-  content.innerHTML = `<section class="card">${empty("fa-lock", "This section is only for Super 15 batch students.")}</section>`;
+  content.innerHTML = `<section class="card">${empty("fa-lock", "This section is only for BCC 15 batch students.")}</section>`;
 } else {
   let tab = "meet";
   content.classList.add("super15-content");
@@ -67,8 +67,8 @@ if (!ok) {
     },
     async chat(box) {
       box.innerHTML = chatMarkup({
-        title: "Super 15",
-        sub: "Group chat for Super 15 members",
+        title: "BCC 15",
+        sub: "Group chat for BCC 15 members",
         icon: "fa-bolt",
       });
       box.querySelector("#chatBody").innerHTML =

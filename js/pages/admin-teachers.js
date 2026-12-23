@@ -1,3 +1,4 @@
+import { showPhotoReminder } from "../shared/photo-reminder.js";
 import { mountShell } from "../shared/shell.js";
 import { listTeachers } from "../data/people.js";
 import { admin, genPassword, activeClasses } from "../shared/api.js";
@@ -40,7 +41,7 @@ async function load() {
         .map((x) => {
           const mine = (a || []).filter((y) => y.teacher_id === x.id);
           return `<tr><td>${esc(x.full_name)}</td><td>${esc(x.login_id)}</td><td>${mine.map((y) => `<span class="tag ${y.is_class_teacher ? "y" : ""}">${y.class_no > 0 ? y.class_no : { "-3": "Nursery", "-2": "LKG", "-1": "UKG" }[y.class_no]}${y.can_declare_results ? " ✓" : ""}</span>`).join(" ") || "—"}</td>
-    <td><span class="tag ${x.is_active ? "g" : "o"}">${x.is_active ? "Active" : "Paused"}</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-c="${x.id}">Classes</button> <button class="btn ghost sm" data-s15="${x.id}">Super 15</button> <button class="btn ghost sm" data-r="${x.id}">Reset password</button> <button class="btn sm ${x.is_active ? "red" : "green"}" data-s="${x.id}">${x.is_active ? "Deactivate" : "Activate"}</button></td></tr>`;
+    <td><span class="tag ${x.is_active ? "g" : "o"}">${x.is_active ? "Active" : "Paused"}</span></td><td style="white-space:nowrap"><button class="btn ghost sm" data-c="${x.id}">Classes</button> <button class="btn ghost sm" data-s15="${x.id}">BCC 15</button> <button class="btn ghost sm" data-r="${x.id}">Reset password</button> <button class="btn sm ${x.is_active ? "red" : "green"}" data-s="${x.id}">${x.is_active ? "Deactivate" : "Activate"}</button></td></tr>`;
         })
         .join("")}</tbody></table></div>`
     : empty("fa-chalkboard-user", "No teachers yet.");
@@ -85,7 +86,7 @@ async function load() {
           ["manage_meetings", "Manage explicitly delegated meetings"],
         ];
         const dialog =
-          modal(`<h3>Super 15 permissions for ${esc(teacher.full_name)}</h3>
+          modal(`<h3>BCC 15 permissions for ${esc(teacher.full_name)}</h3>
             ${permissions.map(([key, label]) => `<p><label><input type="checkbox" data-permission="${key}" ${teacher.teacher?.super15?.[key] === true ? "checked" : ""}> ${label}</label></p>`).join("")}
             <button class="btn ghost" data-cancel>Cancel</button> <button class="btn y" data-save>Save</button>`);
         dialog.querySelector("[data-cancel]").onclick = () => dialog.remove();
@@ -193,6 +194,7 @@ $("#add").onclick = () => {
       });
       mm.remove();
       load();
+      showPhotoReminder("teacher");
       showCredentials("Teacher created", [
         ["Name", r.full_name],
         ["Login (email)", r.email],

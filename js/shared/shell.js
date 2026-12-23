@@ -11,7 +11,7 @@ import { $, esc, initials, greet, fmtDate, toast } from "./ui.js";
  * center: 'main' = the normal sidebar (flat list, no section labels)
  *         'learn' = pages inside the Learning Center (opened from the floating Learn button)
  *         'connect' = pages inside the Connecting Center (opened from the floating Connect button)
- * feature = class feature key (students). super15 = only for Super 15 members.
+ * feature = class feature key (students). super15 = only for BCC 15 members.
  */
 const N = (href, icon, label, center, extra = {}) => ({
   href,
@@ -74,8 +74,8 @@ const STUDENT_NAV = [
   N("motivational.html", "fa-lightbulb", "Motivational Sessions", "connect", {
     feature: "motivational",
   }),
-  N("super15.html", "fa-bolt", "Super 15", "connect", { super15: true }),
-  // Group Discussion is switched off for now (only Super 15 members will get a group chat later). The page + backend are untouched:
+  N("super15.html", "fa-bolt", "BCC 15", "connect", { super15: true }),
+  // Group Discussion is switched off for now (only BCC 15 members will get a group chat later). The page + backend are untouched:
   // to bring it back, add   N('discussion.html', 'fa-comments', 'Group Discussion', 'connect', { feature: 'group_discussion' })   here.
 ];
 
@@ -107,7 +107,7 @@ const ADMIN_NAV = [
   N("ai-hub.html", "fa-brain", "AI Study Hub", "learn"),
   N("meetings.html", "fa-video", "PTM & Meetings", "connect"),
   N("discussions.html", "fa-comments", "Lecture Comments", "connect"),
-  N("super15.html", "fa-bolt", "Super 15", "connect"),
+  N("super15.html", "fa-bolt", "BCC 15", "connect"),
 ];
 
 const TEACHER_ALLOWED = [

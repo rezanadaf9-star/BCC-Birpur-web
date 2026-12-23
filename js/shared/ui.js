@@ -19,6 +19,7 @@ export function toast(msg, type = "") {
   t.className = "toast " + type;
   t.textContent = msg;
   h.append(t);
+  document.dispatchEvent(new CustomEvent("bcc:toast", { detail: type }));
   setTimeout(() => t.remove(), 3800);
 }
 export function modal(html) {

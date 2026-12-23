@@ -1,3 +1,4 @@
+import { tracked } from "../shared/feedback.js";
 import * as FB from "./firebase-client.js";
 import {
   ref,
@@ -65,7 +66,7 @@ export async function photo(path) {
 const extOf = (f) =>
   (f.name.split(".").pop() || "bin").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Upload a file; returns { path, ext }. Folder example: "answer-sheets/10". */
-export async function upload(bucket, file, folder) {
+async function uploadRaw(bucket, file, folder) {
   const ext = extOf(file),
     path = `${folder}/${crypto.randomUUID()}.${ext}`;
   await uploadBytes(ref(FB.storage, `${bucket}/${path}`), file, {
@@ -78,7 +79,7 @@ export const removeFile = (bucket, path) =>
     ? deleteObject(ref(FB.storage, `${bucket}/${path}`)).catch(() => {})
     : null;
 /** Upload with a progress bar. onProgress(0..100). */
-export async function uploadWithProgress(bucket, file, folder, onProgress) {
+async function uploadWithProgressRaw(bucket, file, folder, onProgress) {
   const ext = extOf(file),
     path = `${folder}/${crypto.randomUUID()}.${ext}`;
   await new Promise((res, rej) => {
@@ -211,3 +212,7 @@ export async function readStoredFile(path, bucket = "bcc-content") {
 export async function fileBlobUrl(path, bucket = "bcc-content") {
   return URL.createObjectURL(await readStoredFile(path, bucket));
 }
+
+export const upload = tracked(uploadRaw);
+
+export const uploadWithProgress = tracked(uploadWithProgressRaw);

@@ -1,3 +1,4 @@
+import { showPhotoReminder } from "../shared/photo-reminder.js";
 import { mountShell } from "../shared/shell.js";
 import { pageStudents, countStudents } from "../data/people.js";
 import { photo, compressImage, uploadProfilePhoto } from "../core/storage.js";
@@ -204,6 +205,7 @@ $("#go").onclick = () => {
       searchCache.clear();
       load(true);
       summary();
+      showPhotoReminder("student");
       showCredentials(
         "Student admitted",
         [

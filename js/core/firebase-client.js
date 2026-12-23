@@ -1,3 +1,4 @@
+import { tracked } from "../shared/feedback.js";
 // The one place that talks to the Firebase SDK. Each signed-in account on a device lives in its own named Firebase app
 // ("slot"), so several accounts can stay signed in side by side without any token ever being copied into localStorage.
 import {
@@ -75,7 +76,7 @@ export const authReady = () =>
  *  `opts.timeout` (ms) bounds one attempt, so a stuck request can never leave a spinner running forever.
  *  The error keeps its machine-readable parts: `code`, `details`, and `noResponse` (true only when the browser got NO answer at all from the
  *  server: offline, blocked, or the connection dropped). Callers use these to tell a network problem from a server problem. */
-export async function call(name, data = {}, opts = {}) {
+async function runCall(name, data = {}, opts = {}) {
   try {
     const callable = opts.timeout
       ? httpsCallable(functions, name, { timeout: opts.timeout })
@@ -104,3 +105,6 @@ export async function call(name, data = {}, opts = {}) {
     throw err;
   }
 }
+
+const READS = /^(get|read|list|check|fetch|register|resolve)/i;
+export const call = tracked(runCall, (name) => !READS.test(name));
