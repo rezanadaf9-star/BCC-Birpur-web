@@ -27,8 +27,9 @@ try {
 if (!a || !body)
   content.innerHTML = `<section class="card">${empty("fa-book-open-reader", "This study note is not available.")}<p style="text-align:center"><a class="btn ghost" href="enotes.html">All Study Notes</a></p></section>`;
 else {
+  content.classList.add("bcc-en-reader");
   document.title = `${a.title} · BCC Study Notes`;
-  content.innerHTML = `<section class="card">${articleHtml({ ...a, blocks: body.blocks })}<p style="text-align:center"><a class="btn ghost" href="enotes.html"><i class="fa-solid fa-arrow-left"></i> All Study Notes</a></p></section>`;
+  content.innerHTML = `${articleHtml({ ...a, blocks: body.blocks })}<p style="text-align:center"><a class="btn ghost" href="enotes.html"><i class="fa-solid fa-arrow-left"></i> All Study Notes</a></p>`;
   hydrateEnoteImages(content, id, false, true);
   wireVideos(content);
 }

@@ -243,6 +243,14 @@ async function loadDashboard() {
       paint,
     );
   } catch (e) {
+    const denied = [
+      "functions/unauthenticated",
+      "functions/permission-denied",
+    ].includes(e.code);
+    if (dashboardData && !denied) {
+      toast("Could not refresh. Showing the last loaded dashboard.", "err");
+      return;
+    }
     $("#stats").innerHTML =
       `<div class="card" style="grid-column:1/-1">${empty("fa-wifi", "We could not load your dashboard. Check your connection and try again.")}<div style="text-align:center"><button class="btn" onclick="location.reload()">Try again</button></div></div>`;
     toast(e.message, "err");

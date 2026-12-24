@@ -36,9 +36,9 @@
  },
  {
   "group": "Messages",
-  "scenario": "Paused account, Auth user disabled",
-  "expected": "credentials",
-  "actual": "Incorrect Login ID or Password. Please check your credentials and try again.",
+  "scenario": "Paused account, Auth user disabled (was wrongly \"credentials\")",
+  "expected": "inactive",
+  "actual": "This account is inactive. Please contact the administrator.",
   "pass": true
  },
  {
@@ -66,49 +66,112 @@
   "group": "Messages",
   "scenario": "Browser offline",
   "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "actual": "No Sufficient Internet, Try Again....",
   "pass": true
  },
  {
   "group": "Messages",
-  "scenario": "Function unavailable (token signing)",
+  "scenario": "Function call got no reply at all (genuine connectivity failure)",
   "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "actual": "No Sufficient Internet, Try Again....",
   "pass": true
  },
  {
   "group": "Messages",
-  "scenario": "Function internal error",
-  "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "scenario": "Function unavailable (token signing) (was wrongly \"network\")",
+  "expected": "service",
+  "actual": "Sign-in is temporarily unavailable. Please try again in a few minutes. If it continues, tell the administrator.",
   "pass": true
  },
  {
   "group": "Messages",
-  "scenario": "Function deadline exceeded",
-  "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "scenario": "Function unavailable / cold start",
+  "expected": "busy",
+  "actual": "The sign-in service is busy right now. Please try again in a moment.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Transaction busy",
+  "expected": "busy",
+  "actual": "The sign-in service is busy right now. Please try again in a moment.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Account changed during sign-in",
+  "expected": "account_changed",
+  "actual": "Your account was just updated. Please sign in again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Invalid custom token",
+  "expected": "token",
+  "actual": "Your sign-in could not be completed. Please try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Expired custom token",
+  "expected": "token",
+  "actual": "Your sign-in could not be completed. Please try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "App Check / permission without a reason",
+  "expected": "verification",
+  "actual": "This browser could not be verified. Please refresh the page and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function not deployed",
+  "expected": "service",
+  "actual": "Sign-in is temporarily unavailable. Please try again in a few minutes. If it continues, tell the administrator.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function rate limit",
+  "expected": "too_many",
+  "actual": "Too many attempts. Please wait a few minutes and try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function internal error, server answered (was wrongly \"network\")",
+  "expected": "server",
+  "actual": "Something went wrong on our side while signing you in. Please try again.",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Function deadline exceeded (was wrongly \"network\")",
+  "expected": "timeout",
+  "actual": "The server took too long to answer. Please try again.",
   "pass": true
  },
  {
   "group": "Messages",
   "scenario": "fetch TypeError, no code",
   "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "actual": "No Sufficient Internet, Try Again....",
   "pass": true
  },
  {
   "group": "Messages",
-  "scenario": "Unknown error object",
-  "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "scenario": "Unknown error object (was wrongly \"network\")",
+  "expected": "unknown",
+  "actual": "Sign-in failed. Please try again.",
   "pass": true
  },
  {
   "group": "Messages",
-  "scenario": "null / undefined thrown",
-  "expected": "network",
-  "actual": "Unable to log in right now. Please check your internet connection and try again.",
+  "scenario": "null / undefined thrown (was wrongly \"network\")",
+  "expected": "unknown",
+  "actual": "Sign-in failed. Please try again.",
   "pass": true
  },
  {
@@ -122,6 +185,20 @@
   "group": "Messages",
   "scenario": "Server failures are never called a wrong password",
   "expected": "network/internal/unavailable/unknown never map to \"credentials\"",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Internet message needs real evidence",
+  "expected": "only auth/network-request-failed, a no-reply call, or a fetch TypeError",
+  "actual": "ok",
+  "pass": true
+ },
+ {
+  "group": "Messages",
+  "scenario": "Server reference id is shown only when it is 6 hex characters",
+  "expected": "ref appended for server errors; hostile ref ignored",
   "actual": "ok",
   "pass": true
  },

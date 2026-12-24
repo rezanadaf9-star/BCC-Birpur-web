@@ -1303,6 +1303,27 @@ const IST_TODAY = new Date(Date.now() + 5.5 * 3600e3)
     },
   );
   await t(
+    "Content",
+    "Notes uploads accept DOCX only, even when the browser check is bypassed",
+    "PDF, JPG and PNG refused by the server",
+    async () => {
+      for (const ext of ["pdf", "jpg", "png"])
+        await rejects(
+          C.saveContent(
+            ADM({
+              type: "notes",
+              class_no: 10,
+              subject_id: "maths",
+              title: "bypass",
+              source: "upload",
+              file_path: `notes/10/x.${ext}`,
+            }),
+          ),
+          "invalid-argument",
+        );
+    },
+  );
+  await t(
     "Meetings",
     "Create for selected students; room name hidden",
     "room stored apart; only invited student can join when live",

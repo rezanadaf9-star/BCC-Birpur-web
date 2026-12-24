@@ -122,8 +122,8 @@ const runs = (rs) =>
       if (r.script === "sub" || r.script === "sup")
         h = `<${r.script}>${h}</${r.script}>`;
       const styles = [];
-      if (hex(r.color)) styles.push("color:" + hex(r.color));
-      if (hex(r.highlight)) styles.push("background-color:" + hex(r.highlight));
+      if (hex(r.color))
+        styles.push("color:" + hex(r.color), "--dc:" + hex(r.color));
       const size = metric(r.size, 5, 120);
       if (size !== null) styles.push(`font-size:${size}pt`);
       if (
@@ -188,14 +188,12 @@ export function renderBlocks(blocks, resolveImage = null) {
                 `<tr>${row.cells
                   .map((c) => {
                     const tag = row.header ? "th" : "td";
-                    const fill = hex(c.fill);
                     const align = {
                       top: "top",
                       center: "middle",
                       bottom: "bottom",
                     }[c.valign];
                     const styles = [
-                      ...(fill ? ["background-color:" + fill] : []),
                       ...(align ? ["vertical-align:" + align] : []),
                     ];
                     return `<${tag} colspan="${Math.trunc(metric(c.colspan, 1, 24) || 1)}" rowspan="${Math.trunc(metric(c.rowspan, 1, 120) || 1)}"${attrs(styles)}>${renderBlocks(c.blocks, resolveImage)}</${tag}>`;

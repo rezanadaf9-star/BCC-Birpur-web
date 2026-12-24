@@ -48,7 +48,7 @@ const items = new Map();
 content.addEventListener("click", (event) => {
   const button = event.target.closest("[data-material]");
   const item = button && items.get(button.dataset.material);
-  if (item) openViewer(item);
+  if (item) openViewer(item, { bare: true });
 });
 const names = new Map();
 subjects

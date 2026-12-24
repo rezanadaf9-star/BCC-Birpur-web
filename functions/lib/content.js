@@ -31,6 +31,8 @@ const TYPES = ["lectures", "notes", "homework"];
 const FILE_EXT = ["pdf", "jpg", "jpeg", "png", "docx"],
   MAX_WORD_BYTES = 6 * 1024 * 1024,
   MAX_BYTES = 15 * 1024 * 1024;
+const DOCX_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 function validShare(provider, link) {
   try {
     const url = new URL(link);
@@ -72,6 +74,8 @@ async function checkFile(path, type, classNo) {
   )
     throw bad("Invalid file.");
   const ext = path.split(".").pop().toLowerCase();
+  if (type === "notes" && ext !== "docx")
+    throw bad("Notes must be a Word (.docx) file.");
   if (!FILE_EXT.includes(ext))
     throw bad("Files must be PDF, JPG, PNG or DOCX.");
   const f = bucket().file(`bcc-content/${path}`);
@@ -86,6 +90,8 @@ async function checkFile(path, type, classNo) {
         : "Files may be up to 15 MB.",
     );
   }
+  if (type === "notes" && m.contentType !== DOCX_TYPE)
+    throw bad("The file content does not match its type.");
   if (ext !== "docx" && !(await validUpload(f, m, ext)))
     throw bad("The file content does not match its type.");
   if (ext === "docx") {
@@ -189,7 +195,9 @@ exports.saveContent = onCall(callOpts, async (request) => {
   } else {
     if (!["upload", "gdrive", "onedrive"].includes(src))
       throw bad(
-        "Upload a PDF, JPG, PNG or DOCX file, or paste a Google Drive / OneDrive share link.",
+        type === "notes"
+          ? "Upload a DOCX file, or paste a Google Drive / OneDrive share link."
+          : "Upload a PDF, JPG, PNG or DOCX file, or paste a Google Drive / OneDrive share link.",
       );
     if (src === "upload") {
       const f = await checkFile(b.file_path, type, classNo);

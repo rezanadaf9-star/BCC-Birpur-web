@@ -1137,9 +1137,17 @@ table.t tr:hover td {
   color: inherit;
 }
 
-.acct-row:hover,
-.acct-link:hover {
-  background: var(--grey-100);
+.acct-row,
+.acct-link {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* hover only with a mouse, so a tap leaves no pressed shade behind */
+@media (hover: hover) {
+  .acct-row:hover,
+  .acct-link:hover {
+    background: var(--grey-100);
+  }
 }
 
 .acct-meta {
@@ -1284,6 +1292,28 @@ table.t tr:hover td {
   background: #fff;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
   max-width: none;
+}
+
+/* notes and homework: no toolbar, pinch zoom handled in viewer.js */
+.vw-bare .vw-img,
+.vw-bare .vw-pdf {
+  display: block;
+  min-width: 0;
+  touch-action: pan-x pan-y;
+}
+
+.vw-bare .vw-img img {
+  display: block;
+  width: calc(100% * var(--vw-zoom, 1));
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0 auto;
+}
+
+.vw-bare .vw-pdf canvas {
+  display: block;
+  margin: 0 auto 12px;
 }
 
 .vw-load,

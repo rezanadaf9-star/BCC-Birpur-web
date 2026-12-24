@@ -102,6 +102,14 @@ const newAttemptId = () => {
   return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 };
 
+/** A network failure while the device is online means one server could not be reached; say which step, so it can be traced. */
+const atStep = (e, step) => {
+  const err = toLoginError(e);
+  if (err.kind === "network" && globalThis.navigator?.onLine !== false)
+    err.message = `Could not reach the sign-in server (step ${step} of 3). Turn off VPN, ad blocker or Private DNS, or try mobile data.`;
+  return err;
+};
+
 /**
  * Sign in, then confirm the account really belongs to the portal the person used.
  * Every failure is thrown as a LoginError whose message is safe to show as it is (see login-errors.js):
@@ -151,10 +159,11 @@ export async function login(portal, identifier, password) {
     );
   } catch (e) {
     await abort();
-    throw toLoginError(e); // wrong password, paused account, too many attempts, offline... each gets its own message
+    throw atStep(e, 1); // wrong password, paused account, too many attempts, offline... each gets its own message
   }
   // The server verifies the portal and active account, then returns the verified profile.
-  let reg, me;
+  let reg, me,
+    step = 2;
   try {
     reg = await withRetry(
       async (attempt, remaining) => {
@@ -200,6 +209,7 @@ export async function login(portal, identifier, password) {
     )
       throw new LoginError("server"); // a reply we cannot use is a server problem, never an Internet problem
     me = shape(FB.auth.currentUser.uid, reg.profile);
+    step = 3;
     await withRetry(
       () =>
         bounded(
@@ -215,7 +225,7 @@ export async function login(portal, identifier, password) {
       throw new LoginError("token");
   } catch (e) {
     await abort();
-    throw toLoginError(e);
+    throw atStep(e, step);
   }
   // the same person signing in again on this device replaces their old slot
   const dup = accounts().find((a) => a.id === me.id);

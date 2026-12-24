@@ -100,6 +100,13 @@
     ],
     "rewrites": [
       {
+        "source": "/registerSession",
+        "function": {
+          "functionId": "registerSession",
+          "region": "asia-south1"
+        }
+      },
+      {
         "source": "/api/public-results",
         "function": {
           "functionId": "publicResults",

@@ -81,7 +81,20 @@ async function runCall(name, data = {}, opts = {}) {
     const callable = opts.timeout
       ? httpsCallable(functions, name, { timeout: opts.timeout })
       : httpsCallable(functions, name);
-    return (await callable(data)).data;
+    try {
+      return (await callable(data)).data;
+    } catch (e) {
+      // Some phones or networks cannot reach cloudfunctions.net. Sign-in retries once through this website's own address
+      // (Hosting rewrite). Safe to repeat: registerSession is keyed by attemptId.
+      if (name !== "registerSession" || e?.message !== "internal" || e.details)
+        throw e;
+      try {
+        const sameSite = getFunctions(app, location.origin);
+        return (await httpsCallable(sameSite, name, opts)(data)).data;
+      } catch (again) {
+        throw again?.details ? again : e;
+      }
+    }
   } catch (e) {
     // The Functions SDK reports "no answer from the server" (offline, CORS block, dropped connection) as code internal with the lowercase message "internal".
     // A real server-side failure carries the server's own text (uppercase INTERNAL, or our message with a reference id).

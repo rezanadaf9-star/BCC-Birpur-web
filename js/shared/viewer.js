@@ -127,10 +127,68 @@ const loadPdf = () =>
     document.head.append(s);
   }));
 
-/** Full-screen viewer for lectures, notes and homework. Esc or the Back button closes it. */
+/** Two-finger (or Ctrl + wheel) zoom from 1x to 4x. One finger keeps scrolling in both directions. */
+function pinchZoom(box) {
+  let zoom = 1,
+    start = null;
+  const gap = ([a, b]) =>
+    Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  // keep the point under the fingers in place while the content grows
+  const zoomTo = (value, clientX, clientY) => {
+    const next = Math.min(4, Math.max(1, value));
+    const rect = box.getBoundingClientRect();
+    const x = clientX - rect.left,
+      y = clientY - rect.top;
+    const ratio = next / zoom;
+    const left = (box.scrollLeft + x) * ratio - x,
+      top = (box.scrollTop + y) * ratio - y;
+    zoom = next;
+    box.style.setProperty("--vw-zoom", zoom);
+    box.scrollLeft = left;
+    box.scrollTop = top;
+  };
+  box.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 2) start = { gap: gap(e.touches), zoom };
+    },
+    { passive: true },
+  );
+  box.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!start || e.touches.length !== 2) return;
+      e.preventDefault();
+      const [a, b] = e.touches;
+      zoomTo(
+        (start.zoom * gap(e.touches)) / start.gap,
+        (a.clientX + b.clientX) / 2,
+        (a.clientY + b.clientY) / 2,
+      );
+    },
+    { passive: false },
+  );
+  ["touchend", "touchcancel"].forEach((name) =>
+    box.addEventListener(name, (e) => {
+      if (e.touches.length < 2) start = null;
+    }),
+  );
+  box.addEventListener(
+    "wheel",
+    (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoomTo(zoom - e.deltaY * 0.01, e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
+}
+
+/** Full-screen viewer for lectures, notes and homework. Esc or the Back button closes it.
+ *  `bare` (notes and homework) has no toolbar: the file sits directly under the global header. */
 export async function openViewer(
   item,
-  { allowDownload = true, storageBucket } = {},
+  { allowDownload = true, storageBucket, bare = false } = {},
 ) {
   // Student portal: keep the tapped button busy while the file is being fetched.
   const opener = document.activeElement?.closest?.("button.btn, a.btn");
@@ -147,7 +205,7 @@ export async function openViewer(
   if (info.kind === "none")
     return toast("This item has no file or link attached.", "err");
   const el = document.createElement("div");
-  el.className = "vw";
+  el.className = bare ? "vw vw-bare" : "vw";
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
   const dl =
@@ -158,10 +216,14 @@ export async function openViewer(
     ${info.kind === "image" ? '<button data-z="-" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus"></i></button><button data-z="+" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus"></i></button>' : ""}${info.kind === "pdf" ? '<button data-p="-" aria-label="Zoom out"><i class="fa-solid fa-magnifying-glass-minus"></i></button><span class="vw-pg" id="vwpg"></span><button data-p="+" aria-label="Zoom in"><i class="fa-solid fa-magnifying-glass-plus"></i></button>' : ""}
     ${dl ? `<a href="${esc(info.dl || info.url)}" download="${esc(info.name || "")}" target="_blank" rel="noopener" aria-label="Download"><i class="fa-solid fa-download"></i></a>` : ""}${navigator.share && info.open ? '<button data-sh aria-label="Share"><i class="fa-solid fa-share-nodes"></i></button>' : ""}
     ${info.kind === "docx" && allowDownload ? '<button type="button" data-word-download aria-label="Download Word file"><i class="fa-solid fa-download"></i></button>' : ""}${info.open || info.url ? `<a href="${esc(info.open || info.url)}" target="_blank" rel="noopener" aria-label="Open in new tab"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ""}<button data-fs aria-label="Full screen"><i class="fa-solid fa-expand"></i></button><button data-x aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div></div><div class="vw-body" id="vwb"></div>`;
+  if (bare) {
+    el.querySelector(".vw-bar").remove();
+    el.setAttribute("aria-label", item.title || "Document");
+  }
   document.body.append(el);
   // Student portal: open below the global header and beside the sidebar, so both stay usable.
   const topbar =
-    document.documentElement.dataset.role === "student" &&
+    (bare || document.documentElement.dataset.role === "student") &&
     document.querySelector(".app .topbar");
   const place = () => {
     if (!topbar) return;
@@ -187,15 +249,16 @@ export async function openViewer(
   document.addEventListener("keydown", key);
   history.pushState({ vw: 1 }, "");
   window.addEventListener("popstate", close, { once: true });
-  el.querySelector("[data-x]").onclick = () => {
+  el.querySelector("[data-x]")?.addEventListener("click", () => {
     window.removeEventListener("popstate", close);
     history.back();
     close();
-  };
-  el.querySelector("[data-fs]").onclick = () =>
+  });
+  el.querySelector("[data-fs]")?.addEventListener("click", () =>
     document.fullscreenElement
       ? document.exitFullscreen()
-      : el.requestFullscreen?.();
+      : el.requestFullscreen?.(),
+  );
   el.querySelector("[data-sh]")?.addEventListener("click", () =>
     navigator.share({ title: item.title, url: info.open }).catch(() => {}),
   );
@@ -218,17 +281,18 @@ export async function openViewer(
     el.querySelectorAll("[data-z]").forEach(
       (b) => (b.onclick = () => set(z + (b.dataset.z === "+" ? 0.5 : -0.5))),
     );
-    img.ondblclick = () => set(z === 1 ? 2 : 1);
+    if (!bare) img.ondblclick = () => set(z === 1 ? 2 : 1);
     body.addEventListener(
       "wheel",
       (e) => {
-        if (e.ctrlKey) {
+        if (e.ctrlKey && !bare) {
           e.preventDefault();
           set(z + (e.deltaY < 0 ? 0.25 : -0.25));
         }
       },
       { passive: false },
     );
+    if (bare) pinchZoom(body.querySelector(".vw-img"));
   } else if (info.kind === "docx") {
     body.classList.add("vw-word");
     body.textContent = "Loading Word document…";
@@ -294,12 +358,13 @@ export async function openViewer(
       const lib = await loadPdf();
       pdf = await lib.getDocument({ url: info.url, isEvalSupported: false })
         .promise;
-      el.querySelector("#vwpg").textContent =
-        `${pdf.numPages} page${pdf.numPages > 1 ? "s" : ""}`;
+      const pages = el.querySelector("#vwpg");
+      if (pages)
+        pages.textContent = `${pdf.numPages} page${pdf.numPages > 1 ? "s" : ""}`;
       const draw = async () => {
         wrap.innerHTML = "";
         const w = Math.min(wrap.clientWidth - 24, 1100) * scale,
-          dpr = Math.min(devicePixelRatio || 1, 2);
+          dpr = Math.min(devicePixelRatio || 1, bare ? 3 : 2);
         for (let i = 1; i <= pdf.numPages; i++) {
           const page = await pdf.getPage(i),
             vp0 = page.getViewport({ scale: 1 }),
@@ -307,8 +372,10 @@ export async function openViewer(
           const c = document.createElement("canvas");
           c.width = vp.width * dpr;
           c.height = vp.height * dpr;
-          c.style.width = vp.width + "px";
-          c.style.height = vp.height + "px";
+          c.style.width = bare
+            ? `calc(${vp.width}px * var(--vw-zoom, 1))`
+            : vp.width + "px";
+          c.style.height = bare ? "auto" : vp.height + "px";
           wrap.append(c);
           await page.render({
             canvasContext: c.getContext("2d"),
@@ -326,6 +393,7 @@ export async function openViewer(
             draw();
           }),
       );
+      if (bare) pinchZoom(wrap);
       await draw();
     } catch {
       body.innerHTML = `<iframe src="${esc(info.url)}"></iframe>`;

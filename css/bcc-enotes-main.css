@@ -631,3 +631,13 @@ a.pq-card:hover .pq-cta i {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Editor dialog: wide enough for its fields, never scrolls sideways; all actions share one row. */
+.modal:has(.bcc-en-editor) { max-width: min(900px, 100%); overflow-x: hidden; }
+.bcc-en-editor, .bcc-en-editor * { box-sizing: border-box; }
+.bcc-en-editor .grid > label, .bcc-en-editor .blk { min-width: 0; }
+.bcc-en-editor .input { width: 100%; max-width: 100%; }
+.bcc-en-editor .blk-head { flex-wrap: wrap; }
+.bcc-en-editor .blk-head select.input { width: auto; }
+.en-actions { position: sticky; bottom: -24px; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: -24px; padding: 12px 0; background: var(--card); }
+@media (max-width: 600px) { .bcc-en-editor .grid { grid-template-columns: 1fr; } }

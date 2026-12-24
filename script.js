@@ -127,6 +127,10 @@ const loginMessage = document.getElementById("loginMessage");
 const loginCard = document.querySelector(".login-card");
 const loginStyleToggle = document.getElementById("loginStyleToggle");
 
+// the glass card says "Login →" as in its design; the solid card keeps "Continue"
+const loginLabel = () =>
+  loginCard.classList.contains("solid-mode") ? "Continue" : "Login →";
+
 /* Toggle the login card between the original liquid-glass style and
    the solid BCC theme. This affects only the login card. */
 loginStyleToggle?.addEventListener("click", (event) => {
@@ -143,6 +147,9 @@ loginStyleToggle?.addEventListener("click", (event) => {
     "title",
     solid ? "Switch to liquid glass" : "Switch to solid card",
   );
+  const button = document.getElementById("loginButton");
+  if (!button.disabled)
+    button.querySelector(".button-text").textContent = loginLabel();
 });
 
 /* =========================================================
@@ -362,7 +369,7 @@ loginForm.addEventListener("submit", function (event) {
     loginButton.classList.remove("loading");
     loginButton.disabled = false;
     loginButton.removeAttribute("aria-busy");
-    loginButton.querySelector(".button-text").textContent = "Continue";
+    loginButton.querySelector(".button-text").textContent = loginLabel();
   };
   var settled = false;
   // Last-resort watchdog: the sign-in code has its own time limits (about a minute at most); this only guarantees the button comes back.
@@ -466,7 +473,7 @@ window.addEventListener("pageshow", (event) => {
   loginButton.classList.remove("loading");
   loginButton.disabled = false;
   loginButton.removeAttribute("aria-busy");
-  loginButton.querySelector(".button-text").textContent = "Continue";
+  loginButton.querySelector(".button-text").textContent = loginLabel();
   loginMessage.textContent = "";
 });
 

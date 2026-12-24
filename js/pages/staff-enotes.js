@@ -101,14 +101,13 @@ if (!classNo) {
       blocks = body ? body.blocks : [];
     }
     const m =
-      modal(`<div class="bcc-en-editor" style="width:min(860px,94vw)"><h3 style="margin-top:0">${row ? "Edit eNote" : "New eNote"}</h3>
+      modal(`<div class="bcc-en-editor"><h3 style="margin-top:0">${row ? "Edit eNote" : "New eNote"}</h3>
           <div class="grid grid-cols-2" style="gap:10px"><label>Subject<select id="fs" class="input">${subs.map((s) => `<option value="${s.id}" ${row && row.subject_id === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
           <label>Who can read it<select id="fv" class="input"><option value="draft">Draft (only staff)</option><option value="students">Students of this class</option><option value="public">Public (anyone, no login)</option></select></label>
           <label>Title<input id="ft" class="input" maxlength="160" value="${esc(row ? row.title : "")}"></label><label>Chapter / topic<input id="fc" class="input" maxlength="120" value="${esc(row ? row.chapter || "" : "")}"></label></div>
           <label>Short introduction<input id="fi" class="input" maxlength="600" value="${esc(row ? row.intro || "" : "")}"></label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><label class="btn ghost sm" style="cursor:pointer"><i class="fa-solid fa-file-word"></i> Import .docx<input id="fd" type="file" accept=".docx" hidden></label><button class="btn ghost sm" id="fp" type="button"><i class="fa-solid fa-eye"></i> Preview</button><span id="fsrc" style="font-size:12px;color:var(--muted);align-self:center">${source ? "Source: " + esc(source.name) : ""}</span></div>
           <div id="fb"></div><div id="fpv" hidden></div>
-          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="fx" type="button">Cancel</button><button class="btn" id="fsv" type="button">Save</button></div></div>`);
+          <div class="en-actions"><label class="btn ghost sm" style="cursor:pointer"><i class="fa-solid fa-file-word"></i> Import .docx<input id="fd" type="file" accept=".docx" hidden></label><button class="btn ghost sm" id="fp" type="button"><i class="fa-solid fa-eye"></i> Preview</button><span id="fsrc" style="font-size:12px;color:var(--muted);align-self:center">${source ? "Source: " + esc(source.name) : ""}</span><span style="flex:1"></span><button class="btn ghost" id="fx" type="button">Cancel</button><button class="btn" id="fsv" type="button">Save</button></div></div>`);
     m.addEventListener(
       "click",
       (e) => {

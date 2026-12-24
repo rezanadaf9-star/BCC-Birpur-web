@@ -7,16 +7,22 @@
   --line: #c9cfdf;
   isolation: isolate;
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.88);
-  border: 1.5px solid #e3c62f;
+  background: linear-gradient(135deg, rgba(255,255,255,0.62), rgba(255,255,255,0.42), rgba(255,255,255,0.55));
+  border: 1px solid rgba(255, 255, 255, 0.705);
   box-shadow:
-    0 28px 64px rgba(10, 20, 55, 0.34),
-    0 6px 18px rgba(10, 20, 55, 0.18),
-    inset 0 1px 0 #fff;
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
+    0 30px 80px rgba(0, 0, 0, 0.48),
+    0 0 55px rgba(27, 20, 100, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  -webkit-backdrop-filter: blur(25px) saturate(145%);
+  backdrop-filter: blur(25px) saturate(145%);
 }
-#loginModal .login-card:not(.solid-mode) .glass-shine { display: none; }
+#loginModal .login-card:not(.solid-mode):hover {
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.48),
+    inset 0 0 18px rgba(255, 255, 255, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
 #loginModal .login-card:not(.solid-mode)::after { background: rgba(18, 32, 77, 0.35); box-shadow: none; }
 #loginModal .login-card:not(.solid-mode) * { text-shadow: none; }
 
@@ -26,7 +32,7 @@
   position: absolute;
   z-index: -1;
   inset: -40px -40px -9px;
-  background: rgba(255, 232, 64, 0.62);
+  background: rgba(255, 232, 64, 0.28);
   border-bottom: 1px solid rgba(196, 160, 0, 0.35);
 }
 #loginModal .login-card:not(.solid-mode) .login-icon {

@@ -119,12 +119,12 @@ async function lectureHub(content, classNo) {
   }
   const open = (href, yellow = false) =>
     `<a class="btn ${yellow ? "y " : ""}hub-action" href="${href}">Open</a>`;
-  content.innerHTML = `<div class="hub-grid lecture-hub">
+  content.innerHTML = `<section class="card"><div class="card-head"><h3>Today's Lectures</h3></div><div id="todayLectures">${skeleton(1)}</div></section>
+    <div class="hub-grid lecture-hub">
         ${hubCard({ badge: "STATUS", icon: "fa-video", kicker: "Live class", title: "Live Lectures", action: open("?view=live") })}
         ${hubCard({ tone: "rec", badge: "RECORDED", icon: "fa-film", kicker: "Lecture library", title: "Recorded Lectures", action: open("?view=recorded", true) })}
         ${hubCard({ tone: "sav", badge: "SAVED", icon: "fa-bookmark", kicker: "My library", title: "Saved Lectures", action: open("?view=saved") })}
     </div>
-    <section class="card"><div class="card-head"><h3>Today's Lectures</h3></div><div id="todayLectures">${skeleton(1)}</div></section>
     <section class="card"><div class="card-head"><h3>Upcoming Lectures</h3></div><div id="upcomingLectures">${skeleton(1)}</div></section>`;
 
   const liveCard = content.querySelector(".lecture-hub .hub-card");

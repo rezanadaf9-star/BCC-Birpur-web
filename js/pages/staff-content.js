@@ -129,7 +129,7 @@ else {
             const r = data.find((x) => x.id === b.dataset.o);
             if (type === "lectures")
               location.href = `lectures.html?lecture=${encodeURIComponent(r.id)}`;
-            else openViewer(r);
+            else openViewer(r, { bare: true });
           }),
       );
       $$("[data-d]").forEach(
@@ -250,7 +250,8 @@ else {
                   id: "file",
                   label: "Replace the file (optional)",
                   type: "file",
-                  accept: ".pdf,.jpg,.jpeg,.png,.docx",
+                  accept:
+                    type === "notes" ? ".docx" : ".pdf,.jpg,.jpeg,.png,.docx",
                 },
               ]
             : []),
@@ -267,6 +268,8 @@ else {
             link_url: v.lk,
           };
           if (v.file) {
+            if (type === "notes" && !/\.docx$/i.test(v.file.name))
+              throw new Error("Notes must be a Word (.docx) file.");
             const err = mm.querySelector(".ferr");
             err.style.color = "var(--navy)";
             const up = await uploadWithProgress(
@@ -300,7 +303,12 @@ else {
               ["onedrive", "OneDrive link"],
             ]
           : [
-              ["upload", "Upload a file (PDF, JPG, PNG, DOCX)"],
+              [
+                "upload",
+                type === "notes"
+                  ? "Upload a Word file (DOCX)"
+                  : "Upload a file (PDF, JPG, PNG, DOCX)",
+              ],
               ["gdrive", "Google Drive link"],
               ["onedrive", "OneDrive link"],
             ];
@@ -346,9 +354,12 @@ else {
         },
         {
           id: "file",
-          label: "File (DOCX up to 6 MB, PDF/JPG/PNG up to 15 MB)",
+          label:
+            type === "notes"
+              ? "Word file (DOCX up to 6 MB)"
+              : "File (DOCX up to 6 MB, PDF/JPG/PNG up to 15 MB)",
           type: "file",
-          accept: ".pdf,.jpg,.jpeg,.png,.docx",
+          accept: type === "notes" ? ".docx" : ".pdf,.jpg,.jpeg,.png,.docx",
         },
         ...(type === "lectures"
           ? [{ id: "dl", label: "Students may download", type: "checkbox" }]
@@ -387,6 +398,8 @@ else {
           if (s === "upload") {
             if (!v.file) throw new Error("Choose a file to upload.");
             const ext = (v.file.name.split(".").pop() || "").toLowerCase();
+            if (type === "notes" && ext !== "docx")
+              throw new Error("Notes must be a Word (.docx) file.");
             if (!["pdf", "jpg", "jpeg", "png", "docx"].includes(ext))
               throw new Error("Files must be PDF, JPG, PNG or DOCX.");
             if (ext === "docx" && v.file.size > 6 * 1024 * 1024)
