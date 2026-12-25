@@ -194,6 +194,14 @@ export async function mountShell({ role, active, title, subtitle = "" }) {
       href: `${ROOT}css/portal-theme.css`,
     }),
   );
+  // The phone and tablet layouts are for the student panel only.
+  if (role === "student")
+    document.head.append(
+      Object.assign(document.createElement("link"), {
+        rel: "stylesheet",
+        href: `${ROOT}css/mobile-fit.css`,
+      }),
+    );
   document.body.innerHTML = `
   <div class="app">
     <div class="nav-scrim" id="navScrim"></div>

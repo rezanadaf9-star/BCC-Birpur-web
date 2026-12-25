@@ -74,7 +74,8 @@
     <meta charset="utf-8" />
     <script id="bcc-prepaint" src="js/prepaint.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#fff000" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
 
     <!-- BCC Birpur -->
 
@@ -735,8 +736,6 @@
       <div class="login-modal-position" id="loginModalPosition" tabindex="-1">
         <section aria-label="BCC Login" class="login-section">
           <div class="login-card solid-mode">
-            <!-- Glass shine -->
-            <div class="glass-shine"></div>
             <!-- =================================================
                      CARD HEADER
                      ================================================= -->
@@ -745,9 +744,9 @@
                 type="button"
                 class="login-style-toggle"
                 id="loginStyleToggle"
-                aria-label="Switch to liquid glass login card"
-                aria-pressed="true"
-                title="Switch to liquid glass"
+                aria-label="Switch to glass card"
+                aria-pressed="false"
+                title="Switch to glass card"
               >
                 <i class="fa-solid fa-glasses"></i>
               </button>

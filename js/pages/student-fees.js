@@ -37,7 +37,7 @@ const billed = (inv || []).reduce(
   ),
   paid = (inv || []).reduce((t, i) => t + Number(i.paid || 0), 0);
 const months = [...new Set((inv || []).map((i) => i.period))];
-content.innerHTML = `<section class="grid grid-cols-3"><div class="card stat"><div class="ico"><i class="fa-solid fa-receipt"></i></div><div><b>${inr(billed)}</b><span>Total fees</span></div></div><div class="card stat"><div class="ico g"><i class="fa-solid fa-circle-check"></i></div><div><b>${inr(paid)}</b><span>Paid</span></div></div><div class="card stat"><div class="ico r"><i class="fa-solid fa-hourglass-half"></i></div><div><b>${inr(billed - paid)}</b><span>Remaining balance</span></div></div></section>
+content.innerHTML = `<section class="grid grid-cols-3 fee-summary"><div class="card stat"><div class="ico"><i class="fa-solid fa-receipt"></i></div><div><b>${inr(billed)}</b><span>Total fees</span></div></div><div class="card stat"><div class="ico g"><i class="fa-solid fa-circle-check"></i></div><div><b>${inr(paid)}</b><span>Paid</span></div></div><div class="card stat"><div class="ico r"><i class="fa-solid fa-hourglass-half"></i></div><div><b>${inr(billed - paid)}</b><span>Remaining balance</span></div></div></section>
   ${st?.payment_note ? `<div class="card" style="background:var(--yellow);color:var(--navy)"><b>${esc(st.payment_note)}</b></div>` : ""}
   <section class="card"><div class="card-head"><h3>Month-wise dues</h3></div>${
     months.length

@@ -583,3 +583,12 @@ document.addEventListener("fullscreenchange", () => {
     screen.orientation?.lock?.("landscape").catch(() => {});
   else screen.orientation?.unlock?.();
 });
+
+// Ask the browser to use the camera-cutout area while the player is full screen.
+document.addEventListener("fullscreenchange", () => {
+  const viewport = document.querySelector('meta[name="viewport"]');
+  const base = viewport.content.replace(", viewport-fit=cover", "");
+  viewport.content = document.fullscreenElement
+    ? `${base}, viewport-fit=cover`
+    : base;
+});

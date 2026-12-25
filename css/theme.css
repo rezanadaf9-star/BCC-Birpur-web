@@ -90,3 +90,8 @@
   --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
+
+/* No translucent tap flash on touch screens. */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}

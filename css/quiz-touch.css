@@ -18,7 +18,8 @@ html.qt-on body {
   left: 0;
   transform-origin: 0 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--side);
+  --side-extra: 0px;
+  grid-template-columns: minmax(0, 1fr) calc(var(--side) + var(--side-extra));
   grid-template-rows: auto minmax(0, 1fr);
   background: var(--yellow-soft, #fff8a8);
   color: var(--deep);
@@ -483,5 +484,23 @@ html.qt-on body {
   }
   .qt-legend {
     font-size: 12px;
+  }
+}
+
+/* Phones in landscape: room below the bottom row and slightly wider buttons.
+   The side column grows by --side-extra and the question column takes the rest. */
+@media (orientation: landscape) and (max-height: 599px) {
+  .qt {
+    --side-extra: 14px;
+  }
+  .qt-main,
+  .qt-foot {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  .qt-nav button {
+    padding: 0 24px;
+  }
+  .qt-actions .qt-full {
+    width: 52px;
   }
 }

@@ -127,29 +127,18 @@ const loginMessage = document.getElementById("loginMessage");
 const loginCard = document.querySelector(".login-card");
 const loginStyleToggle = document.getElementById("loginStyleToggle");
 
-// the glass card says "Login →" as in its design; the solid card keeps "Continue"
-const loginLabel = () =>
-  loginCard.classList.contains("solid-mode") ? "Continue" : "Login →";
+const loginLabel = () => "Continue";
 
-/* Toggle the login card between the original liquid-glass style and
-   the solid BCC theme. This affects only the login card. */
+/* Switch between the solid card and its glass version. */
 loginStyleToggle?.addEventListener("click", (event) => {
   event.preventDefault();
   event.stopPropagation();
 
-  const solid = loginCard.classList.toggle("solid-mode");
-  loginStyleToggle.setAttribute("aria-pressed", String(solid));
-  loginStyleToggle.setAttribute(
-    "aria-label",
-    solid ? "Switch to liquid glass login card" : "Switch to solid login card",
-  );
-  loginStyleToggle.setAttribute(
-    "title",
-    solid ? "Switch to liquid glass" : "Switch to solid card",
-  );
-  const button = document.getElementById("loginButton");
-  if (!button.disabled)
-    button.querySelector(".button-text").textContent = loginLabel();
+  const glass = loginCard.classList.toggle("glass");
+  const label = glass ? "Switch to solid card" : "Switch to glass card";
+  loginStyleToggle.setAttribute("aria-pressed", String(glass));
+  loginStyleToggle.setAttribute("aria-label", label);
+  loginStyleToggle.setAttribute("title", label);
 });
 
 /* =========================================================

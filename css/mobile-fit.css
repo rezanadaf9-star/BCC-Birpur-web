@@ -1,0 +1,80 @@
+/* Phone and tablet layouts for the student panel only (shell.js loads it for students). */
+@media (max-width:860px){
+ .notices-reference .notice-switcher{flex-wrap:nowrap;gap:8px;margin:0 0 10px}
+ .notices-reference .notice-switcher .btn{flex:1 1 0;min-width:0;padding:10px 8px;font-size:14px;border-radius:12px}
+ .notices-reference .notice-switcher+*,.notices-reference .notice-switcher+*>:first-child{margin-top:0;padding-top:0}
+ .app .sidebar{width:236px;padding-inline:5px}
+ .app .sidebar .motivation{margin-inline:0;padding-inline:8px}
+ .app .sidebar nav a{padding-inline:11px}
+ html body #quick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body #quick>*{min-width:0;margin:0}
+ html body .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body .detail-grid>*{min-width:0;overflow-wrap:anywhere}
+ html body .profile-top{flex-wrap:nowrap!important;gap:14px!important}
+ html body .profile-top>:first-child{width:92px!important;height:92px!important;flex:none}
+ html body .profile-top>div{min-width:0}
+ html body .profile-top h2{font-size:20px}
+ html body .timetable-reference .student-card{display:flex;flex-direction:row;align-items:center;gap:22px;padding:18px;text-align:left}
+ html body .timetable-reference .student-card>:first-child{width:104px;height:104px;margin:0;flex:none;border-radius:50%;object-fit:cover}
+ html body .timetable-reference .student-card h2{font-size:19px;margin:0 0 4px}
+ html body .attendance-reference .attendance-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:10px;padding:18px 10px}
+ html body .attendance-reference .attendance-card .student-info{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;margin:0}
+ html body .attendance-reference .attendance-card .student-info>:first-child{width:96px;height:96px}
+ html body .attendance-reference .attendance-card h2{font-size:18px}
+ html body .attendance-reference .attendance-percentage{margin:0;text-align:center}
+ html body .attendance-reference .attendance-percentage .circle{width:110px;height:110px;margin-inline:auto}
+ html body .attendance-reference .attendance-percentage .circle h2{font-size:22px}
+ html body .attendance-reference .summary-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body .attendance-reference .summary-card{margin:0;min-width:0}
+ html body .answer-sheet-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body .answer-sheet-grid .answer-card{min-width:0;padding:10px;font-size:12px;overflow-wrap:anywhere}
+ html body .answer-card .subject-icon{display:none}
+ html body .answer-card h3{font-size:14px}
+ html body .answer-card .view-btn{font-size:11px;padding:8px 4px;width:100%}
+ html body .alumni-page .alumni-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body .alumni-page .alumni-card{min-width:0}
+ html body .alumni-page .alumni-card .photo-wrap{height:160px}
+ html body .alumni-page .alumni-card .card-body{padding:10px}
+ html body .alumni-page .alumni-card h3{font-size:14px;overflow-wrap:anywhere}
+ html body .alumni-page .career-row{flex-wrap:wrap;font-size:9px;letter-spacing:0;gap:4px}
+ html body .alumni-page .speciality{padding:6px;gap:6px}
+ html body .alumni-page .speciality-icon{display:none}
+ html body .alumni-page .speciality strong{font-size:11px}
+ html body .alumni-page .achievement-medal{transform:scale(.6);transform-origin:bottom right}
+ html body .alumni-page .story-btn{font-size:11px;padding:8px}
+ html body .alumni-page .alumni-intro{display:grid;grid-template-columns:2fr 1fr;align-items:center;gap:6px;padding:16px 10px;text-align:left;min-height:0}
+ html body .alumni-page .intro-copy{min-width:0}
+ html body .alumni-page .intro-copy h2{font-size:19px;line-height:1.25}
+ html body .alumni-page .intro-copy p{font-size:11px;line-height:1.5}
+ html body .alumni-page .intro-orbit{width:260px;height:220px;margin:0;zoom:.42;justify-self:center}
+ html body .lecture-hub,html body .fee-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;gap:8px}
+ html body .lecture-hub>*,html body .fee-summary>*{min-width:0;margin:0}
+ html body .lecture-hub>:nth-child(2),html body .fee-summary>:nth-child(3){grid-column:1;grid-row:1/3}
+ html body .lecture-hub>:nth-child(1),html body .fee-summary>:nth-child(1){grid-column:2;grid-row:1}
+ html body .lecture-hub>:nth-child(3),html body .fee-summary>:nth-child(2){grid-column:2;grid-row:2}
+ html body .fee-summary>.stat{flex-direction:column;justify-content:center;align-items:flex-start;padding:12px;gap:6px}
+ html body .lecture-hub .hub-card{display:flex;flex-direction:column}
+ html body .lecture-hub .hub-top{height:64px;flex:none}
+ html body .lecture-hub>:nth-child(2) .hub-top{flex:1}
+ html body .lecture-hub .hub-top i{font-size:24px}
+ html body .lecture-hub .hub-badge{font-size:9px;padding:3px 7px;left:8px;top:8px}
+ html body .lecture-hub .hub-body{padding:8px 10px 10px;gap:3px}
+ html body .lecture-hub .hub-kicker{font-size:8px;letter-spacing:.04em}
+ html body .lecture-hub .hub-title{font-size:13px}
+ html body .lecture-hub .hub-action{font-size:12px;padding:6px 14px;min-height:0;justify-self:start}
+ html body :is(#todayLectures,#upcomingLectures,#materialList){font-size:13px}
+ html body .card:has(>:is(#todayLectures,#upcomingLectures,#materialList)){padding:12px}
+ html body .card:has(>:is(#todayLectures,#upcomingLectures,#materialList)) h3{font-size:16px;margin:0}
+ html body :is(#todayLectures,#upcomingLectures) .lecture-item{padding:10px;gap:4px}
+ html body :is(#todayLectures,#upcomingLectures) .lecture-item h4{font-size:14px;margin:2px 0}
+ html body .subject-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html body .subject-card{min-width:0}
+ html body .subject-top{height:70px}
+ html body .subject-no{font-size:9px}
+ html body .subject-body{padding:10px;gap:4px}
+ html body .subject-body small{font-size:8px;letter-spacing:.04em}
+ html body .subject-body b{font-size:13px}
+}
+@media (min-width:600px) and (max-width:860px){
+ html body .detail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

@@ -101,7 +101,10 @@ export function createTouchQuiz({
 
   // Five rows of numbers in view (fewer only on very short screens); the rest scroll.
   function sizeGrid() {
-    const cols = $(".qt-side").clientWidth < 205 ? 4 : 5,
+    // the extra landscape width must not change the number of columns
+    const extra =
+        parseFloat(getComputedStyle(app).getPropertyValue("--side-extra")) || 0,
+      cols = $(".qt-side").clientWidth - extra < 205 ? 4 : 5,
       gap = 6,
       h = scroll.clientHeight - 8;
     const rows = Math.max(3, Math.min(5, Math.floor((h + gap) / (25 + gap))));

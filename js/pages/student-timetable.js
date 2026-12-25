@@ -37,12 +37,6 @@ content.innerHTML = `
       ${student.roll_number ? `<p><strong>Roll No.</strong> ${esc(student.roll_number)}</p>` : ""}
     </div>
   </section>
-  <nav class="schedule-days" aria-label="Jump to a timetable day">${days
-    .map(
-      (day, i) =>
-        `<a class="btn ghost sm" href="#schedule-${i}" ${i === active ? 'aria-current="date"' : ""}>${day}</a>`,
-    )
-    .join("")}</nav>
   <div id="scheduleCalendarNotice" role="status"></div>
   ${days
     .map(

@@ -1,104 +1,13 @@
 /* Login card, glass mode: frosted white with a brand-yellow header.
    Opaque enough to stay readable over photos, white sections and the navy footer.
    The pale-yellow solid card (style.css) is not changed by this block. */
-#loginModal .login-card:not(.solid-mode) {
-  --ink: #12204d;
-  --muted: #4a5578;
-  --line: #c9cfdf;
-  isolation: isolate;
-  color: var(--ink);
-  background: linear-gradient(135deg, rgba(255,255,255,0.62), rgba(255,255,255,0.42), rgba(255,255,255,0.55));
-  border: 1px solid rgba(255, 255, 255, 0.705);
-  box-shadow:
-    0 30px 80px rgba(0, 0, 0, 0.48),
-    0 0 55px rgba(27, 20, 100, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
-  -webkit-backdrop-filter: blur(25px) saturate(145%);
-  backdrop-filter: blur(25px) saturate(145%);
-}
-#loginModal .login-card:not(.solid-mode):hover {
-  box-shadow:
-    0 30px 80px rgba(0, 0, 0, 0.48),
-    inset 0 0 18px rgba(255, 255, 255, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
-}
-#loginModal .login-card:not(.solid-mode)::after { background: rgba(18, 32, 77, 0.35); box-shadow: none; }
-#loginModal .login-card:not(.solid-mode) * { text-shadow: none; }
 
 /* Yellow band behind the header; the card's overflow clips it to the corners. */
-#loginModal .login-card:not(.solid-mode) .login-header::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: -40px -40px -9px;
-  background: rgba(255, 232, 64, 0.28);
-  border-bottom: 1px solid rgba(196, 160, 0, 0.35);
-}
-#loginModal .login-card:not(.solid-mode) .login-icon {
-  background: #fff;
-  border-color: #fff;
-  box-shadow: 0 4px 12px rgba(120, 95, 0, 0.22);
-}
-#loginModal .login-card:not(.solid-mode) :is(h2, .input-group label, .input-group label i) { color: var(--ink); }
-#loginModal .login-card:not(.solid-mode) :is(.login-header p, .selector-label, .security, .input-box > i, .password-toggle) { color: var(--muted); }
-#loginModal .login-card:not(.solid-mode) .password-toggle:hover { color: var(--ink); background: rgba(18, 32, 77, 0.07); }
-#loginModal .login-card:not(.solid-mode) .portal-status { background: #eefaf2; border-color: #a9dcbb; }
-#loginModal .login-card.teacher-mode:not(.solid-mode) .portal-status { background: #fff8dc; border-color: #e5c65d; }
 
-#loginModal .login-card:not(.solid-mode) .input-box input:not(.invalid) {
-  background: #fff !important;
-  border: 1.5px solid var(--line) !important;
-}
-#loginModal .login-card:not(.solid-mode) .input-box input {
-  color: var(--ink) !important;
-  -webkit-text-fill-color: var(--ink) !important;
-  caret-color: var(--ink);
-}
-#loginModal .login-card:not(.solid-mode) .input-box input:not(.invalid):focus {
-  border-color: var(--ink) !important;
-  box-shadow: 0 0 0 3px rgba(255, 214, 0, 0.55) !important;
-}
-#loginModal .login-card:not(.solid-mode) .input-box input.invalid {
-  background: #fff1f1;
-  border: 1.5px solid #c62a35 !important;
-}
-#loginModal .login-card:not(.solid-mode) .input-box input::placeholder {
-  color: #66708f;
-  -webkit-text-fill-color: #66708f;
-}
-#loginModal .login-card:not(.solid-mode) .input-box input:-webkit-autofill {
-  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
-  box-shadow: 0 0 0 1000px #fff inset !important;
-}
-#loginModal .login-card:not(.solid-mode) :is(.error, .login-message.error) { color: #a30d1d; }
-#loginModal .login-card:not(.solid-mode) .login-message.success { color: #0b6b32; }
 
-#loginModal .login-card:not(.solid-mode) .login-button {
-  color: var(--ink);
-  background: #ffdc1f;
-  border: 1px solid #d9b400;
-  box-shadow: 0 8px 18px rgba(176, 141, 0, 0.28);
-}
-#loginModal .login-card:not(.solid-mode) .login-button:hover { background: #f5cf00; }
-#loginModal .login-card:not(.solid-mode) .portal-button {
-  color: var(--ink);
-  background: #fff;
-  border: 1.5px solid var(--line);
-  box-shadow: none;
-}
-#loginModal .login-card:not(.solid-mode) .portal-button:hover { border-color: #d9b400; }
 /* Selected role is a soft tint, so Continue stays the only strong button. */
-#loginModal .login-card:not(.solid-mode) .portal-button.active {
-  background: #fff3a8;
-  border-color: #c9a400;
-}
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  #loginModal .login-card:not(.solid-mode) { background: #fff; }
-}
-@media (prefers-reduced-transparency: reduce) {
-  #loginModal .login-card:not(.solid-mode) { background: #fff; }
 }
 
 /* Style toggle: the spectacles alone, in both modes. */
@@ -157,7 +66,6 @@
   background: #d99a00 !important;
 }
 
-#loginModal .login-card:not(.solid-mode) .login-header { margin-bottom: 20px; }
 
 /* Autofill in the pale-yellow solid card: keep the field's own background and navy text. */
 #loginModal .login-card.solid-mode .input-box input:is(:-webkit-autofill, :-webkit-autofill:hover, :-webkit-autofill:focus) {
@@ -173,4 +81,16 @@
 #loginModal .login-card.solid-mode .input-box input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px #e0ebfa inset !important;
   box-shadow: 0 0 0 1000px #e0ebfa inset !important;
+}
+
+/* Glass option: the solid card with a clear body, a glass border and 10px blur. */
+#loginModal .login-card.solid-mode.glass {
+  --glass-line: rgba(255, 255, 255, 0.75);
+  background: transparent !important;
+  border: 1px solid var(--glass-line) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: blur(10px) !important;
+}
+#loginModal .login-card.glass :is(.input-box input:not(.invalid), .portal-button, .login-button) {
+  border: 1px solid var(--glass-line) !important;
 }
